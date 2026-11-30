@@ -106,6 +106,8 @@ class GuardService : Service() {
     private var randomPool: List<Task> = emptyList()
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
+    /** True when ReasonTimeScreen was reached via TasksScreen (task picked or "Other" clicked). */
+    private var cameFromTaskSelection = false
 
     /** Checked routine tasks in today's note (note is the record of truth); computed in loadSuggestedTasks. */
     private var todayFinishedCount: Int = 0
@@ -418,8 +420,14 @@ class GuardService : Service() {
         )
         when (step.effect) {
             GuardEffect.ShowReasonTime -> showReasonTime()
-            GuardEffect.ShowExpiry -> showExpiry()
-            GuardEffect.ShowDone -> showDone()
+            GuardEffect.ShowExpiry -> {
+                cameFromTaskSelection = false
+                showExpiry()
+            }
+            GuardEffect.ShowDone -> {
+                cameFromTaskSelection = false
+                showDone()
+            }
             GuardEffect.None -> Unit
         }
         val now = now()
@@ -437,12 +445,18 @@ class GuardService : Service() {
                     loadSuggestedTasks()
                 }
                 if (suggestedTasks.isNotEmpty() && pendingTask == null) {
+                    cameFromTaskSelection = true
                     showTasks(suggestedTasks) { task ->
                         suggestedTasks = emptyList()
                         pendingTask = task
                         showReasonTime()
                     }
                     return@launch
+                }
+                // If we get here without tasks (or pendingTask already set),
+                // we're not coming from task selection
+                if (pendingTask == null) {
+                    cameFromTaskSelection = false
                 }
                 showReasonTimeForm()
             }
@@ -462,19 +476,42 @@ class GuardService : Service() {
             val initialReason = pendingTask?.let { ObsidianNotes.display(it) } ?: ""
             val taskText = pendingTask?.text
             val taskDisplay = pendingTask?.let { ObsidianNotes.display(it) }
+            val showBackButton = cameFromTaskSelection
             reasonTimeOverlay = showOverlay { overlay ->
                 TydlTheme {
-                    ReasonTimeScreen(initialReason = initialReason, onStart = { reason, minutes, addAsTask ->
-                        reasonTimeOverlay = null
-                        val settings = settingsStore.load()
-                        if (settings.gravitasEnabled && Gravitas.shouldShow(minutes)) {
-                            showGravitas(reason, minutes, taskText, taskDisplay, addAsTask)
-                        } else {
-                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask)
-                            pendingTask = null
-                        }
-                        overlay.remove()
-                    })
+                    ReasonTimeScreen(
+                        initialReason = initialReason,
+                        onStart = { reason, minutes, addAsTask ->
+                            cameFromTaskSelection = false
+                            reasonTimeOverlay = null
+                            val settings = settingsStore.load()
+                            if (settings.gravitasEnabled && Gravitas.shouldShow(minutes)) {
+                                showGravitas(reason, minutes, taskText, taskDisplay, addAsTask)
+                            } else {
+                                startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask)
+                                pendingTask = null
+                            }
+                            overlay.remove()
+                        },
+                        onBack = if (showBackButton) {
+                            {
+                                cameFromTaskSelection = false
+                                pendingTask = null
+                                // Re-show tasks with the same suggestions (or reload if empty)
+                                if (suggestedTasks.isNotEmpty()) {
+                                    showTasks(suggestedTasks) { task ->
+                                        suggestedTasks = emptyList()
+                                        pendingTask = task
+                                        showReasonTime()
+                                    }
+                                } else {
+                                    showReasonTime() // Will reload tasks
+                                }
+                                overlay.remove()
+                                reasonTimeOverlay = null
+                            }
+                        } else null,
+                    )
                 }
             }
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
@@ -640,6 +677,7 @@ class GuardService : Service() {
                     onOther = {
                         suggestedTasks = emptyList()
                         pendingTask = null
+                        // cameFromTaskSelection stays true! User came from task selection
                         overlay.remove()
                         tasksOverlay = null
                         showReasonTimeForm()

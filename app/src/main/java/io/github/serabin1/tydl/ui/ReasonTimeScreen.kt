@@ -22,6 +22,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ fun promptMinutes(text: String): Int? =
 fun ReasonTimeScreen(
     initialReason: String = "",
     onStart: (String, Int, Boolean) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     var reasonText by remember(initialReason) { mutableStateOf(initialReason) }
     var minutesText by remember { mutableStateOf("") }
@@ -68,6 +70,18 @@ fun ReasonTimeScreen(
             .padding(horizontal = 28.dp),
     ) {
         Spacer(Modifier.height(48.dp))
+        // Back button (only shown when onBack is provided)
+        if (onBack != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start
+            ) {
+                TextButton(onClick = onBack) {
+                    Text("← Back", color = Tide, fontSize = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
             text = "TYDL",
             style = MaterialTheme.typography.labelLarge,
