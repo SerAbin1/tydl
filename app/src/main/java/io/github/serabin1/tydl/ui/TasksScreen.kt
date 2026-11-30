@@ -34,7 +34,7 @@ fun TasksScreen(
     todayTasksDone: Int? = null,
     yesterdayTasksDone: Int? = null,
     onTask: (Task) -> Unit,
-    onSomethingElse: () -> Unit,
+    onOther: () -> Unit,
     onJustTwoMinutes: () -> Unit,
 ) {
     Column(
@@ -75,11 +75,11 @@ fun TasksScreen(
         }
         Spacer(Modifier.height(16.dp))
         OutlinedButton(
-            onClick = onSomethingElse,
+            onClick = onOther,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(54.dp),
         ) {
-            Text("Something else", style = MaterialTheme.typography.titleSmall, color = Tide)
+            Text("Other", style = MaterialTheme.typography.titleSmall, color = Tide)
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(

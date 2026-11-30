@@ -15,7 +15,7 @@ object Reasons {
     fun picked(text: String): String? = normalize(text).ifBlank { null }
 
     /**
-     * Only a reason typed from "Something else" may become a new backlog task. A task picked in
+     * Only a reason typed from "Other" may become a new backlog task. A task picked in
      * R&T is already in the backlog, so offering to save its reason again would duplicate it.
      */
     fun canAddAsTask(preFilled: Boolean): Boolean = !preFilled

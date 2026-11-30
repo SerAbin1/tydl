@@ -623,7 +623,7 @@ class GuardService : Service() {
                         overlay.remove()
                         tasksOverlay = null
                     },
-                    onSomethingElse = {
+                    onOther = {
                         suggestedTasks = emptyList()
                         pendingTask = null
                         overlay.remove()
