@@ -49,64 +49,72 @@ fun TasksScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 28.dp),
+            .imePadding(),
     ) {
-        Spacer(Modifier.height(48.dp))
-        Text(
-            text = "WHAT ARE YOU DOING?",
-            style = MaterialTheme.typography.labelLarge,
-            letterSpacing = 6.sp,
-            color = Tide,
-        )
-        if (todayTasksDone != null) {
-            Spacer(Modifier.height(12.dp))
-            TasksStatsLine(todayTasksDone = todayTasksDone, yesterdayTasksDone = yesterdayTasksDone)
-        }
-        Spacer(Modifier.height(24.dp))
-        shownTasks.forEach { task ->
-            OutlinedButton(
-                onClick = { onTask(task) },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            ) {
-                Text(
-                    text = ObsidianNotes.display(task),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Tide,
-                )
+        // Scrolls on its own so the bottom actions stay pinned while long task lists scroll.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp),
+        ) {
+            Spacer(Modifier.height(48.dp))
+            Text(
+                text = "WHAT ARE YOU DOING?",
+                style = MaterialTheme.typography.labelLarge,
+                letterSpacing = 6.sp,
+                color = Tide,
+            )
+            if (todayTasksDone != null) {
+                Spacer(Modifier.height(12.dp))
+                TasksStatsLine(todayTasksDone = todayTasksDone, yesterdayTasksDone = yesterdayTasksDone)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(24.dp))
+            shownTasks.forEach { task ->
+                OutlinedButton(
+                    onClick = { onTask(task) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                ) {
+                    Text(
+                        text = ObsidianNotes.display(task),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tide,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (onRandom != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { shownTasks = onRandom() },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                ) {
+                    Text("Random", style = MaterialTheme.typography.titleSmall, color = Tide)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        if (onRandom != null) {
+        Column(modifier = Modifier.padding(horizontal = 28.dp)) {
             OutlinedButton(
-                onClick = { shownTasks = onRandom() },
+                onClick = onOther,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
             ) {
-                Text("Random", style = MaterialTheme.typography.titleSmall, color = Tide)
+                Text("Other", style = MaterialTheme.typography.titleSmall, color = Tide)
             }
             Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onJustTwoMinutes,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+            ) {
+                Text("Just 2 mins", style = MaterialTheme.typography.titleSmall, color = Tide)
+            }
+            Spacer(Modifier.height(40.dp))
         }
-        OutlinedButton(
-            onClick = onOther,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-        ) {
-            Text("Other", style = MaterialTheme.typography.titleSmall, color = Tide)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onJustTwoMinutes,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-        ) {
-            Text("Just 2 mins", style = MaterialTheme.typography.titleSmall, color = Tide)
-        }
-        Spacer(Modifier.height(40.dp))
     }
 }
 
