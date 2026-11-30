@@ -22,7 +22,7 @@ class GuardStore(context: Context) {
         prefs.edit().putLong(KEY_LAST_UNLOCK, at).apply()
     }
 
-    private companion object {
+    companion object {
         const val PREFS = "tydl_guard"
         const val KEY_STATE = "state"
         const val KEY_LAST_UNLOCK = "last_unlock"

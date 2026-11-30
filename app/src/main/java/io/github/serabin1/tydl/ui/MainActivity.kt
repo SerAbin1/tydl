@@ -5,7 +5,9 @@ import android.app.StatusBarManager
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -66,6 +68,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -155,6 +159,21 @@ class MainActivity : ComponentActivity() {
         obsidianSettings = settingsStore.load()
         dailyStatsStore = DailyStatsStore(this) { obsidianSettings.rolloverHour }
         fallback = fallbackFrom(intent)
+
+        // Listen for guard state changes from the service (e.g., pause/resume)
+        val guardPrefs = applicationContext.getSharedPreferences(GuardStore.PREFS, Context.MODE_PRIVATE)
+        val guardPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == GuardStore.KEY_STATE || key == GuardStore.KEY_LAST_UNLOCK) {
+                refresh()
+            }
+        }
+        guardPrefs.registerOnSharedPreferenceChangeListener(guardPrefsListener)
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                guardPrefs.unregisterOnSharedPreferenceChangeListener(guardPrefsListener)
+            }
+        })
+
         setContent {
             TydlTheme {
                 when {
