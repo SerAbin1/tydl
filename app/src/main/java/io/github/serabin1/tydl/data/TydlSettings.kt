@@ -8,7 +8,7 @@ import io.github.serabin1.tydl.domain.obsidian.TaskGate
  * via Android folder access; filename format, rollover hour, and task gate are tunable per device.
  *
  * Behaviour toggles (away mode, gravitas, daily stats, sleep) default to on so existing users
- * keep the current experience unless they opt out.
+ * keep the current experience unless they opt out. The Random button is opt-in and starts off.
  */
 data class TydlSettings(
     val vaultUri: String? = null,
@@ -16,6 +16,7 @@ data class TydlSettings(
     val templateUri: String? = null,
     val rolloverHour: Int = DEFAULT_ROLLOVER_HOUR,
     val taskGate: TaskGate = DEFAULT_TASK_GATE,
+    val randomButtonEnabled: Boolean = DEFAULT_RANDOM_BUTTON,
     val awayModeEnabled: Boolean = DEFAULT_AWAY_MODE,
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
@@ -31,6 +32,7 @@ data class TydlSettings(
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
         const val DEFAULT_ROLLOVER_HOUR = 4
         val DEFAULT_TASK_GATE = TaskGate.HARD
+        const val DEFAULT_RANDOM_BUTTON = false
 
         const val DEFAULT_AWAY_MODE = false
         const val DEFAULT_RADIUS_METERS = 300
@@ -59,6 +61,7 @@ class TydlSettingsStore(context: Context) {
         taskGate = prefs.getString(KEY_TASK_GATE, TydlSettings.DEFAULT_TASK_GATE.name)
             ?.let { runCatching { TaskGate.valueOf(it) }.getOrNull() }
             ?: TydlSettings.DEFAULT_TASK_GATE,
+        randomButtonEnabled = prefs.getBoolean(KEY_RANDOM_BUTTON, TydlSettings.DEFAULT_RANDOM_BUTTON),
         awayModeEnabled = prefs.getBoolean(KEY_AWAY_MODE, TydlSettings.DEFAULT_AWAY_MODE),
         homeLatitude = prefs.getString(KEY_HOME_LAT, null)?.toDoubleOrNull(),
         homeLongitude = prefs.getString(KEY_HOME_LON, null)?.toDoubleOrNull(),
@@ -78,6 +81,7 @@ class TydlSettingsStore(context: Context) {
             putString(KEY_TEMPLATE_URI, settings.templateUri)
             putInt(KEY_ROLLOVER_HOUR, settings.rolloverHour)
             putString(KEY_TASK_GATE, settings.taskGate.name)
+            putBoolean(KEY_RANDOM_BUTTON, settings.randomButtonEnabled)
             putBoolean(KEY_AWAY_MODE, settings.awayModeEnabled)
             putString(KEY_HOME_LAT, settings.homeLatitude?.toString())
             putString(KEY_HOME_LON, settings.homeLongitude?.toString())
@@ -98,6 +102,7 @@ class TydlSettingsStore(context: Context) {
         const val KEY_TEMPLATE_URI = "template_uri"
         const val KEY_ROLLOVER_HOUR = "rollover_hour"
         const val KEY_TASK_GATE = "task_gate"
+        const val KEY_RANDOM_BUTTON = "random_button"
         const val KEY_AWAY_MODE = "away_mode"
         const val KEY_HOME_LAT = "home_lat"
         const val KEY_HOME_LON = "home_lon"

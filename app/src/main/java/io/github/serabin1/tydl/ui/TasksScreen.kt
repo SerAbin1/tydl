@@ -19,6 +19,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,9 +38,12 @@ fun TasksScreen(
     todayTasksDone: Int? = null,
     yesterdayTasksDone: Int? = null,
     onTask: (Task) -> Unit,
+    onRandom: (() -> List<Task>)? = null,
     onOther: () -> Unit,
     onJustTwoMinutes: () -> Unit,
 ) {
+    // The Random button swaps the list in place; a new suggestion list resets it.
+    var shownTasks by remember(tasks) { mutableStateOf(tasks) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -58,7 +65,7 @@ fun TasksScreen(
             TasksStatsLine(todayTasksDone = todayTasksDone, yesterdayTasksDone = yesterdayTasksDone)
         }
         Spacer(Modifier.height(24.dp))
-        tasks.forEach { task ->
+        shownTasks.forEach { task ->
             OutlinedButton(
                 onClick = { onTask(task) },
                 shape = RoundedCornerShape(14.dp),
@@ -74,6 +81,16 @@ fun TasksScreen(
             Spacer(Modifier.height(8.dp))
         }
         Spacer(Modifier.height(16.dp))
+        if (onRandom != null) {
+            OutlinedButton(
+                onClick = { shownTasks = onRandom() },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+            ) {
+                Text("Random", style = MaterialTheme.typography.titleSmall, color = Tide)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         OutlinedButton(
             onClick = onOther,
             shape = RoundedCornerShape(14.dp),

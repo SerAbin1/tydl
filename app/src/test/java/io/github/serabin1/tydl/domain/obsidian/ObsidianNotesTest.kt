@@ -430,6 +430,131 @@ class ObsidianNotesTest {
     }
 
     @Test
+    fun `random tasks pick four distinct candidates from routine and backlog`() {
+        val note = ObsidianNotes.parse("""
+            Today
+
+            - [ ] Routine 1
+            - [ ] Routine 2
+
+            ---
+
+            - [ ] Backlog 1
+            - [ ] Backlog 2
+            - [ ] Backlog 3
+            - [ ] Backlog 4
+
+            ---
+
+            -
+        """.trimIndent())
+        val candidates = ObsidianNotes.randomCandidates(note)
+
+        val picked = ObsidianNotes.randomTasks(candidates, seed = 7L)
+
+        assertEquals(4, picked.size)
+        assertEquals(4, picked.map { it.text }.toSet().size)
+        assertTrue(picked.all { it in candidates })
+    }
+
+    @Test
+    fun `random tasks are deterministic for a seed`() {
+        val note = ObsidianNotes.parse("""
+            Today
+
+            - [ ] Routine 1
+
+            ---
+
+            - [ ] Backlog 1
+            - [ ] Backlog 2
+            - [ ] Backlog 3
+            - [ ] Backlog 4
+
+            ---
+
+            -
+        """.trimIndent())
+        val candidates = ObsidianNotes.randomCandidates(note)
+
+        assertEquals(
+            ObsidianNotes.randomTasks(candidates, seed = 42L).map { it.text },
+            ObsidianNotes.randomTasks(candidates, seed = 42L).map { it.text },
+        )
+    }
+
+    @Test
+    fun `random candidates skip checked routine and backlog tasks`() {
+        val note = ObsidianNotes.parse("""
+            Today
+
+            - [x] Routine done
+            - [ ] Routine open
+
+            ---
+
+            - [x] Backlog done
+            - [ ] Backlog open
+
+            ---
+
+            -
+        """.trimIndent())
+
+        assertEquals(
+            listOf("Routine open", "Backlog open"),
+            ObsidianNotes.randomCandidates(note).map { it.text },
+        )
+    }
+
+    @Test
+    fun `random tasks return every candidate when fewer than four exist`() {
+        val note = ObsidianNotes.parse("""
+            Today
+
+            - [ ] Routine 1
+
+            ---
+
+            - [ ] Backlog 1
+
+            ---
+
+            -
+        """.trimIndent())
+
+        val picked = ObsidianNotes.randomTasks(ObsidianNotes.randomCandidates(note), seed = 1L)
+
+        assertEquals(
+            setOf("Routine 1", "Backlog 1"),
+            picked.map { it.text }.toSet(),
+        )
+    }
+
+    @Test
+    fun `random candidates do not repeat a text found in both sections`() {
+        val note = ObsidianNotes.parse("""
+            Today
+
+            - [ ] Same task
+
+            ---
+
+            - [ ] Same task
+            - [ ] Backlog 1
+
+            ---
+
+            -
+        """.trimIndent())
+
+        assertEquals(
+            listOf("Same task", "Backlog 1"),
+            ObsidianNotes.randomCandidates(note).map { it.text },
+        )
+    }
+
+    @Test
     fun `random suggestion is a no-op without a backlog or index`() {
         val note = ObsidianNotes.parse("""
             Today

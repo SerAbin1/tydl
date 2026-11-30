@@ -101,6 +101,9 @@ class GuardService : Service() {
 
     /** Tasks picked from the vault for the current prompt, if the vault is configured. */
     private var suggestedTasks: List<Task> = emptyList()
+
+    /** Unchecked routine and backlog tasks the Random button shuffles, filled with the note read. */
+    private var randomPool: List<Task> = emptyList()
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
@@ -561,6 +564,7 @@ class GuardService : Service() {
     private fun loadSuggestedTasks(): List<Task> {
         todayFinishedCount = 0
         yesterdayFinishedCount = null
+        randomPool = emptyList()
         if (!vault.isConfigured()) {
             TydlLog.i(LogTag.TASKS, "vault not configured")
             return emptyList()
@@ -575,6 +579,7 @@ class GuardService : Service() {
             return emptyList()
         }
         val note = ObsidianNotes.parse(content, today)
+        randomPool = ObsidianNotes.randomCandidates(note)
         val gate = vault.taskGate()
         val base = ObsidianNotes.suggestions(note, gate)
         val shown = base.map { it.text }.toSet()
@@ -608,7 +613,8 @@ class GuardService : Service() {
 
     private fun showTasks(tasks: List<Task>, onTask: (Task) -> Unit) {
         hideTasks()
-        val statsEnabled = settingsStore.load().dailyStatsEnabled
+        val settings = settingsStore.load()
+        val statsEnabled = settings.dailyStatsEnabled
         val todayDone = if (statsEnabled) todayFinishedCount else null
         val yesterdayDone = if (statsEnabled) yesterdayFinishedCount else null
         tasksOverlay = showOverlay { overlay ->
@@ -617,6 +623,14 @@ class GuardService : Service() {
                     tasks = tasks,
                     todayTasksDone = todayDone,
                     yesterdayTasksDone = yesterdayDone,
+                    onRandom = if (settings.randomButtonEnabled) {
+                        {
+                            ObsidianNotes.randomTasks(
+                                randomPool,
+                                seed = java.util.Random().nextLong(),
+                            )
+                        }
+                    } else null,
                     onTask = { task ->
                         suggestedTasks = emptyList()
                         onTask(task)

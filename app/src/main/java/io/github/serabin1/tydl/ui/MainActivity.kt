@@ -390,6 +390,9 @@ class MainActivity : ComponentActivity() {
         if (old.taskGate != new.taskGate) {
             TydlLog.i(LogTag.SETTINGS, "task gate = ${new.taskGate}")
         }
+        if (old.randomButtonEnabled != new.randomButtonEnabled) {
+            TydlLog.i(LogTag.SETTINGS, "random button = ${new.randomButtonEnabled}")
+        }
     }
 
     private fun shareLogs(entries: List<LogEntry>) {
@@ -820,6 +823,21 @@ private fun SettingsScreen(
                     io.github.serabin1.tydl.domain.obsidian.TaskGate.MIXED -> "Mixed — 1 routine, 2 backlog"
                 }
                 Text(label, color = if (selected) Tide else Mist)
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.randomButtonEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(randomButtonEnabled = it)) },
+            )
+            Column {
+                Text("Random button", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Shuffle the four tasks on the R&T screen", style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
 

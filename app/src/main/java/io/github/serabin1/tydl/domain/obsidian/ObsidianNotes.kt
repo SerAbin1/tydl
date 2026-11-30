@@ -46,6 +46,9 @@ object ObsidianNotes {
 
     const val MAX_SUGGESTIONS = 3
 
+    /** The four task buttons on the intent screen: the gate's suggestions plus one random backlog task. */
+    const val TASK_SLOTS = MAX_SUGGESTIONS + 1
+
     /** Formats a daily-note filename from a user-facing pattern (DD/MM/YYYY) using LocalDate. */
     fun dailyNoteName(format: String, date: java.time.LocalDate): String =
         date.format(dateFormatter(format)) + ".md"
@@ -162,6 +165,24 @@ object ObsidianNotes {
         val index = randomCandidateIndex % candidates.size
         return base + candidates[index]
     }
+
+    /**
+     * Everything the Random button may surface: unchecked routine and backlog tasks, one per text
+     * so a task carried in both sections is not offered twice.
+     */
+    fun randomCandidates(note: ObsidianNote): List<Task> =
+        (note.pendingRoutineTasks + note.carryOverTasks.filter { !it.checked })
+            .distinctBy { it.text }
+
+    /**
+     * Up to [limit] candidates shuffled with [seed]. The shell supplies a fresh seed per tap; the
+     * rule stays pure and deterministic, so it can be tested.
+     */
+    fun randomTasks(
+        candidates: List<Task>,
+        limit: Int = TASK_SLOTS,
+        seed: Long,
+    ): List<Task> = candidates.shuffled(kotlin.random.Random(seed)).take(limit)
 
     /** Human-facing task text: wikilink alias, link text, or plain text. `[[Project]]: task` shows as "Project: task". */
     fun display(task: Task): String {
