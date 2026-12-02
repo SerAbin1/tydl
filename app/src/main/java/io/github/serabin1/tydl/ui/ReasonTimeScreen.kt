@@ -1,6 +1,8 @@
 package io.github.serabin1.tydl.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,8 +32,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,20 +96,6 @@ fun ReasonTimeScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
-        // Lock-in toggle: timer-only session overlay instead of the usual R&T flow.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-        ) {
-            TextButton(onClick = { lockIn = !lockIn }) {
-                Text(
-                    text = if (lockIn) "🔒 Lock-in on" else "🔒 Lock-in",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Tide,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
         Text(
             text = "TYDL",
             style = MaterialTheme.typography.labelLarge,
@@ -164,7 +163,15 @@ fun ReasonTimeScreen(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(16.dp))
+        // Lock-in toggle: timer-only session overlay instead of the usual R&T flow.
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            LockInToggle(lockedIn = lockIn, onToggle = { lockIn = !lockIn })
+        }
+        Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
                 val chosenReason = reason ?: return@Button
@@ -194,5 +201,62 @@ fun ReasonTimeScreen(
             color = Mist,
         )
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/**
+ * A bare padlock: locked and Tide-coloured when lock-in is on, open and Mist-coloured when off.
+ * Sits directly above Start because it changes how the session starts, not something about the
+ * reason itself.
+ */
+@Composable
+private fun LockInToggle(lockedIn: Boolean, onToggle: () -> Unit) {
+    IconButton(
+        onClick = onToggle,
+        modifier = Modifier
+            .size(48.dp)
+            .semantics {
+                contentDescription = "Lock-in mode"
+                stateDescription = if (lockedIn) "On" else "Off"
+            },
+    ) {
+        val color = if (lockedIn) Tide else Mist
+        Canvas(Modifier.size(28.dp)) {
+            val s = size.minDimension
+            val stroke = s * 0.09f
+            val bodyWidth = s * 0.56f
+            val bodyTop = s * 0.52f
+            val bodyHeight = s * 0.40f
+            drawRoundRect(
+                color = color,
+                topLeft = Offset((s - bodyWidth) / 2f, bodyTop),
+                size = Size(bodyWidth, bodyHeight),
+                cornerRadius = CornerRadius(s * 0.09f),
+                style = if (lockedIn) Fill else Stroke(width = stroke),
+            )
+            if (lockedIn) {
+                // Closed shackle: a half circle whose legs meet the body.
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(s * 0.28f, s * 0.28f),
+                    size = Size(s * 0.44f, s * 0.48f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            } else {
+                // Open shackle: lifted and swung to the right, off the body.
+                drawArc(
+                    color = color,
+                    startAngle = 180f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(s * 0.40f, s * 0.28f),
+                    size = Size(s * 0.44f, s * 0.48f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
     }
 }

@@ -489,14 +489,14 @@ class GuardService : Service() {
                 TydlTheme {
                     ReasonTimeScreen(
                         initialReason = initialReason,
-                        onStart = { reason, minutes, addAsTask, _lockIn ->
+                        onStart = { reason, minutes, addAsTask, lockIn ->
                             cameFromTaskSelection = false
                             reasonTimeOverlay = null
                             val settings = settingsStore.load()
                             if (settings.gravitasEnabled && Gravitas.shouldShow(minutes)) {
-                                showGravitas(reason, minutes, taskText, taskDisplay, addAsTask)
+                                showGravitas(reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
                             } else {
-                                startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask)
+                                startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
                                 pendingTask = null
                             }
                             overlay.remove()
@@ -536,10 +536,11 @@ class GuardService : Service() {
         taskText: String?,
         taskDisplay: String?,
         addAsTask: Boolean,
+        lockIn: Boolean,
     ) {
         if (!Settings.canDrawOverlays(this)) {
             // No overlay: skip Gravitas rather than block the session on a notification.
-            startSession(this, reason, minutes, taskText, taskDisplay, addAsTask)
+            startSession(this, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
             pendingTask = null
             return
         }
@@ -556,7 +557,7 @@ class GuardService : Service() {
                         todayFinishedTasks = todayFinished,
                         lastNightSleep = sleep,
                         onFinished = {
-                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask)
+                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
                             pendingTask = null
                             overlay.remove()
                             gravitasOverlay = null
