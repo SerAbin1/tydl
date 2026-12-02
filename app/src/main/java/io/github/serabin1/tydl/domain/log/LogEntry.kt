@@ -15,7 +15,6 @@ enum class LogTag(val label: String) {
     REASON_TIME("prompt"),
     SESSION("session"),
     SLEEP("sleep"),
-    GRAVITAS("gravitas"),
     REFLECTION("reflection"),
     VAULT("vault"),
     SETTINGS("settings"),

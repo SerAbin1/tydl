@@ -7,7 +7,7 @@ import io.github.serabin1.tydl.domain.obsidian.TaskGate
  * The Obsidian integration settings plus Tydl behaviour toggles. The tasks folder is picked once
  * via Android folder access; filename format, rollover hour, and task gate are tunable per device.
  *
- * Behaviour toggles (away mode, gravitas, daily stats, sleep) default to on so existing users
+ * Behaviour toggles (away mode, daily stats, sleep) default to on so existing users
  * keep the current experience unless they opt out. The Random button is opt-in and starts off.
  */
 data class TydlSettings(
@@ -21,7 +21,6 @@ data class TydlSettings(
     val homeLatitude: Double? = null,
     val homeLongitude: Double? = null,
     val radiusMeters: Int = DEFAULT_RADIUS_METERS,
-    val gravitasEnabled: Boolean = DEFAULT_GRAVITAS,
     val dailyStatsEnabled: Boolean = DEFAULT_DAILY_STATS,
     val sleepTrackingEnabled: Boolean = DEFAULT_SLEEP,
     val dailyStatsAutoDeleteEveryNDays: Int = DEFAULT_AUTO_DELETE_N_DAYS,
@@ -36,7 +35,6 @@ data class TydlSettings(
 
         const val DEFAULT_AWAY_MODE = false
         const val DEFAULT_RADIUS_METERS = 300
-        const val DEFAULT_GRAVITAS = true
         const val DEFAULT_DAILY_STATS = true
         const val DEFAULT_SLEEP = true
         const val DEFAULT_AUTO_DELETE_N_DAYS = 0
@@ -66,7 +64,6 @@ class TydlSettingsStore(context: Context) {
         homeLatitude = prefs.getString(KEY_HOME_LAT, null)?.toDoubleOrNull(),
         homeLongitude = prefs.getString(KEY_HOME_LON, null)?.toDoubleOrNull(),
         radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
-        gravitasEnabled = prefs.getBoolean(KEY_GRAVITAS, TydlSettings.DEFAULT_GRAVITAS),
         dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
         sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
         dailyStatsAutoDeleteEveryNDays = prefs.getInt(KEY_AUTO_DELETE_N_DAYS, TydlSettings.DEFAULT_AUTO_DELETE_N_DAYS),
@@ -86,7 +83,6 @@ class TydlSettingsStore(context: Context) {
             putString(KEY_HOME_LAT, settings.homeLatitude?.toString())
             putString(KEY_HOME_LON, settings.homeLongitude?.toString())
             putInt(KEY_RADIUS, settings.radiusMeters)
-            putBoolean(KEY_GRAVITAS, settings.gravitasEnabled)
             putBoolean(KEY_DAILY_STATS, settings.dailyStatsEnabled)
             putBoolean(KEY_SLEEP, settings.sleepTrackingEnabled)
             putInt(KEY_AUTO_DELETE_N_DAYS, settings.dailyStatsAutoDeleteEveryNDays)
@@ -107,7 +103,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_HOME_LAT = "home_lat"
         const val KEY_HOME_LON = "home_lon"
         const val KEY_RADIUS = "radius_meters"
-        const val KEY_GRAVITAS = "gravitas"
         const val KEY_DAILY_STATS = "daily_stats"
         const val KEY_SLEEP = "sleep_tracking"
         const val KEY_AUTO_DELETE_N_DAYS = "auto_delete_days"

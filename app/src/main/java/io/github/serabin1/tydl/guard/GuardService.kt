@@ -33,8 +33,6 @@ import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.PickedTask
-import io.github.serabin1.tydl.domain.DayKey
-import io.github.serabin1.tydl.domain.Gravitas
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
@@ -55,7 +53,6 @@ import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.ui.DoneScreen
 import io.github.serabin1.tydl.ui.ExpiryScreen
-import io.github.serabin1.tydl.ui.GravitasScreen
 import io.github.serabin1.tydl.ui.LockInScreen
 import io.github.serabin1.tydl.ui.MainActivity
 import io.github.serabin1.tydl.ui.ReasonTimeScreen
@@ -97,7 +94,6 @@ class GuardService : Service() {
     private var expiryOverlay: OverlayWindow? = null
     private var doneOverlay: OverlayWindow? = null
     private var tasksOverlay: OverlayWindow? = null
-    private var gravitasOverlay: OverlayWindow? = null
     private var lockInOverlay: OverlayWindow? = null
     private var keyguardPollJob: Job? = null
 
@@ -329,7 +325,6 @@ class GuardService : Service() {
         hideExpiry()
         hideDone()
         hideTasks()
-        hideGravitas()
         hideLockIn()
         try {
             unregisterReceiver(unlockReceiver)
@@ -492,13 +487,8 @@ class GuardService : Service() {
                         onStart = { reason, minutes, addAsTask, lockIn ->
                             cameFromTaskSelection = false
                             reasonTimeOverlay = null
-                            val settings = settingsStore.load()
-                            if (settings.gravitasEnabled && Gravitas.shouldShow(minutes)) {
-                                showGravitas(reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
-                            } else {
-                                startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
-                                pendingTask = null
-                            }
+                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
+                            pendingTask = null
                             overlay.remove()
                         },
                         onBack = if (showBackButton) {
@@ -525,87 +515,6 @@ class GuardService : Service() {
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
         }
     }
-
-    /**
-     * Shows the Gravitas overlay, then starts the session when its countdown elapses. Not
-     * skippable: the overlay has no skip control and owns the flow until it finishes.
-     */
-    private fun showGravitas(
-        reason: String,
-        minutes: Int,
-        taskText: String?,
-        taskDisplay: String?,
-        addAsTask: Boolean,
-        lockIn: Boolean,
-    ) {
-        if (!Settings.canDrawOverlays(this)) {
-            // No overlay: skip Gravitas rather than block the session on a notification.
-            startSession(this, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
-            pendingTask = null
-            return
-        }
-        scope.launch {
-            val (quote, yesterdayReflections, todayFinished, sleep) =
-                withContext(Dispatchers.IO) { loadGravitasContent() }
-            hideGravitas()
-            gravitasOverlay = showOverlay { overlay ->
-                TydlTheme {
-                    GravitasScreen(
-                        requestedMinutes = minutes,
-                        quote = quote,
-                        yesterdayReflections = yesterdayReflections,
-                        todayFinishedTasks = todayFinished,
-                        lastNightSleep = sleep,
-                        onFinished = {
-                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
-                            pendingTask = null
-                            overlay.remove()
-                            gravitasOverlay = null
-                        },
-                    )
-                }
-            }
-            TydlLog.i(LogTag.GRAVITAS, "gravitas overlay shown ($minutes min)")
-        }
-    }
-
-    /** The four Gravitas content pieces, read off the main thread. */
-    private fun loadGravitasContent(): GravitasContent {
-        val quote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) } ?: ""
-        val yesterdayReflections = runCatching {
-            val format = vault.filenameFormat()
-            val rolloverHour = settingsStore.load().rolloverHour
-            val prevDate = TydlDay.of(now(), rolloverHour).minusDays(1)
-            val prevName = ObsidianNotes.dailyNoteName(format, prevDate)
-            vault.readNote(prevName)?.let { ObsidianNotes.parse(it).reflection }
-        }.getOrNull()
-        val todayFinished = runCatching {
-            vault.readToday()?.let { ObsidianNotes.parse(it) }
-                ?.routineTasks?.filter { it.checked }?.map { ObsidianNotes.display(it) }
-                ?: emptyList()
-        }.getOrNull() ?: emptyList()
-        val settings = settingsStore.load()
-        val sleep = if (settings.dailyStatsEnabled && settings.sleepTrackingEnabled) {
-            val todayStats = dailyStatsStore.loadToday()
-            val sleepStats = if (todayStats.sleepStart != null) todayStats else {
-                val rolloverHour = settings.rolloverHour
-                val prevDate = TydlDay.of(now(), rolloverHour).minusDays(1)
-                dailyStatsStore.load(DayKey.of(prevDate))
-            }
-            sleepStats.sleepStart?.let { start ->
-                val wake = sleepStats.wakeTime ?: start
-                SleepTracker.formatDuration(wake - start)
-            }
-        } else null
-        return GravitasContent(quote, yesterdayReflections, todayFinished, sleep)
-    }
-
-    private data class GravitasContent(
-        val quote: String,
-        val yesterdayReflections: String?,
-        val todayFinished: List<String>,
-        val sleep: String?,
-    )
 
     private fun loadSuggestedTasks(): List<Task> {
         todayFinishedCount = 0
@@ -732,11 +641,6 @@ class GuardService : Service() {
     private fun hideLockIn() {
         lockInOverlay?.remove()
         lockInOverlay = null
-    }
-
-    private fun hideGravitas() {
-        gravitasOverlay?.remove()
-        gravitasOverlay = null
     }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */

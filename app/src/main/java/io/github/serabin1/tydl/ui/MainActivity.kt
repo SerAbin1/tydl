@@ -891,21 +891,6 @@ private fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
-                checked = settings.gravitasEnabled,
-                onCheckedChange = { onSettingsChange(settings.copy(gravitasEnabled = it)) },
-            )
-            Column {
-                Text("Gravitas screen", style = MaterialTheme.typography.bodyMedium, color = Foam)
-                Text("Quote and reflections before a session starts", style = MaterialTheme.typography.bodySmall, color = Mist)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
                 checked = settings.dailyStatsEnabled,
                 onCheckedChange = { onSettingsChange(settings.copy(dailyStatsEnabled = it)) },
             )

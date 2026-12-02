@@ -190,7 +190,6 @@ private fun tagColor(tag: LogTag): Color = when (tag) {
     LogTag.SESSION -> Tide
     LogTag.REASON_TIME -> Tide
     LogTag.TASKS -> Tide
-    LogTag.GRAVITAS -> Tide
     LogTag.SLEEP -> Mist
     LogTag.REFLECTION -> Mist
     LogTag.VAULT -> Mist
