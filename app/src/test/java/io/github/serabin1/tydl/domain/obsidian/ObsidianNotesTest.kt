@@ -1020,4 +1020,100 @@ class ObsidianNotesTest {
         assertTrue(updated.contains("- Pause (10 min): stretch"))
         assertTrue(updated.indexOf("\t- 45m") < updated.indexOf("- Pause"))
     }
+
+    @Test
+    fun `multiple markdown links show all link texts`() {
+        val task = Task(
+            text = "[LeetCode](https://leetcode.com) [Spiral 50](https://ntree.ai/studies/spiral-50/)",
+            checked = false,
+        )
+
+        assertEquals("LeetCode Spiral 50", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `wikilink heading shows note and heading`() {
+        val task = Task(
+            text = "[[rss-reader#Offline reading for unread]]",
+            checked = false,
+        )
+
+        assertEquals(
+            "rss-reader → Offline reading for unread",
+            ObsidianNotes.display(task),
+        )
+    }
+
+    @Test
+    fun `wikilink alias takes precedence over heading`() {
+        val task = Task(
+            text = "[[rss-reader#Offline reading|Offline reading]]",
+            checked = false,
+        )
+
+        assertEquals("Offline reading", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `multiple wikilinks show all their display texts`() {
+        val task = Task(
+            text = "[[Rust]] and [[Redis]]",
+            checked = false,
+        )
+
+        assertEquals("Rust and Redis", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `mixed wikilinks and markdown links preserve surrounding text`() {
+        val task = Task(
+            text = "Study [[Rust]] and read [the documentation](url)",
+            checked = false,
+        )
+
+        assertEquals(
+            "Study Rust and read the documentation",
+            ObsidianNotes.display(task),
+        )
+    }
+
+    @Test
+    fun `markdown links preserve surrounding text`() {
+        val task = Task(
+            text = "Practice [LeetCode](url) every day",
+            checked = false,
+        )
+
+        assertEquals("Practice LeetCode every day", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `wikilink with alias and surrounding text preserves both`() {
+        val task = Task(
+            text = "Work on [[System_Design/LLD/BullMQ|BullMQ]] implementation",
+            checked = false,
+        )
+
+        assertEquals("Work on BullMQ implementation", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `wikilink without heading or alias shows note name`() {
+        val task = Task(
+            text = "[[rss-reader]]",
+            checked = false,
+        )
+
+        assertEquals("rss-reader", ObsidianNotes.display(task))
+    }
+
+    @Test
+    fun `plain task text remains unchanged`() {
+        val task = Task(
+            text = "Implement Redis parser",
+            checked = false,
+        )
+
+        assertEquals("Implement Redis parser", ObsidianNotes.display(task))
+    }
 }
