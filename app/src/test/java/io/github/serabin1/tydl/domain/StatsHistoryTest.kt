@@ -1,0 +1,97 @@
+package io.github.serabin1.tydl.domain
+
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StatsHistoryTest {
+
+    private fun day(s: String) = DayKey.parse(s)
+    private fun stats(date: String, tasks: Int = 0, sleepHrs: Double? = null, minutes: Int = 0, sessions: Int = 0, unlocks: Int = 0, extensions: Int = 0): DailyStats {
+        val base = DailyStats.forDate(day(date))
+            .copy(tasksDone = tasks, totalMinutes = minutes, sessions = sessions, unlocks = unlocks, extensionsCount = extensions)
+        return if (sleepHrs != null) {
+            val start = 1_000_000L
+            base.withSleep(start, start + (sleepHrs * 60 * 60 * 1000).toLong())
+        } else base
+    }
+
+    @Test
+    fun `window fills missing days with empty stats`() {
+        val today = LocalDate.of(2026, 11, 25)
+        val history = StatsHistory.window(
+            dates = listOf(day("2026-11-25"), day("2026-11-23")),
+            lookup = { d ->
+                when (d) {
+                    day("2026-11-25") -> stats("2026-11-25", tasks = 3)
+                    day("2026-11-23") -> stats("2026-11-23", tasks = 1)
+                    else -> DailyStats.forDate(d)
+                }
+            },
+            today = today,
+            days = 3,
+        )
+
+        assertEquals(3, history.size)
+        assertEquals(day("2026-11-23"), history[0].date)
+        assertEquals(1, history[0].tasksDone)
+        assertEquals(day("2026-11-24"), history[1].date)
+        assertEquals(0, history[1].tasksDone) // missing filled
+        assertEquals(day("2026-11-25"), history[2].date)
+        assertEquals(3, history[2].tasksDone)
+    }
+
+    @Test
+    fun `trend detects increasing decreasing and flat`() {
+        assertEquals(Trend.UP, StatsHistory.trend(listOf(1.0, 2.0, 3.0, 4.0)))
+        assertEquals(Trend.DOWN, StatsHistory.trend(listOf(4.0, 3.0, 2.0, 1.0)))
+        assertEquals(Trend.FLAT, StatsHistory.trend(listOf(2.0, 2.0, 2.0)))
+        assertEquals(Trend.FLAT, StatsHistory.trend(listOf(2.0)))
+        assertEquals(Trend.FLAT, StatsHistory.trend(emptyList()))
+    }
+
+    @Test
+    fun `metricSummary computes total avg delta and trend`() {
+        val days = listOf(
+            stats("2026-11-23", tasks = 1),
+            stats("2026-11-24", tasks = 2),
+            stats("2026-11-25", tasks = 4),
+        )
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(7.0, summary.total, 0.001)
+        assertEquals(7.0 / 3.0, summary.average, 0.001)
+        assertEquals(4.0, summary.latest, 0.001)
+        assertEquals(2.0, summary.previous!!, 0.001)
+        assertEquals(2.0, summary.delta!!, 0.001)
+        assertEquals(Trend.UP, summary.trend)
+    }
+
+    @Test
+    fun `metricSummary handles missing previous`() {
+        val days = listOf(stats("2026-11-25", tasks = 4))
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(4.0, summary.latest, 0.001)
+        assertNull(summary.previous)
+        assertNull(summary.delta)
+    }
+
+    @Test
+    fun `sleep summary ignores null sleep days for average but reports latest`() {
+        val days = listOf(
+            stats("2026-11-23", sleepHrs = 7.0),
+            stats("2026-11-24"), // no sleep
+            stats("2026-11-25", sleepHrs = 8.0),
+        )
+        val summary = StatsHistory.metricSummaryNullable(days) { it.sleepDurationHours() }
+
+        assertEquals(8.0, summary.latest!!, 0.001)
+        assertEquals(7.0, summary.previous!!, 0.001) // nearest prior day with data
+        assertEquals(1.0, summary.delta!!, 0.001)
+        assertEquals(7.5, summary.average!!, 0.001) // avg of days with data
+        assertEquals(2, summary.countWithData)
+    }
+}

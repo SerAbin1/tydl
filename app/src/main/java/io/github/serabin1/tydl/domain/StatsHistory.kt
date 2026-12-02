@@ -1,0 +1,102 @@
+package io.github.serabin1.tydl.domain
+
+import java.time.LocalDate
+import kotlin.math.abs
+
+enum class Trend { UP, DOWN, FLAT }
+
+data class MetricSummary(
+    val values: List<Double>,
+    val total: Double,
+    val average: Double,
+    val latest: Double,
+    val previous: Double?,
+    val delta: Double?,
+    val trend: Trend,
+)
+
+data class NullableMetricSummary(
+    val values: List<Double?>,
+    val countWithData: Int,
+    val average: Double?,
+    val latest: Double?,
+    val previous: Double?,
+    val delta: Double?,
+    val trend: Trend,
+)
+
+/**
+ * Pure helpers for shaping and summarizing daily stats history. No clock, no storage.
+ */
+object StatsHistory {
+
+    /** Returns [days] ending at [today], oldest-first, filling missing days with empty stats. */
+    fun window(
+        dates: List<DayKey>,
+        lookup: (DayKey) -> DailyStats,
+        today: LocalDate,
+        days: Int,
+    ): List<DailyStats> {
+        val available = dates.toSet()
+        val count = days.coerceAtLeast(1)
+        return (count - 1 downTo 0).map { offset ->
+            val date = DayKey.of(today.minusDays(offset.toLong()))
+            if (date in available) lookup(date) else DailyStats.forDate(date)
+        }
+    }
+
+    fun trend(values: List<Double>, epsilon: Double = 0.0001): Trend {
+        if (values.size < 2) return Trend.FLAT
+        val first = values.first()
+        val last = values.last()
+        val delta = last - first
+        if (abs(delta) <= epsilon) {
+            // check overall direction by comparing avg of second half vs first half
+            val mid = values.size / 2
+            val a = values.take(mid).average()
+            val b = values.takeLast(values.size - mid).average()
+            val d = b - a
+            return when {
+                d > epsilon -> Trend.UP
+                d < -epsilon -> Trend.DOWN
+                else -> Trend.FLAT
+            }
+        }
+        return if (delta > 0) Trend.UP else Trend.DOWN
+    }
+
+    fun metricSummary(days: List<DailyStats>, value: (DailyStats) -> Double): MetricSummary {
+        val values = days.map(value)
+        val latest = values.lastOrNull() ?: 0.0
+        val previous = if (values.size >= 2) values[values.size - 2] else null
+        val delta = previous?.let { latest - it }
+        return MetricSummary(
+            values = values,
+            total = values.sum(),
+            average = if (values.isEmpty()) 0.0 else values.average(),
+            latest = latest,
+            previous = previous,
+            delta = delta,
+            trend = trend(values),
+        )
+    }
+
+    fun metricSummaryNullable(days: List<DailyStats>, value: (DailyStats) -> Double?): NullableMetricSummary {
+        val values = days.map(value)
+        val present = values.filterNotNull()
+        val latest = values.lastOrNull()
+        // previous is the nearest prior day with data
+        val previous = values.dropLast(1).lastOrNull { it != null }
+        val delta = if (latest != null && previous != null) latest - previous else null
+        val trendValues = present
+        return NullableMetricSummary(
+            values = values,
+            countWithData = present.size,
+            average = if (present.isEmpty()) null else present.average(),
+            latest = latest,
+            previous = previous,
+            delta = delta,
+            trend = trend(trendValues),
+        )
+    }
+}

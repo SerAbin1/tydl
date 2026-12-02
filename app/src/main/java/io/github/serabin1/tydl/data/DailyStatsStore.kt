@@ -94,6 +94,17 @@ class DailyStatsStore(
             .sorted()
     }
 
+    /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
+    fun loadRecent(days: Int, now: Long = System.currentTimeMillis()): List<DailyStats> {
+        val today = TydlDay.of(now, rolloverHour())
+        return io.github.serabin1.tydl.domain.StatsHistory.window(
+            dates = dates(),
+            lookup = { load(it) },
+            today = today,
+            days = days,
+        )
+    }
+
     private fun keyFor(date: DayKey) = "$PREFIX${date.value}"
 
     private fun encode(stats: DailyStats): String {

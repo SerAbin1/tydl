@@ -42,6 +42,15 @@ data class DailyStats(
         wakeTime = null,
     )
 
+    fun sleepDurationMs(): Long? {
+        val start = sleepStart ?: return null
+        val wake = wakeTime ?: return null
+        val d = wake - start
+        return if (d >= 0) d else null
+    }
+
+    fun sleepDurationHours(): Double? = sleepDurationMs()?.let { it / (60.0 * 60.0 * 1000.0) }
+
     companion object {
         fun forDate(date: DayKey): DailyStats = DailyStats(date = date)
     }

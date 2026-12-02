@@ -26,6 +26,7 @@ import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +40,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,8 +62,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -78,9 +85,13 @@ import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.GuardState
+import io.github.serabin1.tydl.domain.MetricSummary
+import io.github.serabin1.tydl.domain.NullableMetricSummary
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.SleepTracker
+import io.github.serabin1.tydl.domain.StatsHistory
+import io.github.serabin1.tydl.domain.Trend
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
 import io.github.serabin1.tydl.guard.GuardService
@@ -115,6 +126,7 @@ class MainActivity : ComponentActivity() {
     private var obsidianSettings by mutableStateOf(TydlSettings.defaults())
     private var showSettings by mutableStateOf(false)
     private var showLogs by mutableStateOf(false)
+    private var statsRefresh by mutableStateOf(0)
 
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -355,12 +367,17 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MainContent() {
+        val history = remember(statsRefresh, guardState, obsidianSettings.rolloverHour) {
+            dailyStatsStore.loadRecent(7)
+        }
         MainScreen(
             state = guardState,
             lastUnlockAt = lastUnlockAt,
             overlayGranted = overlayGranted,
             notificationsGranted = notificationsGranted,
             deviceAdminGranted = deviceAdminGranted,
+            statsHistory = history,
+            statsEnabled = obsidianSettings.dailyStatsEnabled,
             onPause = { minutes, reason ->
                 GuardService.pause(this, minutes)
                 GuardService.appendReflection(this, Reflections.pause(minutes, reason))
@@ -401,6 +418,7 @@ class MainActivity : ComponentActivity() {
         deviceAdminGranted = LockAdminReceiver.isActive(this)
         batteryExempt = getSystemService(PowerManager::class.java)
             .isIgnoringBatteryOptimizations(packageName)
+        statsRefresh++
     }
 
     /** Discrete settings only: the filename field fires per keystroke, so it stays out of the log. */
@@ -483,6 +501,8 @@ private fun MainScreen(
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
     deviceAdminGranted: Boolean,
+    statsHistory: List<DailyStats>,
+    statsEnabled: Boolean,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
@@ -495,9 +515,6 @@ private fun MainScreen(
     val context = LocalContext.current
     val session = state.session
 
-    // The CURRENT SESSION copy reads elapsed/remaining minutes, so it needs a live clock while
-    // this screen is composed; without a ticker the numbers go stale until some state change
-    // happens to recompose us.
     LaunchedEffect(Unit) {
         while (true) {
             delay(1000)
@@ -512,28 +529,28 @@ private fun MainScreen(
     val pauseReasonAccepted = Reasons.typed(pauseReason)
     val pauseValid = pauseMinutes != null && pauseMinutes in 1..180 && pauseReasonAccepted != null
 
-    val title: String
-    val detail: String
+    val sessionTitle: String
+    val sessionDetail: String
     when {
         state.isPaused(now) -> {
             val until = DateFormat.getTimeFormat(context).format(Date(state.pausedUntil))
-            title = "Paused"
-            detail = "No prompts until $until."
+            sessionTitle = "Paused"
+            sessionDetail = "No prompts until $until."
         }
 
         session == null -> {
-            title = "Guarding"
-            detail = "You'll be asked for a reason on your next unlock."
+            sessionTitle = "Guarding"
+            sessionDetail = "You'll be asked for a reason on your next unlock."
         }
 
         session.isOverrun(now) -> {
-            title = "Time's up"
-            detail = "\u201C${session.reason}\u201D — ${session.elapsedMinutes(now)} min in."
+            sessionTitle = "\u201C${session.reason}\u201D"
+            sessionDetail = "${session.elapsedMinutes(now)} min in — time's up."
         }
 
         else -> {
-            title = "\u201C${session.reason}\u201D"
-            detail = "${session.remainingMinutes(now)} min left."
+            sessionTitle = "\u201C${session.reason}\u201D"
+            sessionDetail = "${session.remainingMinutes(now)} min left."
         }
     }
 
@@ -545,77 +562,90 @@ private fun MainScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp),
     ) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(32.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(
-                    text = "TYDL",
+                    text = "DAILY STATS",
                     style = MaterialTheme.typography.labelLarge,
-                    letterSpacing = 6.sp,
+                    letterSpacing = 4.sp,
                     color = Tide,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Time Your Digital Life.",
+                    text = "How your digital day is going.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Mist,
                 )
             }
             TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
         }
-        Spacer(Modifier.height(28.dp))
 
+        Spacer(Modifier.height(20.dp))
+
+        if (statsEnabled && statsHistory.isNotEmpty()) {
+            StatsDashboard(history = statsHistory)
+        } else {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, Edge),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Daily stats are off", style = MaterialTheme.typography.titleSmall, color = Foam)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Enable them in settings to see trends and charts.", style = MaterialTheme.typography.bodySmall, color = Mist)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = "CURRENT SESSION",
+            style = MaterialTheme.typography.labelSmall,
+            letterSpacing = 3.sp,
+            color = Mist,
+        )
+        Spacer(Modifier.height(8.dp))
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(20.dp)) {
-                Text(
-                    text = "CURRENT SESSION",
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 3.sp,
-                    color = Mist,
-                )
-                Spacer(Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 120.dp)
+                        .heightIn(max = 100.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Text(
-                        text = title,
+                        text = sessionTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Foam,
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                Text(text = sessionDetail, style = MaterialTheme.typography.bodyMedium, color = Mist)
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Mist,
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Last unlock seen: ${RelativeTime.describe(now, lastUnlockAt)}",
+                    text = "Last unlock: ${RelativeTime.describe(now, lastUnlockAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(12.dp))
         if (session != null && !state.isPaused(now)) {
             OutlinedButton(
                 onClick = onEndEarly,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("End session early")
-            }
-            Spacer(Modifier.height(12.dp))
+            ) { Text("End session early") }
+            Spacer(Modifier.height(8.dp))
         }
 
         if (state.isPaused(now)) {
@@ -623,9 +653,7 @@ private fun MainScreen(
                 onClick = onResume,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Resume the guard")
-            }
+            ) { Text("Resume the guard") }
         } else if (pausePanelOpen) {
             OutlinedTextField(
                 value = pauseMinutesText,
@@ -661,17 +689,13 @@ private fun MainScreen(
                 enabled = pauseValid,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Pause the guard")
-            }
+            ) { Text("Pause the guard") }
         } else {
             OutlinedButton(
                 onClick = { pausePanelOpen = true },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Pause")
-            }
+            ) { Text("Pause") }
         }
 
         if (!overlayGranted || !notificationsGranted || !deviceAdminGranted) {
@@ -686,8 +710,7 @@ private fun MainScreen(
             if (!overlayGranted) {
                 SetupCard(
                     title = "Display over other apps",
-                    body = "Without this, Tydl can only nag you with a notification instead of " +
-                        "showing the prompt on top of whatever you opened.",
+                    body = "Without this, Tydl can only nag you with a notification instead of showing the prompt on top of whatever you opened.",
                     action = "Allow",
                     onClick = onAllowOverlay,
                 )
@@ -705,8 +728,7 @@ private fun MainScreen(
             if (!deviceAdminGranted) {
                 SetupCard(
                     title = "Device admin",
-                    body = "Required for \"I'm done\" to lock your screen. Without it, Tydl can end " +
-                        "the session but cannot turn the screen off.",
+                    body = "Required for \"I'm done\" to lock your screen. Without it, Tydl can end the session but cannot turn the screen off.",
                     action = "Allow",
                     onClick = onAllowDeviceAdmin,
                 )
@@ -716,6 +738,214 @@ private fun MainScreen(
         Spacer(Modifier.height(32.dp))
     }
 }
+
+@Composable
+private fun StatsDashboard(history: List<DailyStats>) {
+    val today = history.last()
+    val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
+    val sleep = StatsHistory.metricSummaryNullable(history) { it.sleepDurationHours() }
+    val minutes = StatsHistory.metricSummary(history) { it.totalMinutes.toDouble() }
+    val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
+    val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
+    val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
+
+    Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatCard("Tasks done", today.tasksDone.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
+        StatCard("Sleep", today.sleepDurationHours()?.let { formatHours(it) } ?: "—", sleepTrendLabel(sleep), trendColor(sleep.trend), Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatCard("Focus time", formatMinutes(today.totalMinutes), trendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
+        StatCard("Sessions", today.sessions.toString(), trendLabel(sessions), trendColor(sessions.trend), Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
+        StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
+    }
+
+    Spacer(Modifier.height(20.dp))
+    Text("7-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes)
+
+    Spacer(Modifier.height(12.dp))
+    ChartCard("Tasks done", history.map { it.date.value.takeLast(5) }, tasks.values, Tide)
+    Spacer(Modifier.height(10.dp))
+    ChartCard("Sleep (hours)", history.map { it.date.value.takeLast(5) }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8))
+    Spacer(Modifier.height(10.dp))
+    ChartCard("Focus minutes", history.map { it.date.value.takeLast(5) }, minutes.values, Color(0xFFF2B8A2))
+    Spacer(Modifier.height(10.dp))
+    ChartCard("Unlocks", history.map { it.date.value.takeLast(5) }, unlocks.values, Color(0xFFB8C4FF))
+
+    Spacer(Modifier.height(20.dp))
+    Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    history.asReversed().forEach { day ->
+        DayRow(day)
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, trend: String, trendTint: Color, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Mist)
+            Spacer(Modifier.height(6.dp))
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Foam)
+            Spacer(Modifier.height(4.dp))
+            Text(trend, style = MaterialTheme.typography.labelSmall, color = trendTint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun TrendSummaryCard(tasks: MetricSummary, sleep: NullableMetricSummary, minutes: MetricSummary) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Path", style = MaterialTheme.typography.titleSmall, color = Foam)
+            Spacer(Modifier.height(8.dp))
+            Text("Tasks: ${pathSentence(tasks.trend)} (${formatDelta(tasks.delta, "")} vs yesterday)", style = MaterialTheme.typography.bodySmall, color = Mist)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Sleep: ${pathSentence(sleep.trend)}" + (sleep.delta?.let { " (${formatDelta(it, "h")} vs last recorded)" } ?: " (not enough data)"),
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text("Focus: ${pathSentence(minutes.trend)} (${formatDelta(minutes.delta, "m")} vs yesterday)", style = MaterialTheme.typography.bodySmall, color = Mist)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "7d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${"%.0f".format(minutes.average)}m focus",
+                style = MaterialTheme.typography.labelSmall,
+                color = Tide,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color) {
+    val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Foam)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(120.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                values.forEachIndexed { i, v ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val h = ((v / max).toFloat().coerceIn(0f, 1f) * 92).dp
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(h.coerceAtLeast(if (v > 0.0) 4.dp else 2.dp))
+                                .background(if (v > 0.0) barColor else Edge, RoundedCornerShape(6.dp))
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(labels.getOrNull(i)?.takeLast(2) ?: "", style = MaterialTheme.typography.labelSmall, color = Mist)
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text("Last ${values.size} days", style = MaterialTheme.typography.labelSmall, color = Mist)
+        }
+    }
+}
+
+@Composable
+private fun DayRow(day: DailyStats) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(day.date.value, style = MaterialTheme.typography.bodyMedium, color = Foam, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "${day.tasksDone} tasks • ${formatMinutes(day.totalMinutes)} • ${day.sessions} sessions",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Mist,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(day.sleepDurationHours()?.let { formatHours(it) } ?: "no sleep", style = MaterialTheme.typography.bodySmall, color = Tide)
+                Text("${day.unlocks} unlocks", style = MaterialTheme.typography.labelSmall, color = Mist)
+            }
+        }
+    }
+}
+
+private fun trendLabel(summary: MetricSummary): String {
+    val delta = summary.delta ?: return "no prior day"
+    return "${arrow(summary.trend)} ${formatDelta(delta, "")} vs yesterday"
+}
+
+private fun sleepTrendLabel(summary: NullableMetricSummary): String {
+    val delta = summary.delta ?: return if (summary.latest == null) "no data" else "no prior sleep"
+    return "${arrow(summary.trend)} ${formatDelta(delta, "h")} vs prior"
+}
+
+private fun arrow(trend: Trend): String = when (trend) {
+    Trend.UP -> "↑"
+    Trend.DOWN -> "↓"
+    Trend.FLAT -> "→"
+}
+
+private fun trendColor(trend: Trend): Color = when (trend) {
+    Trend.UP -> Tide
+    Trend.DOWN -> Color(0xFFF2B8A2)
+    Trend.FLAT -> Mist
+}
+
+private fun pathSentence(trend: Trend): String = when (trend) {
+    Trend.UP -> "on an increasing path"
+    Trend.DOWN -> "on a decreasing path"
+    Trend.FLAT -> "holding steady"
+}
+
+private fun formatDelta(delta: Double?, unit: String): String {
+    val d = delta ?: return "—"
+    val sign = if (d > 0) "+" else ""
+    val value = when (unit) {
+        "h" -> "%.1f".format(d)
+        "m" -> "%.0f".format(d)
+        else -> if (d % 1.0 == 0.0) "%.0f".format(d) else "%.1f".format(d)
+    }
+    return "$sign$value$unit"
+}
+
+private fun formatMinutes(minutes: Int): String {
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
+
+private fun formatHours(hours: Double): String = "%.1fh".format(hours)
 
 @Composable
 private fun SettingsScreen(
