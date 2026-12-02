@@ -11,62 +11,51 @@ class StatsRetentionTest {
     private val monday = LocalDate.of(2026, 11, 23)
 
     @Test
-    fun `no policy deletes nothing`() {
-        val dates = listOf("2026-01-01","2026-11-22","2026-11-23").map(DayKey::parse)
+    fun `no weekend day deletes nothing`() {
+        val dates = listOf("2026-01-01","2026-11-21","2026-11-22","2026-11-23").map(DayKey::parse)
 
         assertEquals(
             emptyList<DayKey>(),
-            StatsRetention.datesToDelete(dates, monday, everyNDays = 0, deleteSaturday = false, deleteSunday = false),
+            StatsRetention.datesToDelete(dates, monday, weekendDay = null),
         )
     }
 
     @Test
-    fun `older than N days is deleted and newer is kept`() {
-        val dates = listOf("2026-11-20","2026-11-21","2026-11-22","2026-11-23").map(DayKey::parse)
-
-        assertEquals(
-            listOf(DayKey.parse("2026-11-20")),
-            StatsRetention.datesToDelete(dates, monday, everyNDays = 2, deleteSaturday = false, deleteSunday = false),
-        )
-    }
-
-    @Test
-    fun `today is never deleted by the N day rule`() {
-        val dates = listOf("2026-11-23").map(DayKey::parse)
-
-        assertEquals(
-            emptyList<DayKey>(),
-            StatsRetention.datesToDelete(dates, monday, everyNDays = 1, deleteSaturday = false, deleteSunday = false),
-        )
-    }
-
-    @Test
-    fun `saturday clears every earlier day but keeps today`() {
+    fun `saturday wipes every earlier day but keeps today`() {
         val dates = listOf("2026-11-19","2026-11-20","2026-11-21").map(DayKey::parse)
 
         assertEquals(
             listOf("2026-11-19","2026-11-20").map(DayKey::parse),
-            StatsRetention.datesToDelete(dates, saturday, everyNDays = 0, deleteSaturday = true, deleteSunday = false),
+            StatsRetention.datesToDelete(dates, saturday, weekendDay = "SATURDAY"),
         )
     }
 
     @Test
-    fun `sunday clears only when sunday is enabled`() {
+    fun `sunday wipes every earlier day but keeps today`() {
         val dates = listOf("2026-11-20","2026-11-22").map(DayKey::parse)
 
         assertEquals(
+            listOf("2026-11-20").map(DayKey::parse),
+            StatsRetention.datesToDelete(dates, sunday, weekendDay = "SUNDAY"),
+        )
+    }
+
+    @Test
+    fun `weekday does not wipe even when weekend day configured`() {
+        val dates = listOf("2026-11-20","2026-11-23").map(DayKey::parse)
+
+        assertEquals(
             emptyList<DayKey>(),
-            StatsRetention.datesToDelete(dates, sunday, everyNDays = 0, deleteSaturday = true, deleteSunday = false),
+            StatsRetention.datesToDelete(dates, monday, weekendDay = "SATURDAY"),
         )
         assertEquals(
-            listOf(DayKey.parse("2026-11-20")),
-            StatsRetention.datesToDelete(dates, sunday, everyNDays = 0, deleteSaturday = false, deleteSunday = true),
+            emptyList<DayKey>(),
+            StatsRetention.datesToDelete(dates, monday, weekendDay = "SUNDAY"),
         )
     }
 
     @Test
     fun `unparseable dates are impossible at the type boundary`() {
-        // DayKey validates ISO format; StatsRetention no longer needs to ignore garbage strings.
-        assertEquals(emptyList<DayKey>(), StatsRetention.datesToDelete(listOf(DayKey.parse("2026-11-23")), monday, everyNDays = 1, deleteSaturday = false, deleteSunday = false))
+        assertEquals(emptyList<DayKey>(), StatsRetention.datesToDelete(listOf(DayKey.parse("2026-11-23")), monday, weekendDay = "SATURDAY"))
     }
 }

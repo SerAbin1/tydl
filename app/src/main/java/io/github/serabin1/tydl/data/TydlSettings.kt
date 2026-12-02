@@ -23,9 +23,8 @@ data class TydlSettings(
     val radiusMeters: Int = DEFAULT_RADIUS_METERS,
     val dailyStatsEnabled: Boolean = DEFAULT_DAILY_STATS,
     val sleepTrackingEnabled: Boolean = DEFAULT_SLEEP,
-    val dailyStatsAutoDeleteEveryNDays: Int = DEFAULT_AUTO_DELETE_N_DAYS,
-    val dailyStatsAutoDeleteSaturday: Boolean = DEFAULT_AUTO_DELETE_SATURDAY,
-    val dailyStatsAutoDeleteSunday: Boolean = DEFAULT_AUTO_DELETE_SUNDAY,
+    /** Nullable: "SATURDAY" or "SUNDAY" — on that weekend day all earlier stats are wiped. */
+    val dailyStatsAutoDeleteWeekendDay: String? = DEFAULT_AUTO_DELETE_WEEKEND_DAY,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -37,9 +36,7 @@ data class TydlSettings(
         const val DEFAULT_RADIUS_METERS = 300
         const val DEFAULT_DAILY_STATS = true
         const val DEFAULT_SLEEP = true
-        const val DEFAULT_AUTO_DELETE_N_DAYS = 0
-        const val DEFAULT_AUTO_DELETE_SATURDAY = false
-        const val DEFAULT_AUTO_DELETE_SUNDAY = false
+        val DEFAULT_AUTO_DELETE_WEEKEND_DAY: String? = null
 
         fun defaults() = TydlSettings()
     }
@@ -66,9 +63,7 @@ class TydlSettingsStore(context: Context) {
         radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
         dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
         sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
-        dailyStatsAutoDeleteEveryNDays = prefs.getInt(KEY_AUTO_DELETE_N_DAYS, TydlSettings.DEFAULT_AUTO_DELETE_N_DAYS),
-        dailyStatsAutoDeleteSaturday = prefs.getBoolean(KEY_AUTO_DELETE_SATURDAY, TydlSettings.DEFAULT_AUTO_DELETE_SATURDAY),
-        dailyStatsAutoDeleteSunday = prefs.getBoolean(KEY_AUTO_DELETE_SUNDAY, TydlSettings.DEFAULT_AUTO_DELETE_SUNDAY),
+        dailyStatsAutoDeleteWeekendDay = prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null),
     )
 
     fun save(settings: TydlSettings) {
@@ -85,9 +80,7 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_RADIUS, settings.radiusMeters)
             putBoolean(KEY_DAILY_STATS, settings.dailyStatsEnabled)
             putBoolean(KEY_SLEEP, settings.sleepTrackingEnabled)
-            putInt(KEY_AUTO_DELETE_N_DAYS, settings.dailyStatsAutoDeleteEveryNDays)
-            putBoolean(KEY_AUTO_DELETE_SATURDAY, settings.dailyStatsAutoDeleteSaturday)
-            putBoolean(KEY_AUTO_DELETE_SUNDAY, settings.dailyStatsAutoDeleteSunday)
+            putString(KEY_AUTO_DELETE_WEEKEND_DAY, settings.dailyStatsAutoDeleteWeekendDay)
         }.apply()
     }
 
@@ -105,8 +98,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_RADIUS = "radius_meters"
         const val KEY_DAILY_STATS = "daily_stats"
         const val KEY_SLEEP = "sleep_tracking"
-        const val KEY_AUTO_DELETE_N_DAYS = "auto_delete_days"
-        const val KEY_AUTO_DELETE_SATURDAY = "auto_delete_saturday"
-        const val KEY_AUTO_DELETE_SUNDAY = "auto_delete_sunday"
+        const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day"
     }
 }

@@ -1,15 +1,12 @@
 package io.github.serabin1.tydl.domain
 
-import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 /**
- * Pure auto-delete rules for [DailyStats] records. Two independent knobs:
+ * Pure auto-delete rules for [DailyStats] records. One knob:
  *
- * - `everyNDays > 0` drops records older than N days; today is always kept.
- * - Saturday / Sunday wipes drop every record before today, so the weekly history resets while
- *   today's running stats survive.
+ * - `weekendDay` ("SATURDAY" / "SUNDAY"): on that weekend day, every record before today is
+ *   wiped, so weekly history resets while today's running stats survive.
  *
  * The caller supplies the stored date keys and "today", so the rule is testable without a clock.
  */
@@ -19,19 +16,15 @@ object StatsRetention {
     fun datesToDelete(
         dates: List<DayKey>,
         today: LocalDate,
-        everyNDays: Int,
-        deleteSaturday: Boolean,
-        deleteSunday: Boolean,
+        weekendDay: String?,
     ): List<DayKey> {
-        val weeklyWipe = (today.dayOfWeek == DayOfWeek.SATURDAY && deleteSaturday) ||
-            (today.dayOfWeek == DayOfWeek.SUNDAY && deleteSunday)
+        val weeklyWipe = weekendDay != null && today.dayOfWeek.name == weekendDay
 
         return dates.filter { key ->
             val date = key.toLocalDate()
             when {
                 !date.isBefore(today) -> false
                 weeklyWipe -> true
-                everyNDays > 0 -> ChronoUnit.DAYS.between(date, today) > everyNDays
                 else -> false
             }
         }

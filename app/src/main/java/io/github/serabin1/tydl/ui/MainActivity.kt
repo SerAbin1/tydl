@@ -28,6 +28,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,7 +88,6 @@ import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Reflections
-import io.github.serabin1.tydl.domain.SleepTracker
 import io.github.serabin1.tydl.domain.StatsHistory
 import io.github.serabin1.tydl.domain.Trend
 import io.github.serabin1.tydl.domain.log.LogEntry
@@ -365,8 +365,9 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MainContent() {
-        val history = remember(statsRefresh, guardState, obsidianSettings.rolloverHour) {
-            dailyStatsStore.loadRecent(7)
+        var daysWindow by remember { mutableStateOf(7) }
+        val history = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
+            dailyStatsStore.loadRecent(daysWindow)
         }
         MainScreen(
             state = guardState,
@@ -375,6 +376,7 @@ class MainActivity : ComponentActivity() {
             notificationsGranted = notificationsGranted,
             deviceAdminGranted = deviceAdminGranted,
             statsHistory = history,
+            daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
             onPause = { minutes, reason ->
                 GuardService.pause(this, minutes)
@@ -394,6 +396,7 @@ class MainActivity : ComponentActivity() {
             onAllowDeviceAdmin = ::openDeviceAdminSettings,
             onEndEarly = { earlyEnd = true },
             onOpenSettings = { showSettings = true },
+            onDaysWindowChange = { daysWindow = it },
         )
     }
 
@@ -500,6 +503,7 @@ private fun MainScreen(
     notificationsGranted: Boolean,
     deviceAdminGranted: Boolean,
     statsHistory: List<DailyStats>,
+    daysWindow: Int,
     statsEnabled: Boolean,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
@@ -508,6 +512,7 @@ private fun MainScreen(
     onAllowDeviceAdmin: () -> Unit,
     onEndEarly: () -> Unit,
     onOpenSettings: () -> Unit,
+    onDaysWindowChange: (Int) -> Unit,
 ) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
@@ -582,7 +587,7 @@ private fun MainScreen(
         Spacer(Modifier.height(20.dp))
 
         if (statsEnabled && statsHistory.isNotEmpty()) {
-            StatsDashboard(history = statsHistory)
+            StatsDashboard(history = statsHistory, daysWindow = daysWindow, onDaysWindowChange = onDaysWindowChange)
         } else {
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -738,7 +743,11 @@ private fun MainScreen(
 }
 
 @Composable
-private fun StatsDashboard(history: List<DailyStats>) {
+private fun StatsDashboard(
+    history: List<DailyStats>,
+    daysWindow: Int,
+    onDaysWindowChange: (Int) -> Unit,
+) {
     val today = history.last()
     val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
     val sleep = StatsHistory.metricSummaryNullable(history) { it.sleepDurationHours() }
@@ -765,18 +774,20 @@ private fun StatsDashboard(history: List<DailyStats>) {
     }
 
     Spacer(Modifier.height(20.dp))
-    Text("7-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Text("${daysWindow}-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
+    DaysWindowToggle(selected = daysWindow, onSelect = onDaysWindowChange)
+    Spacer(Modifier.height(12.dp))
     TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes)
 
     Spacer(Modifier.height(12.dp))
-    ChartCard("Tasks done", history.map { it.date.value.takeLast(5) }, tasks.values, Tide, " tasks")
+    ChartCard("Tasks done", history.map { it.date.value }, tasks.values, Tide, " tasks")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Sleep (hours)", history.map { it.date.value.takeLast(5) }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
+    ChartCard("Sleep (hours)", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Focus minutes", history.map { it.date.value.takeLast(5) }, minutes.values, Color(0xFFF2B8A2), "m")
+    ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2), "m")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Unlocks", history.map { it.date.value.takeLast(5) }, unlocks.values, Color(0xFFB8C4FF), " unlocks")
+    ChartCard("Unlocks", history.map { it.date.value }, unlocks.values, Color(0xFFB8C4FF), " unlocks")
 
     Spacer(Modifier.height(20.dp))
     Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
@@ -907,13 +918,13 @@ private fun DayRow(day: DailyStats) {
 }
 
 private fun trendLabel(summary: MetricSummary): String {
-    // No delta text — you can read the direction off the bar charts above.
-    return arrow(summary.trend)
+    val delta = summary.delta ?: return arrow(summary.trend)
+    return "${arrow(summary.trend)} ${formatDelta(delta, "")}"
 }
 
 private fun sleepTrendLabel(summary: NullableMetricSummary): String {
-    if (summary.latest == null) return "—"
-    return arrow(summary.trend)
+    val delta = summary.delta ?: return if (summary.latest == null) "—" else arrow(summary.trend)
+    return "${arrow(summary.trend)} ${formatDelta(delta, "h")}"
 }
 
 private fun arrow(trend: Trend): String = when (trend) {
@@ -928,6 +939,16 @@ private fun trendColor(trend: Trend): Color = when (trend) {
     Trend.FLAT -> Mist
 }
 
+private fun formatDelta(delta: Double?, unit: String): String {
+    val d = delta ?: return "—"
+    val sign = if (d > 0) "+" else ""
+    val value = when (unit) {
+        "h" -> "%.1f".format(d)
+        else -> if (d % 1.0 == 0.0) "%.0f".format(d) else "%.1f".format(d)
+    }
+    return "$sign$value$unit"
+}
+
 private fun formatMinutes(minutes: Int): String {
     val h = minutes / 60
     val m = minutes % 60
@@ -935,6 +956,81 @@ private fun formatMinutes(minutes: Int): String {
 }
 
 private fun formatHours(hours: Double): String = "%.1fh".format(hours)
+
+@Composable
+private fun DaysWindowToggle(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val seven = selected == 7
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .background(if (seven) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .border(if (seven) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
+                .clickable { onSelect(7) },
+        ) {
+            Text("7d", style = MaterialTheme.typography.bodyMedium, color = if (seven) Foam else Mist)
+        }
+        Spacer(Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .background(if (!seven) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .border(if (!seven) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
+                .clickable { onSelect(14) },
+        ) {
+            Text("14d", style = MaterialTheme.typography.bodyMedium, color = if (!seven) Foam else Mist)
+        }
+    }
+}
+
+@Composable
+private fun WeekendDayToggle(
+    selected: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val satSelected = selected == "SATURDAY"
+    val sunSelected = selected == "SUNDAY"
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .background(
+                    if (satSelected) Tide else MaterialTheme.colorScheme.surface,
+                    RoundedCornerShape(12.dp),
+                )
+                .border(
+                    if (satSelected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge),
+                    RoundedCornerShape(12.dp),
+                )
+                .clickable { onSelect("SATURDAY") },
+        ) {
+            Text("Sat", style = MaterialTheme.typography.bodyMedium, color = if (satSelected) Foam else Mist)
+        }
+        Spacer(Modifier.width(4.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .background(
+                    if (sunSelected) Tide else MaterialTheme.colorScheme.surface,
+                    RoundedCornerShape(12.dp),
+                )
+                .border(
+                    if (sunSelected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge),
+                    RoundedCornerShape(12.dp),
+                )
+                .clickable { onSelect("SUNDAY") },
+        ) {
+            Text("Sun", style = MaterialTheme.typography.bodyMedium, color = if (sunSelected) Foam else Mist)
+        }
+    }
+}
 
 @Composable
 private fun SettingsScreen(
@@ -951,16 +1047,8 @@ private fun SettingsScreen(
     onAllowBattery: () -> Unit,
     onTestUnlock: () -> Unit,
 ) {
-    var autoDeleteDays by remember { mutableStateOf(settings.dailyStatsAutoDeleteEveryNDays.toString()) }
-    var deleteSaturday by remember { mutableStateOf(settings.dailyStatsAutoDeleteSaturday) }
-    var deleteSunday by remember { mutableStateOf(settings.dailyStatsAutoDeleteSunday) }
     var radiusText by remember { mutableStateOf(settings.radiusMeters.toString()) }
-    // Local copy so "Clear" can refresh the card without relying on a settings change to recompose.
-    var stats by remember { mutableStateOf(dailyStats) }
-    // Changing the rollover hour can move "today" to a different stored record.
-    LaunchedEffect(settings.rolloverHour) {
-        stats = dailyStatsStore.loadToday()
-    }
+    var weekendDay by remember { mutableStateOf(settings.dailyStatsAutoDeleteWeekendDay) }
 
     Column(
         modifier = Modifier
@@ -1141,72 +1229,15 @@ private fun SettingsScreen(
             Text("DAILY STATS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
             Spacer(Modifier.height(8.dp))
 
-            SetupCard(
-                title = "Today (${stats.date})",
-                body = "Sessions: ${stats.sessions}  •  ${stats.totalMinutes} min  •  " +
-                    "Extensions: ${stats.extensionsCount} (${stats.extensionsMinutes} min)  •  " +
-                    "Tasks done: ${stats.tasksDone}  •  Unlocks: ${stats.unlocks}" +
-                    if (stats.sleepStart != null) "\nSleep: ${relativeSleep(stats)}" else "",
-                action = "Clear",
-                onClick = {
-                    dailyStatsStore.clear(stats.date)
-                    stats = dailyStatsStore.loadToday()
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-
-            OutlinedTextField(
-                value = autoDeleteDays,
-                onValueChange = {
-                    autoDeleteDays = it
-                    val n = it.filter(Char::isDigit).toIntOrNull() ?: 0
-                    onSettingsChange(settings.copy(
-                        dailyStatsAutoDeleteEveryNDays = n,
-                        dailyStatsAutoDeleteSaturday = deleteSaturday,
-                        dailyStatsAutoDeleteSunday = deleteSunday,
-                    ))
-                },
-                label = { Text("Auto-delete stats after N days (0 = off)") },
-                supportingText = { Text("Or choose specific weekdays below") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = deleteSaturday,
-                    onCheckedChange = { deleteSaturday = it;
-                        onSettingsChange(settings.copy(
-                            dailyStatsAutoDeleteEveryNDays = autoDeleteDays.filter(Char::isDigit).toIntOrNull() ?: 0,
-                            dailyStatsAutoDeleteSaturday = it,
-                            dailyStatsAutoDeleteSunday = deleteSunday,
-                        ))
-                    },
-                )
-                Text("Auto-delete on Saturdays", style = MaterialTheme.typography.bodySmall, color = Foam)
-            }
+            Text("Auto-delete stats on a weekend day", style = MaterialTheme.typography.bodySmall, color = Mist)
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = deleteSunday,
-                    onCheckedChange = { deleteSunday = it;
-                        onSettingsChange(settings.copy(
-                            dailyStatsAutoDeleteEveryNDays = autoDeleteDays.filter(Char::isDigit).toIntOrNull() ?: 0,
-                            dailyStatsAutoDeleteSaturday = deleteSaturday,
-                            dailyStatsAutoDeleteSunday = it,
-                        ))
-                    },
-                )
-                Text("Auto-delete on Sundays", style = MaterialTheme.typography.bodySmall, color = Foam)
-            }
+            WeekendDayToggle(
+                selected = weekendDay,
+                onSelect = { day ->
+                    weekendDay = day
+                    onSettingsChange(settings.copy(dailyStatsAutoDeleteWeekendDay = day))
+                },
+            )
             Spacer(Modifier.height(16.dp))
         }
 
@@ -1239,12 +1270,6 @@ private fun SettingsScreen(
         }
         Spacer(Modifier.height(40.dp))
     }
-}
-
-private fun relativeSleep(stats: DailyStats): String {
-    val start = stats.sleepStart ?: return ""
-    val wake = stats.wakeTime ?: start
-    return SleepTracker.formatDuration(wake - start)
 }
 
 @Composable

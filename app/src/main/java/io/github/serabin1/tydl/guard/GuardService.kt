@@ -895,9 +895,7 @@ class GuardService : Service() {
         val toDelete = StatsRetention.datesToDelete(
             dates = dailyStatsStore.dates(),
             today = getTydlDay(at = now(), rolloverHour = settings.rolloverHour),
-            everyNDays = settings.dailyStatsAutoDeleteEveryNDays,
-            deleteSaturday = settings.dailyStatsAutoDeleteSaturday,
-            deleteSunday = settings.dailyStatsAutoDeleteSunday,
+            weekendDay = settings.dailyStatsAutoDeleteWeekendDay,
         )
         if (toDelete.isEmpty()) return
         dailyStatsStore.clearDates(toDelete)

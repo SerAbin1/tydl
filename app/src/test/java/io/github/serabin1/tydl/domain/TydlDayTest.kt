@@ -57,17 +57,15 @@ class TydlDayTest {
     }
 
     @Test
-    fun `retention uses the Tydl day before rollover`() {
-        val tydlToday = getTydlDay(at(3, 59), rolloverHour = 4, zone = utc)
+    fun `retention deletes nothing when no weekend day is configured`() {
+        val tydlToday = getTydlDay(at(3, 59), rolloverHour = 4, zone = utc) // 2026-11-26
 
         assertEquals(
-            listOf(DayKey.parse("2026-11-24")),
+            emptyList<DayKey>(),
             StatsRetention.datesToDelete(
                 dates = listOf("2026-11-24", "2026-11-25", "2026-11-26").map(DayKey::parse),
                 today = tydlToday,
-                everyNDays = 1,
-                deleteSaturday = false,
-                deleteSunday = false,
+                weekendDay = null,
             ),
         )
     }
