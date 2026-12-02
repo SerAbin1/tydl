@@ -72,6 +72,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
@@ -205,6 +206,9 @@ class MainActivity : ComponentActivity() {
                             obsidianSettings = s
                             settingsStore.save(s)
                         },
+                        batteryExempt = batteryExempt,
+                        onAllowBattery = ::requestBatteryExemption,
+                        onTestUnlock = { GuardService.simulateUnlock(this) },
                     )
 
                     earlyEnd -> {
@@ -357,7 +361,6 @@ class MainActivity : ComponentActivity() {
             overlayGranted = overlayGranted,
             notificationsGranted = notificationsGranted,
             deviceAdminGranted = deviceAdminGranted,
-            batteryExempt = batteryExempt,
             onPause = { minutes, reason ->
                 GuardService.pause(this, minutes)
                 GuardService.appendReflection(this, Reflections.pause(minutes, reason))
@@ -374,8 +377,6 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onAllowDeviceAdmin = ::openDeviceAdminSettings,
-            onAllowBattery = ::requestBatteryExemption,
-            onTestUnlock = { GuardService.simulateUnlock(this) },
             onEndEarly = { earlyEnd = true },
             onOpenSettings = { showSettings = true },
         )
@@ -482,23 +483,31 @@ private fun MainScreen(
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
     deviceAdminGranted: Boolean,
-    batteryExempt: Boolean,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
     onAllowNotifications: () -> Unit,
     onAllowDeviceAdmin: () -> Unit,
-    onAllowBattery: () -> Unit,
-    onTestUnlock: () -> Unit,
     onEndEarly: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val now = System.currentTimeMillis()
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
     val session = state.session
 
+    // The CURRENT SESSION copy reads elapsed/remaining minutes, so it needs a live clock while
+    // this screen is composed; without a ticker the numbers go stale until some state change
+    // happens to recompose us.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = System.currentTimeMillis()
+        }
+    }
+
     var pauseMinutesText by remember { mutableStateOf("") }
     var pauseReason by remember { mutableStateOf("") }
+    var pausePanelOpen by remember { mutableStateOf(false) }
     val pauseMinutes = pauseMinutesText.toIntOrNull()
     val pauseReasonAccepted = Reasons.typed(pauseReason)
     val pauseValid = pauseMinutes != null && pauseMinutes in 1..180 && pauseReasonAccepted != null
@@ -598,6 +607,17 @@ private fun MainScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+        if (session != null && !state.isPaused(now)) {
+            OutlinedButton(
+                onClick = onEndEarly,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("End session early")
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         if (state.isPaused(now)) {
             OutlinedButton(
                 onClick = onResume,
@@ -606,18 +626,12 @@ private fun MainScreen(
             ) {
                 Text("Resume the guard")
             }
-        } else {
-            Text(
-                text = "PAUSE (up to 180 min)",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 3.sp,
-                color = Mist,
-            )
-            Spacer(Modifier.height(8.dp))
+        } else if (pausePanelOpen) {
             OutlinedTextField(
                 value = pauseMinutesText,
                 onValueChange = { pauseMinutesText = it.filter(Char::isDigit).take(3) },
                 label = { Text("Minutes") },
+                placeholder = { Text("Up to 180 min") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(14.dp),
@@ -628,7 +642,7 @@ private fun MainScreen(
                 value = pauseReason,
                 onValueChange = { pauseReason = it },
                 label = { Text("Reason (required)") },
-                supportingText = { Text("At least ${Reasons.MIN_WORDS} words.") },
+                placeholder = { Text("At least ${Reasons.MIN_WORDS} words...") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(14.dp),
@@ -642,6 +656,7 @@ private fun MainScreen(
                     onPause(m, r)
                     pauseMinutesText = ""
                     pauseReason = ""
+                    pausePanelOpen = false
                 },
                 enabled = pauseValid,
                 shape = RoundedCornerShape(14.dp),
@@ -649,16 +664,13 @@ private fun MainScreen(
             ) {
                 Text("Pause the guard")
             }
-        }
-
-        if (session != null) {
-            Spacer(Modifier.height(12.dp))
+        } else {
             OutlinedButton(
-                onClick = onEndEarly,
+                onClick = { pausePanelOpen = true },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("End session early")
+                Text("Pause")
             }
         }
 
@@ -701,40 +713,7 @@ private fun MainScreen(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
-        Text(
-            text = "TROUBLESHOOTING",
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 3.sp,
-            color = Mist,
-        )
-        Spacer(Modifier.height(8.dp))
-        if (!batteryExempt) {
-            SetupCard(
-                title = "Battery optimization",
-                body = "Your phone is allowed to freeze Tydl to save power. Exempting it keeps the " +
-                    "unlock guard alive.",
-                action = "Allow",
-                onClick = onAllowBattery,
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onTestUnlock,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Test the unlock prompt")
-        }
-
         Spacer(Modifier.height(32.dp))
-        Text(
-            text = "Runs entirely on this device. Tydl has no internet permission.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Mist,
-        )
-        Spacer(Modifier.height(40.dp))
     }
 }
 
@@ -749,6 +728,9 @@ private fun SettingsScreen(
     onAddTile: () -> Unit,
     onViewLogs: () -> Unit,
     onSettingsChange: (TydlSettings) -> Unit,
+    batteryExempt: Boolean,
+    onAllowBattery: () -> Unit,
+    onTestUnlock: () -> Unit,
 ) {
     var autoDeleteDays by remember { mutableStateOf(settings.dailyStatsAutoDeleteEveryNDays.toString()) }
     var deleteSaturday by remember { mutableStateOf(settings.dailyStatsAutoDeleteSaturday) }
@@ -1032,6 +1014,25 @@ private fun SettingsScreen(
             action = "View",
             onClick = onViewLogs,
         )
+        Spacer(Modifier.height(10.dp))
+        if (!batteryExempt) {
+            SetupCard(
+                title = "Battery optimization",
+                body = "Your phone is allowed to freeze Tydl to save power. Exempting it keeps the " +
+                    "unlock guard alive.",
+                action = "Allow",
+                onClick = onAllowBattery,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onTestUnlock,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Test the unlock prompt")
+        }
         Spacer(Modifier.height(40.dp))
     }
 }
