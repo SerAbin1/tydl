@@ -18,8 +18,8 @@ class GuardEngineTest {
 
     private fun wake(state: GuardState, now: Long) = GuardEngine.nextWakeAt(state, now)
 
-    private fun started(minutes: Int = 5) =
-        GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", minutes, t0)).state
+    private fun started(minutes: Int = 5, lockIn: Boolean = false) =
+        GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", minutes, t0, lockIn = lockIn)).state
 
     @Test
     fun `unlocking with no session asks for a reason`() {
@@ -57,6 +57,39 @@ class GuardEngineTest {
         val step = deadline(started(), t0 + 5 * minute)
 
         assertEquals(GuardEffect.ShowExpiry, step.effect)
+    }
+
+    @Test
+    fun `a lock-in start shows the lock-in timer`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 60, t0, lockIn = true))
+
+        assertEquals(GuardEffect.ShowLockInTimer, step.effect)
+        assertEquals(true, step.state.session!!.lockIn)
+    }
+
+    @Test
+    fun `a normal start shows no overlay and does not lock in`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 5, t0))
+
+        assertEquals(GuardEffect.None, step.effect)
+        assertEquals(false, step.state.session!!.lockIn)
+    }
+
+    @Test
+    fun `a lock-in session still ends into the expiry flow`() {
+        val step = deadline(started(minutes = 5, lockIn = true), t0 + 5 * minute)
+
+        assertEquals(GuardEffect.ShowExpiry, step.effect)
+        assertEquals(true, step.state.session!!.lockIn)
+    }
+
+    @Test
+    fun `ending a lock-in session early shows the done flow`() {
+        val ended = GuardEngine.reduce(started(minutes = 5, lockIn = true), GuardEvent.EndEarly)
+
+        assertNull(ended.state.session)
+        assertEquals(true, ended.state.completedSession!!.lockIn)
+        assertEquals(GuardEffect.ShowDone, ended.effect)
     }
 
     @Test

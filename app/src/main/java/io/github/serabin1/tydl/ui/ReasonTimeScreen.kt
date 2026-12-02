@@ -48,12 +48,13 @@ fun promptMinutes(text: String): Int? =
 @Composable
 fun ReasonTimeScreen(
     initialReason: String = "",
-    onStart: (String, Int, Boolean) -> Unit,
+    onStart: (String, Int, Boolean, Boolean) -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
     var reasonText by remember(initialReason) { mutableStateOf(initialReason) }
     var minutesText by remember { mutableStateOf("") }
     var addAsTask by remember { mutableStateOf(false) }
+    var lockIn by remember { mutableStateOf(false) }
 
     val preFilled = initialReason.isNotBlank()
     val reason = Reasons.accepted(reasonText, preFilled = preFilled)
@@ -82,6 +83,20 @@ fun ReasonTimeScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
+        // Lock-in toggle: timer-only session overlay instead of the usual R&T flow.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        ) {
+            TextButton(onClick = { lockIn = !lockIn }) {
+                Text(
+                    text = if (lockIn) "🔒 Lock-in on" else "🔒 Lock-in",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tide,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "TYDL",
             style = MaterialTheme.typography.labelLarge,
@@ -154,7 +169,7 @@ fun ReasonTimeScreen(
             onClick = {
                 val chosenReason = reason ?: return@Button
                 val chosenMinutes = minutes ?: return@Button
-                onStart(chosenReason, chosenMinutes, canAddAsTask && addAsTask)
+                onStart(chosenReason, chosenMinutes, canAddAsTask && addAsTask, lockIn)
             },
             enabled = reason != null && minutes != null,
             shape = RoundedCornerShape(18.dp),

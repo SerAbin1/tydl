@@ -9,6 +9,7 @@ data class Session(
     val endsAt: Long,
     val requestedMinutes: Int = DEFAULT_MINUTES,
     val extensionsUsed: Int = 0,
+    val lockIn: Boolean = false,
 ) {
     fun isOverrun(now: Long): Boolean = now >= endsAt
 
@@ -19,6 +20,12 @@ data class Session(
 
     fun elapsedMinutes(now: Long): Int =
         ((now - startedAt).coerceAtLeast(0L) / MINUTE_MS).toInt()
+
+    /**
+     * Whole seconds left on the clock, floored and never negative. The lock-in timer displays
+     * this; it is the same end time as [remainingMinutes], just at second resolution.
+     */
+    fun remainingSeconds(now: Long): Long = (endsAt - now).coerceAtLeast(0L) / 1000L
 
     /**
      * Extension time is added from the current end, or from now when the session has already
@@ -41,14 +48,28 @@ data class Session(
         const val EXTENSION_MINUTES = 5
         const val MAX_EXTENSIONS = 2
 
-        fun start(reason: String, minutes: Int = DEFAULT_MINUTES, now: Long): Session {
+        fun start(
+            reason: String,
+            minutes: Int = DEFAULT_MINUTES,
+            now: Long,
+            lockIn: Boolean = false,
+        ): Session {
             val safeMinutes = minutes.coerceIn(MIN_MINUTES, MAX_MINUTES_PER_GRANT)
             return Session(
                 reason = reason,
                 startedAt = now,
                 endsAt = now + safeMinutes * MINUTE_MS,
                 requestedMinutes = safeMinutes,
+                lockIn = lockIn,
             )
+        }
+
+        /** `MM:SS` countdown text for a duration in whole seconds: 3600 -> "60:00", 59 -> "00:59". */
+        fun formatClock(seconds: Long): String {
+            val clamped = seconds.coerceAtLeast(0L)
+            val minutes = clamped / 60
+            val rest = clamped % 60
+            return String.format("%02d:%02d", minutes, rest)
         }
     }
 }

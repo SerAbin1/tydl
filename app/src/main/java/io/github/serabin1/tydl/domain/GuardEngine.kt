@@ -35,7 +35,12 @@ sealed interface GuardEvent {
         val minutes: Int,
         val now: Long,
         val task: PickedTask? = null,
+        /** Timer-only session: the overlay skips the usual prompts and just counts down. */
+        val lockIn: Boolean = false,
     ) : GuardEvent
+
+    /** Closes a live session early and opens the how-it-went (done) flow, like the app's button. */
+    data object EndEarly : GuardEvent
 
     data object End : GuardEvent
 
@@ -63,6 +68,8 @@ sealed interface GuardEffect {
     data object ShowReasonTime : GuardEffect
     data object ShowExpiry : GuardEffect
     data object ShowDone : GuardEffect
+    /** A lock-in session started: the shell shows the timer overlay instead of the usual flow. */
+    data object ShowLockInTimer : GuardEffect
 }
 
 data class GuardStep(val state: GuardState, val effect: GuardEffect)
@@ -106,12 +113,26 @@ object GuardEngine {
                     reason = event.reason,
                     minutes = event.minutes,
                     now = event.now,
+                    lockIn = event.lockIn,
                 ),
                 selectedTask = event.task,
                 promptOnPauseEnd = false,
             ),
-            GuardEffect.None,
+            if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
         )
+
+        GuardEvent.EndEarly -> {
+            val session = state.session
+            if (session == null) {
+                GuardStep(state, GuardEffect.None)
+            } else {
+                // The session closed on the user's terms; the how-it-went flow takes over.
+                GuardStep(
+                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
+                    GuardEffect.ShowDone,
+                )
+            }
+        }
 
         GuardEvent.End -> GuardStep(
             state.copy(

@@ -35,6 +35,13 @@ class GuardCodecTest {
     }
 
     @Test
+    fun `a lock-in session round-trips`() {
+        val state = GuardState(session = Session.start("Write the design doc", 60, t0, lockIn = true))
+
+        assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
+    }
+
+    @Test
     fun `selected task with pipe round-trips`() {
         val state = GuardState(
             session = Session.start("BullMQ", 5, t0),

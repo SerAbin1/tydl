@@ -12,11 +12,12 @@ class GuardDescriptionsTest {
     fun `describes every event`() {
         assertEquals("Unlocked", GuardEvent.Unlocked(0).describe())
         assertEquals("DeadlineReached", GuardEvent.DeadlineReached(0).describe())
-        assertEquals("Start(minutes=5, task=no)", GuardEvent.Start("secret", 5, 0).describe())
+        assertEquals("Start(minutes=5, task=no, lockIn=false)", GuardEvent.Start("secret", 5, 0).describe())
         assertEquals(
-            "Start(minutes=5, task=yes)",
+            "Start(minutes=5, task=yes, lockIn=false)",
             GuardEvent.Start("secret", 5, 0, task = PickedTask(raw = "private task", display = "private task")).describe(),
         )
+        assertEquals("EndEarly", GuardEvent.EndEarly.describe())
         assertEquals("End", GuardEvent.End.describe())
         assertEquals("Extend(minutes=5)", GuardEvent.Extend(0, reason = "still writing the notes").describe())
         assertEquals("Paused", GuardEvent.Paused(1).describe())
@@ -39,6 +40,7 @@ class GuardDescriptionsTest {
         assertEquals("ShowReasonTime", GuardEffect.ShowReasonTime.describe())
         assertEquals("ShowExpiry", GuardEffect.ShowExpiry.describe())
         assertEquals("ShowDone", GuardEffect.ShowDone.describe())
+        assertEquals("ShowLockInTimer", GuardEffect.ShowLockInTimer.describe())
     }
 
     @Test

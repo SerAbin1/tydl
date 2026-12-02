@@ -19,6 +19,16 @@ class SessionTest {
         assertEquals(t0 + 5 * minute, session.endsAt)
         assertEquals(5, session.requestedMinutes)
         assertEquals(0, session.extensionsUsed)
+        assertEquals(false, session.lockIn)
+    }
+
+    @Test
+    fun `a lock-in start grants the requested minutes and flags the session`() {
+        val session = Session.start(reason = "Email", minutes = 60, now = t0, lockIn = true)
+
+        assertEquals(true, session.lockIn)
+        assertEquals(60, session.requestedMinutes)
+        assertEquals(t0 + 60 * minute, session.endsAt)
     }
 
     @Test
@@ -78,5 +88,23 @@ class SessionTest {
     fun `start clamps requested minutes into the supported range`() {
         assertEquals(Session.MIN_MINUTES, Session.start("Email", 0, t0).requestedMinutes)
         assertEquals(Session.MAX_MINUTES_PER_GRANT, Session.start("Email", 999, t0).requestedMinutes)
+    }
+
+    @Test
+    fun `remaining seconds count down at second resolution`() {
+        val session = Session.start("Email", 5, t0)
+
+        assertEquals(300L, session.remainingSeconds(t0))
+        assertEquals(270L, session.remainingSeconds(t0 + 30_000))
+        assertEquals(0L, session.remainingSeconds(session.endsAt))
+        assertEquals(0L, session.remainingSeconds(session.endsAt + 60_000))
+    }
+
+    @Test
+    fun `formatClock renders minutes and seconds`() {
+        assertEquals("00:00", Session.formatClock(0))
+        assertEquals("00:59", Session.formatClock(59))
+        assertEquals("59:59", Session.formatClock(59 * 60 + 59))
+        assertEquals("60:00", Session.formatClock(60 * 60))
     }
 }

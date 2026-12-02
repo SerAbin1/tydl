@@ -56,6 +56,7 @@ import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.ui.DoneScreen
 import io.github.serabin1.tydl.ui.ExpiryScreen
 import io.github.serabin1.tydl.ui.GravitasScreen
+import io.github.serabin1.tydl.ui.LockInScreen
 import io.github.serabin1.tydl.ui.MainActivity
 import io.github.serabin1.tydl.ui.ReasonTimeScreen
 import io.github.serabin1.tydl.ui.TasksScreen
@@ -97,6 +98,7 @@ class GuardService : Service() {
     private var doneOverlay: OverlayWindow? = null
     private var tasksOverlay: OverlayWindow? = null
     private var gravitasOverlay: OverlayWindow? = null
+    private var lockInOverlay: OverlayWindow? = null
     private var keyguardPollJob: Job? = null
 
     /** Tasks picked from the vault for the current prompt, if the vault is configured. */
@@ -265,6 +267,7 @@ class GuardService : Service() {
                 // depend on taskText: a reason saved as a task is also the task this session
                 // remembers so it can be checked off when done.
                 val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
+                val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
                 if (settingsStore.load().dailyStatsEnabled) {
                     dailyStatsStore.recordSessionStart(minutes, now())
                 }
@@ -274,6 +277,7 @@ class GuardService : Service() {
                         minutes = minutes,
                         now = now(),
                         task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
+                        lockIn = lockIn,
                     ),
                 )
                 // The session header is written up front: matching it later to the nth checked
@@ -326,6 +330,7 @@ class GuardService : Service() {
         hideDone()
         hideTasks()
         hideGravitas()
+        hideLockIn()
         try {
             unregisterReceiver(unlockReceiver)
         } catch (e: IllegalArgumentException) {
@@ -422,12 +427,15 @@ class GuardService : Service() {
             GuardEffect.ShowReasonTime -> showReasonTime()
             GuardEffect.ShowExpiry -> {
                 cameFromTaskSelection = false
+                hideLockIn()
                 showExpiry()
             }
             GuardEffect.ShowDone -> {
                 cameFromTaskSelection = false
+                hideLockIn()
                 showDone()
             }
+            GuardEffect.ShowLockInTimer -> showLockInTimer()
             GuardEffect.None -> Unit
         }
         val now = now()
@@ -481,7 +489,7 @@ class GuardService : Service() {
                 TydlTheme {
                     ReasonTimeScreen(
                         initialReason = initialReason,
-                        onStart = { reason, minutes, addAsTask ->
+                        onStart = { reason, minutes, addAsTask, _lockIn ->
                             cameFromTaskSelection = false
                             reasonTimeOverlay = null
                             val settings = settingsStore.load()
@@ -697,9 +705,32 @@ class GuardService : Service() {
     }
 
 
+    /**
+     * Lock-in timer overlay: the session runs timer-only. The countdown reads the session's end
+     * time; when it elapses the engine's deadline ends the session exactly like any other, into
+     * the normal expiry flow. The end-early control closes the session into the done flow.
+     */
+    private fun showLockInTimer() {
+        val session = state.session ?: return
+        hideLockIn()
+        lockInOverlay = showOverlay { overlay ->
+            TydlTheme {
+                LockInScreen(
+                    session = session,
+                    onEndEarly = { handle(GuardEvent.EndEarly) },
+                )
+            }
+        }
+    }
+
     private fun hideTasks() {
         tasksOverlay?.remove()
         tasksOverlay = null
+    }
+
+    private fun hideLockIn() {
+        lockInOverlay?.remove()
+        lockInOverlay = null
     }
 
     private fun hideGravitas() {
@@ -913,11 +944,17 @@ class GuardService : Service() {
     }
 
     private fun notifyGuard() {
+        // Lock-in sessions mute notifications: the timer overlay is the interface, so neither the
+        // ongoing guard notice nor alerts interrupt the countdown.
+        if (state.session?.lockIn == true) return
         getSystemService(android.app.NotificationManager::class.java)
             .notify(GuardNotifications.ID_GUARD, GuardNotifications.guard(this, state))
     }
 
     private fun notifyAlert(title: String, text: String, extra: String) {
+        // Lock-in sessions mute notifications: the timer overlay is the interface, so no alert
+        // (expiry prompt, nag) interrupts the countdown.
+        if (state.session?.lockIn == true) return
         getSystemService(android.app.NotificationManager::class.java)
             .notify(
                 GuardNotifications.ID_ALERT,
@@ -1050,6 +1087,7 @@ class GuardService : Service() {
         private const val ACTION_PAUSE = "io.github.serabin1.tydl.action.PAUSE"
         private const val ACTION_RESUME = "io.github.serabin1.tydl.action.RESUME"
         private const val ACTION_UNLOCK = "io.github.serabin1.tydl.action.UNLOCK"
+        private const val EXTRA_LOCK_IN = "lock_in"
         private const val ACTION_COMPLETE_TASK = "io.github.serabin1.tydl.action.COMPLETE_TASK"
         private const val ACTION_APPEND_REFLECTION = "io.github.serabin1.tydl.action.APPEND_REFLECTION"
         private const val ACTION_APPEND_SESSION_DONE = "io.github.serabin1.tydl.action.APPEND_SESSION_DONE"
@@ -1080,6 +1118,7 @@ class GuardService : Service() {
             taskText: String? = null,
             taskDisplay: String? = null,
             addAsTask: Boolean = false,
+            lockIn: Boolean = false,
         ) {
             // A picked task is already in the backlog; never write its reason back as a second task.
             val reasonAsTask = addAsTask && taskText == null
@@ -1092,7 +1131,8 @@ class GuardService : Service() {
                     .putExtra(EXTRA_MINUTES, minutes)
                     .putExtra(EXTRA_TASK, resolvedTask)
                     .putExtra(EXTRA_TASK_DISPLAY, taskDisplay ?: resolvedTask)
-                    .putExtra(EXTRA_ADD_AS_TASK, reasonAsTask),
+                    .putExtra(EXTRA_ADD_AS_TASK, reasonAsTask)
+                    .putExtra(EXTRA_LOCK_IN, lockIn),
             )
         }
 

@@ -238,12 +238,13 @@ class MainActivity : ComponentActivity() {
                     }
 
                     fallback == GuardService.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
-                        onStart = { reason, minutes, addAsTask ->
+                        onStart = { reason, minutes, addAsTask, lockIn ->
                             GuardService.startSession(
                                 this,
                                 reason,
                                 minutes,
                                 addAsTask = addAsTask,
+                                lockIn = lockIn,
                             )
                             fallback = null
                             refresh()

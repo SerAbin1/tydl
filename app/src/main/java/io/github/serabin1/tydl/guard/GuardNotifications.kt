@@ -27,13 +27,14 @@ object GuardNotifications {
                 NotificationManager.IMPORTANCE_LOW,
             ).apply { description = "Ongoing state of the Tydl guard" },
         )
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ALERTS,
-                "Reminders",
-                NotificationManager.IMPORTANCE_HIGH,
-            ).apply { description = "Warnings when Tydl needs your attention" },
-        )
+        val alertsChannel = NotificationChannel(
+            CHANNEL_ALERTS,
+            "Reminders",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply { description = "Warnings when Tydl needs your attention" }
+        alertsChannel.enableVibration(true)
+        alertsChannel.vibrationPattern = longArrayOf(0, 250, 250, 250)
+        manager.createNotificationChannel(alertsChannel)
     }
 
     fun guard(context: Context, state: GuardState): Notification {

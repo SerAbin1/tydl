@@ -12,7 +12,8 @@ import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 fun GuardEvent.describe(): String = when (this) {
     is GuardEvent.Unlocked -> "Unlocked"
     is GuardEvent.DeadlineReached -> "DeadlineReached"
-    is GuardEvent.Start -> "Start(minutes=$minutes, task=${if (task != null) "yes" else "no"})"
+    is GuardEvent.Start -> "Start(minutes=$minutes, task=${if (task != null) "yes" else "no"}, lockIn=$lockIn)"
+    GuardEvent.EndEarly -> "EndEarly"
     GuardEvent.End -> "End"
     is GuardEvent.Extend -> "Extend(minutes=$minutes)"
     is GuardEvent.Paused -> if (promptOnPauseEnd) "Paused(quick)" else "Paused"
@@ -25,6 +26,7 @@ fun GuardEffect.describe(): String = when (this) {
     GuardEffect.ShowReasonTime -> "ShowReasonTime"
     GuardEffect.ShowExpiry -> "ShowExpiry"
     GuardEffect.ShowDone -> "ShowDone"
+    GuardEffect.ShowLockInTimer -> "ShowLockInTimer"
 }
 
 fun RolloverResult.describe(): String = when (this) {
