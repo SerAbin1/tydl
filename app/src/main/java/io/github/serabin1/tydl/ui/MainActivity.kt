@@ -28,6 +28,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,9 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -772,13 +770,13 @@ private fun StatsDashboard(history: List<DailyStats>) {
     TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes)
 
     Spacer(Modifier.height(12.dp))
-    ChartCard("Tasks done", history.map { it.date.value.takeLast(5) }, tasks.values, Tide)
+    ChartCard("Tasks done", history.map { it.date.value.takeLast(5) }, tasks.values, Tide, " tasks")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Sleep (hours)", history.map { it.date.value.takeLast(5) }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8))
+    ChartCard("Sleep (hours)", history.map { it.date.value.takeLast(5) }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Focus minutes", history.map { it.date.value.takeLast(5) }, minutes.values, Color(0xFFF2B8A2))
+    ChartCard("Focus minutes", history.map { it.date.value.takeLast(5) }, minutes.values, Color(0xFFF2B8A2), "m")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Unlocks", history.map { it.date.value.takeLast(5) }, unlocks.values, Color(0xFFB8C4FF))
+    ChartCard("Unlocks", history.map { it.date.value.takeLast(5) }, unlocks.values, Color(0xFFB8C4FF), " unlocks")
 
     Spacer(Modifier.height(20.dp))
     Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
@@ -816,29 +814,20 @@ private fun TrendSummaryCard(tasks: MetricSummary, sleep: NullableMetricSummary,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Path", style = MaterialTheme.typography.titleSmall, color = Foam)
-            Spacer(Modifier.height(8.dp))
-            Text("Tasks: ${pathSentence(tasks.trend)} (${formatDelta(tasks.delta, "")} vs yesterday)", style = MaterialTheme.typography.bodySmall, color = Mist)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Sleep: ${pathSentence(sleep.trend)}" + (sleep.delta?.let { " (${formatDelta(it, "h")} vs last recorded)" } ?: " (not enough data)"),
-                style = MaterialTheme.typography.bodySmall,
-                color = Mist,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text("Focus: ${pathSentence(minutes.trend)} (${formatDelta(minutes.delta, "m")} vs yesterday)", style = MaterialTheme.typography.bodySmall, color = Mist)
+            Text("7-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(8.dp))
             Text(
                 "7d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${"%.0f".format(minutes.average)}m focus",
-                style = MaterialTheme.typography.labelSmall,
-                color = Tide,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
             )
         }
     }
 }
 
 @Composable
-private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color) {
+private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color, suffix: String) {
+    var touchedIndex by remember { mutableStateOf<Int?>(null) }
     val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -862,16 +851,33 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
                                 .fillMaxWidth()
                                 .height(h.coerceAtLeast(if (v > 0.0) 4.dp else 2.dp))
                                 .background(if (v > 0.0) barColor else Edge, RoundedCornerShape(6.dp))
+                                .clickable { touchedIndex = i },
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(labels.getOrNull(i)?.takeLast(2) ?: "", style = MaterialTheme.typography.labelSmall, color = Mist)
                     }
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            touchedIndex?.let { i ->
+                val v = values.getOrNull(i) ?: 0.0
+                if (v > 0) {
+                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: ${formatValue(v, suffix)}",
+                        style = MaterialTheme.typography.bodySmall, color = Foam, fontWeight = FontWeight.Medium)
+                }
+            }
             Spacer(Modifier.height(4.dp))
             Text("Last ${values.size} days", style = MaterialTheme.typography.labelSmall, color = Mist)
         }
     }
+}
+
+private fun formatValue(v: Double, suffix: String): String {
+    val num = when (suffix.trim()) {
+        "h" -> "%.1f".format(v)
+        else -> if (v % 1.0 == 0.0) "%.0f".format(v) else "%.1f".format(v)
+    }
+    return "$num$suffix"
 }
 
 @Composable
@@ -901,13 +907,13 @@ private fun DayRow(day: DailyStats) {
 }
 
 private fun trendLabel(summary: MetricSummary): String {
-    val delta = summary.delta ?: return "no prior day"
-    return "${arrow(summary.trend)} ${formatDelta(delta, "")} vs yesterday"
+    // No delta text — you can read the direction off the bar charts above.
+    return arrow(summary.trend)
 }
 
 private fun sleepTrendLabel(summary: NullableMetricSummary): String {
-    val delta = summary.delta ?: return if (summary.latest == null) "no data" else "no prior sleep"
-    return "${arrow(summary.trend)} ${formatDelta(delta, "h")} vs prior"
+    if (summary.latest == null) return "—"
+    return arrow(summary.trend)
 }
 
 private fun arrow(trend: Trend): String = when (trend) {
@@ -920,23 +926,6 @@ private fun trendColor(trend: Trend): Color = when (trend) {
     Trend.UP -> Tide
     Trend.DOWN -> Color(0xFFF2B8A2)
     Trend.FLAT -> Mist
-}
-
-private fun pathSentence(trend: Trend): String = when (trend) {
-    Trend.UP -> "on an increasing path"
-    Trend.DOWN -> "on a decreasing path"
-    Trend.FLAT -> "holding steady"
-}
-
-private fun formatDelta(delta: Double?, unit: String): String {
-    val d = delta ?: return "—"
-    val sign = if (d > 0) "+" else ""
-    val value = when (unit) {
-        "h" -> "%.1f".format(d)
-        "m" -> "%.0f".format(d)
-        else -> if (d % 1.0 == 0.0) "%.0f".format(d) else "%.1f".format(d)
-    }
-    return "$sign$value$unit"
 }
 
 private fun formatMinutes(minutes: Int): String {
