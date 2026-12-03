@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.serabin1.tydl.R
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +57,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,13 +70,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
+import kotlin.math.min
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -191,6 +200,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TydlTheme {
+                BackHandler(enabled = showLogs || showSettings || earlyEnd || fallback != null) {
+                    when {
+                        showLogs -> showLogs = false
+                        showSettings -> showSettings = false
+                        earlyEnd -> earlyEnd = false
+                        fallback != null -> fallback = null
+                    }
+                }
                 when {
                     showLogs -> {
                         val logEntries by TydlLog.entries.collectAsState()
@@ -382,7 +399,6 @@ class MainActivity : ComponentActivity() {
             statsHistory = history,
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
-            streakThreshold = obsidianSettings.streakThreshold,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             onPause = { minutes, reason ->
                 GuardService.pause(this, minutes)
@@ -511,7 +527,6 @@ private fun MainScreen(
     statsHistory: List<DailyStats>,
     daysWindow: Int,
     statsEnabled: Boolean,
-    streakThreshold: Int,
     habitGraphEnabled: Boolean,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
@@ -565,7 +580,7 @@ private fun MainScreen(
         }
     }
 
-    val streak = Streak.compute(statsHistory, streakThreshold)
+    val streak = Streak.compute(statsHistory)
     val habitCounts = if (habitGraphEnabled) HabitInsights.taskCheckOffsByHour(statsHistory) else emptyMap()
     val habitDeadHours = if (habitGraphEnabled) HabitInsights.deadHours(statsHistory) else emptySet()
     val habitPeakHour = if (habitGraphEnabled) HabitInsights.peakHour(statsHistory) else null
@@ -579,10 +594,6 @@ private fun MainScreen(
             .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(32.dp))
-        if (statsEnabled) {
-            StreakCard(streak = streak, threshold = streakThreshold)
-            Spacer(Modifier.height(16.dp))
-        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(
@@ -622,6 +633,17 @@ private fun MainScreen(
 
         if (statsEnabled && habitGraphEnabled) {
             HabitGraphCard(history = statsHistory, peakHour = habitPeakHour, deadHours = habitDeadHours)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        if (statsEnabled) {
+            val todayTasks = statsHistory.lastOrNull()?.tasksDone ?: 0
+            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].tasksDone else 0
+            StreakCircle(
+                streak = streak,
+                todayTasks = todayTasks,
+                yesterdayTasks = yesterdayTasks,
+            )
         }
 
         Spacer(Modifier.height(24.dp))
@@ -764,31 +786,62 @@ private fun MainScreen(
 }
 
 @Composable
-private fun StreakCard(streak: Int, threshold: Int) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Edge),
-        modifier = Modifier.fillMaxWidth(),
+private fun StreakCircle(
+    streak: Int,
+    todayTasks: Int,
+    yesterdayTasks: Int,
+) {
+    val level by animateFloatAsState(
+        targetValue = if (yesterdayTasks > 0) todayTasks.coerceAtMost(yesterdayTasks) / yesterdayTasks.toFloat() else 0f,
+        animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+    )
+
+    Box(
+        modifier = Modifier.size(100.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(
-                text = "STREAK",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 3.sp,
-                color = Tide,
+        Canvas(
+            modifier = Modifier.size(72.dp),
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val radius = min(size.width, size.height) / 2f
+            val trackWidth = 8f
+
+            // Faint background track (no fill color — circle only)
+            drawArc(
+                color = Mist.copy(alpha = 0.15f),
+                startAngle = 270f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(cx - radius, cy - radius),
+                size = Size(radius * 2, radius * 2),
+                style = Stroke(width = trackWidth),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = if (streak > 0) {
-                    "$streak day${if (streak == 1) "" else "s"} streak — ${threshold}+ tasks a day"
-                } else {
-                    "No streak yet — check off a task today"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Foam,
-            )
+
+            // Water fill arc — sweeps up from the bottom based on level
+            val sweepAngle = 360f * level
+            if (sweepAngle > 0) {
+                drawArc(
+                    color = Tide.copy(alpha = 0.6f),
+                    startAngle = 270f,
+                    sweepAngle = sweepAngle,
+                    useCenter = false,
+                    topLeft = Offset(cx - radius, cy - radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(width = trackWidth),
+                )
+            }
         }
+
+        Text(
+            text = streak.toString(),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 28.sp,
+            ),
+            color = Edge,
+        )
     }
 }
 

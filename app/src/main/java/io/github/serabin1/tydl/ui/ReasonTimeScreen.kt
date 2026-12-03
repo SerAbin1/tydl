@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -83,41 +84,46 @@ fun ReasonTimeScreen(
             .padding(horizontal = 28.dp),
     ) {
         Spacer(Modifier.height(40.dp))
-        // Back icon (only shown when onBack is provided — i.e. reached via task selection).
-        if (onBack != null) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Canvas(Modifier.size(24.dp)) {
-                    val s = size.minDimension
-                    val stroke = s * 0.125f
-                    val half = s / 2f
-                    val offset = s * 0.28f
-                    drawLine(
-                        color = Tide,
-                        start = Offset(s - offset, offset),
-                        end = Offset(offset, half),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = Tide,
-                        start = Offset(offset, half),
-                        end = Offset(s - offset, s - offset),
-                        strokeWidth = stroke,
-                        cap = StrokeCap.Round,
-                    )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "TYDL",
+                style = MaterialTheme.typography.labelLarge,
+                letterSpacing = 6.sp,
+                color = Tide,
+            )
+            // Back icon (only shown when onBack is provided — i.e. reached via task selection).
+            if (onBack != null) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Canvas(Modifier.size(24.dp)) {
+                        val s = size.minDimension
+                        val stroke = s * 0.125f
+                        val half = s / 2f
+                        val offset = s * 0.28f
+                        drawLine(
+                            color = Tide,
+                            start = Offset(s - offset, offset),
+                            end = Offset(offset, half),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = Tide,
+                            start = Offset(offset, half),
+                            end = Offset(s - offset, s - offset),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
-        Text(
-            text = "TYDL",
-            style = MaterialTheme.typography.labelLarge,
-            letterSpacing = 6.sp,
-            color = Tide,
-        )
         Spacer(Modifier.height(20.dp))
         Text(
             text = "State your reason.",
