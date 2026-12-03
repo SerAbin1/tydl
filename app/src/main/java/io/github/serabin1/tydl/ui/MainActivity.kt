@@ -965,6 +965,7 @@ private fun DaysWindowToggle(
     val seven = selected == 7
     Row(modifier = Modifier.fillMaxWidth()) {
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
@@ -976,6 +977,7 @@ private fun DaysWindowToggle(
         }
         Spacer(Modifier.width(4.dp))
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
@@ -997,6 +999,7 @@ private fun WeekendDayToggle(
     val sunSelected = selected == "SUNDAY"
     Row(modifier = Modifier.fillMaxWidth()) {
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
@@ -1014,6 +1017,7 @@ private fun WeekendDayToggle(
         }
         Spacer(Modifier.width(4.dp))
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
