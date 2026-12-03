@@ -14,6 +14,10 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -921,12 +925,13 @@ class GuardService : Service() {
     private class OverlayWindow(
         private val context: Context,
         private val wm: WindowManager,
-    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner, OnBackPressedDispatcherOwner {
 
         private val lifecycleRegistry = LifecycleRegistry(this)
         private val store = ViewModelStore()
         private val savedStateController = SavedStateRegistryController.create(this)
         private val view = ComposeView(context)
+        override val onBackPressedDispatcher: OnBackPressedDispatcher = OnBackPressedDispatcher()
 
         override val lifecycle: Lifecycle get() = lifecycleRegistry
         override val viewModelStore: ViewModelStore get() = store
@@ -939,12 +944,20 @@ class GuardService : Service() {
             view.setViewTreeViewModelStoreOwner(this)
             view.setViewTreeSavedStateRegistryOwner(this)
             view.setOnKeyListener { _, keyCode, _ ->
-                keyCode == KeyEvent.KEYCODE_BACK
+                if (keyCode == KeyEvent.KEYCODE_BACK) {
+                    onBackPressedDispatcher.onBackPressed()
+                    true
+                } else false
             }
         }
 
         fun setContent(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit) {
-            view.setContent { content(this) }
+            val self = this
+            view.setContent {
+                CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides self) {
+                    content(self)
+                }
+            }
         }
 
         fun show() {

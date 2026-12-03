@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.serabin1.tydl.R
@@ -187,6 +188,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TydlTheme {
+                val showFallback = fallback == GuardService.EXTRA_SHOW_REASON_TIME ||
+                    fallback == GuardService.EXTRA_SHOW_EXPIRY
+                BackHandler(enabled = showLogs || showSettings || earlyEnd || showFallback) {
+                    when {
+                        showLogs -> showLogs = false
+                        showSettings -> showSettings = false
+                        earlyEnd -> earlyEnd = false
+                        // fallback screens: stay on prompt (do nothing)
+                    }
+                }
                 when {
                     showLogs -> {
                         val logEntries by TydlLog.entries.collectAsState()

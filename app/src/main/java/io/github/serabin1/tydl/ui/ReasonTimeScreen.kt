@@ -26,7 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +74,10 @@ fun ReasonTimeScreen(
     val canAddAsTask = Reasons.canAddAsTask(preFilled = preFilled)
     val minutes = promptMinutes(minutesText)
 
+    BackHandler(enabled = onBack != null) {
+        onBack?.invoke()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -84,18 +88,6 @@ fun ReasonTimeScreen(
             .padding(horizontal = 28.dp),
     ) {
         Spacer(Modifier.height(48.dp))
-        // Back button (only shown when onBack is provided)
-        if (onBack != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start
-            ) {
-                TextButton(onClick = onBack) {
-                    Text("← Back", color = Tide, fontSize = 16.sp)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
         Text(
             text = "TYDL",
             style = MaterialTheme.typography.labelLarge,
