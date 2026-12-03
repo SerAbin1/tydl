@@ -845,13 +845,15 @@ private fun HabitGraphCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 (0..23).forEach { hour ->
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier, contentAlignment = Alignment.Center) {
                         Text(
                             text = "${hour}",
                             style = MaterialTheme.typography.labelSmall,
                             color = Mist,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
                         )
                     }
                 }
