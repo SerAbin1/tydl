@@ -26,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,10 +73,6 @@ fun ReasonTimeScreen(
     val canAddAsTask = Reasons.canAddAsTask(preFilled = preFilled)
     val minutes = promptMinutes(minutesText)
 
-    BackHandler(enabled = onBack != null) {
-        onBack?.invoke()
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -87,7 +82,36 @@ fun ReasonTimeScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 28.dp),
     ) {
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(40.dp))
+        // Back icon (only shown when onBack is provided — i.e. reached via task selection).
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Canvas(Modifier.size(24.dp)) {
+                    val s = size.minDimension
+                    val stroke = s * 0.125f
+                    val half = s / 2f
+                    val offset = s * 0.28f
+                    drawLine(
+                        color = Tide,
+                        start = Offset(s - offset, offset),
+                        end = Offset(offset, half),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = Tide,
+                        start = Offset(offset, half),
+                        end = Offset(s - offset, s - offset),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Text(
             text = "TYDL",
             style = MaterialTheme.typography.labelLarge,

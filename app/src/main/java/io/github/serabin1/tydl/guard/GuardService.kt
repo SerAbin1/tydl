@@ -11,13 +11,8 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -1008,7 +1003,7 @@ class GuardService : Service() {
 
     private fun showOverlay(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit): OverlayWindow {
         val wm = getSystemService(WindowManager::class.java)
-        val overlay = OverlayWindow(this, wm, backDispatcher)
+        val overlay = OverlayWindow(this, wm)
         overlay.setContent(content)
         overlay.show()
         return overlay
@@ -1115,15 +1110,12 @@ class GuardService : Service() {
     private class OverlayWindow(
         private val context: Context,
         private val wm: WindowManager,
-        private val backDispatcher: OnBackPressedDispatcher? = null,
-    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner, OnBackPressedDispatcherOwner {
+    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
         private val lifecycleRegistry = LifecycleRegistry(this)
         private val store = ViewModelStore()
         private val savedStateController = SavedStateRegistryController.create(this)
         private val view = ComposeView(context)
-        override val onBackPressedDispatcher: OnBackPressedDispatcher
-            get() = backDispatcher ?: OnBackPressedDispatcher()
 
         override val lifecycle: Lifecycle get() = lifecycleRegistry
         override val viewModelStore: ViewModelStore get() = store
@@ -1135,21 +1127,10 @@ class GuardService : Service() {
             view.setViewTreeLifecycleOwner(this)
             view.setViewTreeViewModelStoreOwner(this)
             view.setViewTreeSavedStateRegistryOwner(this)
-            view.setOnKeyListener { _, keyCode, _ ->
-                if (keyCode == KeyEvent.KEYCODE_BACK) {
-                    onBackPressedDispatcher.onBackPressed()
-                    true
-                } else false
-            }
         }
 
         fun setContent(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit) {
-            val self = this
-            view.setContent {
-                CompositionLocalProvider(LocalOnBackPressedDispatcherOwner provides self) {
-                    content(self)
-                }
-            }
+            view.setContent { content(this) }
         }
 
         fun show() {
@@ -1186,10 +1167,6 @@ class GuardService : Service() {
         @Volatile
         private var running = false
 
-        /** Back dispatcher handed over by the activity; overlays register back handlers on it. */
-        @Volatile
-        private var backDispatcher: OnBackPressedDispatcher? = null
-
         /** Same process as the activity, so this is cheaper and more reliable than dumpsys. */
         fun isRunning(): Boolean = running
 
@@ -1223,8 +1200,7 @@ class GuardService : Service() {
         /** The habit window for dead-slot analysis and the habit graph: 14 days. */
         private const val HABIT_WINDOW_DAYS = 14
 
-        fun start(context: Context, dispatcher: OnBackPressedDispatcher? = null) {
-            backDispatcher = dispatcher
+        fun start(context: Context) {
             send(context, Intent(context, GuardService::class.java))
         }
 
