@@ -8,6 +8,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+.freebuff
 
 # Release signing material (kept outside the repo in ~/.secrets/tydl)
 *.jks
