@@ -277,7 +277,8 @@ class MainActivity : ComponentActivity() {
                             fallback = null
                             refresh()
                         },
-                    )
+                    onBack = { fallback = null },
+                )
 
                     fallback == GuardService.EXTRA_SHOW_EXPIRY -> {
                         val completed = guardState.completedSession
