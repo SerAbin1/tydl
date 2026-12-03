@@ -17,6 +17,8 @@ object GuardNotifications {
     const val CHANNEL_ALERTS = "alerts"
     const val ID_GUARD = 1
     const val ID_ALERT = 2
+    const val ID_REMINDER = 3
+    const val EXTRA_SHOW_REMINDER = "show_reminder"
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -106,6 +108,12 @@ object GuardNotifications {
     fun warn(context: Context, title: String, text: String) {
         context.getSystemService(NotificationManager::class.java)
             .notify(ID_ALERT, alert(context, title, text, MainActivity::class.java))
+    }
+
+    /** A v3.0.0 productivity/habit reminder: idle, behind, dead slot, good call or day summary. */
+    fun reminder(context: Context, title: String, text: String) {
+        context.getSystemService(NotificationManager::class.java)
+            .notify(ID_REMINDER, alert(context, title, text, MainActivity::class.java, EXTRA_SHOW_REMINDER))
     }
 
     private fun clock(context: Context, at: Long): String =

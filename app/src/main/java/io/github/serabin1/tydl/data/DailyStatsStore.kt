@@ -26,10 +26,12 @@ class DailyStatsStore(
         return load(date)
     }
 
-    /** Records that a session started today. */
-    fun recordSessionStart(minutes: Int, now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now).withSessionStarted(minutes)
-        save(stats)
+    /** Records that a session started today. Taskless sessions accrue taskless minutes; task
+     * sessions reset the taskless counter. */
+    fun recordSessionStart(minutes: Int, taskless: Boolean, now: Long = System.currentTimeMillis()) {
+        val stats = loadToday(now)
+        val base = if (taskless) stats.withTasklessMinutes(minutes) else stats.taskSessionStarted()
+        save(base.withSessionStarted(minutes))
     }
 
     /** Records that an extension was applied today. */
@@ -38,9 +40,9 @@ class DailyStatsStore(
         save(stats)
     }
 
-    /** Records that a task was completed today. */
+    /** Records that a task was completed today, at the wall-clock hour of the check-off. */
     fun recordTaskDone(now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now).withTaskDone()
+        val stats = loadToday(now).withTaskDone().withTaskDoneAtHour(nowToHour(now))
         save(stats)
     }
 
@@ -117,6 +119,9 @@ class DailyStatsStore(
             stats.unlocks.toString(),
             stats.sleepStart?.toString() ?: "-",
             stats.wakeTime?.toString() ?: "-",
+            stats.tasklessMinutes.toString(),
+            stats.taskDoneByHour.entries.sortedBy { it.key }
+                .joinToString(";") { "${it.key}=${it.value}" },
         ).joinToString("|")
     }
 
@@ -126,19 +131,37 @@ class DailyStatsStore(
         return try {
             DailyStats(
                 date = date,
-                tasksDone = parts[0].toInt(),
-                sessions = parts[1].toInt(),
-                totalMinutes = parts[2].toInt(),
-                extensionsCount = parts[3].toInt(),
-                extensionsMinutes = parts[4].toInt(),
-                unlocks = parts[5].toInt(),
-                sleepStart = parts[6].takeIf { it != "-" }?.toLong(),
-                wakeTime = parts[7].takeIf { it != "-" }?.toLong(),
+                tasksDone = parts.getOrNull(0)?.toInt() ?: 0,
+                sessions = parts.getOrNull(1)?.toInt() ?: 0,
+                totalMinutes = parts.getOrNull(2)?.toInt() ?: 0,
+                extensionsCount = parts.getOrNull(3)?.toInt() ?: 0,
+                extensionsMinutes = parts.getOrNull(4)?.toInt() ?: 0,
+                unlocks = parts.getOrNull(5)?.toInt() ?: 0,
+                tasklessMinutes = parts.getOrNull(8)?.toInt() ?: 0,
+                taskDoneByHour = decodeTaskDoneByHour(parts.getOrNull(9)),
+                sleepStart = parts.getOrNull(6)?.takeIf { it != "-" }?.toLong(),
+                wakeTime = parts.getOrNull(7)?.takeIf { it != "-" }?.toLong(),
             )
         } catch (e: Exception) {
             null
         }
     }
+
+    /** Task check-offs per wall-clock hour, as `hour=count` pairs; empty when nothing was recorded. */
+    private fun decodeTaskDoneByHour(raw: String?): Map<Int, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(";").mapNotNull { pair ->
+            val separator = pair.indexOf('=')
+            if (separator < 0) return@mapNotNull null
+            val hour = pair.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
+            hour to pair.substringAfter('=').toInt()
+        }.toMap()
+    }
+
+    /** The wall-clock hour of an instant, used as the task check-off hour key. */
+    private fun nowToHour(now: Long): Int =
+        java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
+
 
     private fun dateKey(at: Long): DayKey = TydlDay.key(at, rolloverHour())
 

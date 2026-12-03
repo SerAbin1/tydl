@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -87,6 +88,8 @@ import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
+import io.github.serabin1.tydl.domain.HabitInsights
+import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.StatsHistory
@@ -103,6 +106,7 @@ import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
 import io.github.serabin1.tydl.ui.theme.TydlTheme
+import io.github.serabin1.tydl.ui.theme.Alarm
 import java.util.Date
 
 /**
@@ -388,6 +392,8 @@ class MainActivity : ComponentActivity() {
             statsHistory = history,
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
+            streakThreshold = obsidianSettings.streakThreshold,
+            habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             onPause = { minutes, reason ->
                 GuardService.pause(this, minutes)
                 GuardService.appendReflection(this, Reflections.pause(minutes, reason))
@@ -515,6 +521,8 @@ private fun MainScreen(
     statsHistory: List<DailyStats>,
     daysWindow: Int,
     statsEnabled: Boolean,
+    streakThreshold: Int,
+    habitGraphEnabled: Boolean,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
@@ -567,6 +575,11 @@ private fun MainScreen(
         }
     }
 
+    val streak = Streak.compute(statsHistory, streakThreshold)
+    val habitCounts = if (habitGraphEnabled) HabitInsights.taskCheckOffsByHour(statsHistory) else emptyMap()
+    val habitDeadHours = if (habitGraphEnabled) HabitInsights.deadHours(statsHistory) else emptySet()
+    val habitPeakHour = if (habitGraphEnabled) HabitInsights.peakHour(statsHistory) else null
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -576,6 +589,10 @@ private fun MainScreen(
             .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(32.dp))
+        if (statsEnabled) {
+            StreakCard(streak = streak, threshold = streakThreshold)
+            Spacer(Modifier.height(16.dp))
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(
@@ -611,6 +628,10 @@ private fun MainScreen(
                     Text("Enable them in settings to see trends and charts.", style = MaterialTheme.typography.bodySmall, color = Mist)
                 }
             }
+        }
+
+        if (statsEnabled && habitGraphEnabled) {
+            HabitGraphCard(history = statsHistory, peakHour = habitPeakHour, deadHours = habitDeadHours)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -749,6 +770,98 @@ private fun MainScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun StreakCard(streak: Int, threshold: Int) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                text = "STREAK",
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 3.sp,
+                color = Tide,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (streak > 0) {
+                    "$streak day${if (streak == 1) "" else "s"} streak — ${threshold}+ tasks a day"
+                } else {
+                    "No streak yet — check off a task today"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Foam,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HabitGraphCard(
+    history: List<DailyStats>,
+    peakHour: Int?,
+    deadHours: Set<Int>,
+) {
+    val counts = HabitInsights.taskCheckOffsByHour(history)
+    val max = counts.values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("HABIT GRAPH", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(84.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                (0..23).forEach { hour ->
+                    val count = counts[hour]?.toDouble() ?: 0.0
+                    val barHeight: Dp = if (count > 0.0) (count / max.toFloat() * 80.0).toInt().dp else 2.dp
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(barHeight.coerceIn(2.dp, 80.dp))
+                            .background(
+                                when {
+                                    hour in deadHours -> Edge
+                                    hour == peakHour -> Alarm
+                                    else -> Tide
+                                },
+                                RoundedCornerShape(2.dp),
+                            ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                (0..23).forEach { hour ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "${hour}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Mist,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (peakHour != null) "Peak hour: ${peakHour}:00" else "No task check-offs in the window yet",
+                style = MaterialTheme.typography.bodySmall,
+                color = Foam,
+            )
+        }
     }
 }
 
@@ -1230,6 +1343,158 @@ private fun SettingsScreen(
             Column {
                 Text("Sleep tracking", style = MaterialTheme.typography.bodyMedium, color = Foam)
                 Text("Detects sleep from screen-off gaps", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text("PRODUCTIVITY REMINDERS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.idleRemindersEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(idleRemindersEnabled = it)) },
+            )
+            Column {
+                Text("Idle reminders", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Remind when taskless minutes exceed the threshold", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        OutlinedTextField(
+            value = settings.idleThresholdMinutes.toString(),
+            onValueChange = { v ->
+                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
+                    if (n in 1..600) onSettingsChange(settings.copy(idleThresholdMinutes = n))
+                }
+            },
+            label = { Text("Idle reminder threshold (min)") },
+            supportingText = { Text("Taskless session minutes before the first idle reminder") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = settings.idleRepeatIntervalMinutes.toString(),
+            onValueChange = { v ->
+                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
+                    if (n in 1..600) onSettingsChange(settings.copy(idleRepeatIntervalMinutes = n))
+                }
+            },
+            label = { Text("Idle reminder repeat interval (min)") },
+            supportingText = { Text("How often idle reminders repeat after the threshold") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.behindScheduleEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(behindScheduleEnabled = it)) },
+            )
+            Column {
+                Text("Behind at this time", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Fires when the hour's task check-offs fall behind yesterday", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.deadSlotsEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(deadSlotsEnabled = it)) },
+            )
+            Column {
+                Text("Dead slot reminders", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Fires for hours with no task check-offs", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.goodCallEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(goodCallEnabled = it)) },
+            )
+            Column {
+                Text("Good-call recognition", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("A task session started inside a dead hour", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.endOfDaySummaryEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(endOfDaySummaryEnabled = it)) },
+            )
+            Column {
+                Text("End-of-day summary", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Summary on rollover: today vs yesterday", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        Text("HABIT INSIGHTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.streakEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(streakEnabled = it)) },
+            )
+            Column {
+                Text("Streak", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Consecutive days with tasks done", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        OutlinedTextField(
+            value = settings.streakThreshold.toString(),
+            onValueChange = { v ->
+                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
+                    if (n in 1..30) onSettingsChange(settings.copy(streakThreshold = n))
+                }
+            },
+            label = { Text("Streak threshold (tasks/day)") },
+            supportingText = { Text("Minimum tasks in a day that counts as a streak day") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.habitGraphEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(habitGraphEnabled = it)) },
+            )
+            Column {
+                Text("Habit graph", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Mini bar chart of task check-offs per hour", style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
 

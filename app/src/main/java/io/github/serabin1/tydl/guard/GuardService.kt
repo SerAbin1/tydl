@@ -35,7 +35,12 @@ import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.domain.Behind
+import io.github.serabin1.tydl.domain.DaySummary
 import io.github.serabin1.tydl.domain.DoneOutcome
+import io.github.serabin1.tydl.domain.GoodCall
+import io.github.serabin1.tydl.domain.HabitInsights
+import io.github.serabin1.tydl.domain.IdleReminder
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
@@ -45,6 +50,7 @@ import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.SleepTracker
+import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.StatsRetention
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
@@ -122,6 +128,20 @@ class GuardService : Service() {
 
     /** One in-flight rollover at a time; the triggers are frequent and overlap by design. */
     private var rolloverJob: Job? = null
+
+    // v3.0.0 productivity reminders and habit insights state.
+    /** Idle-reminder milestone cursor: taskless minutes already reminded through. */
+    private var idleRemindersFired: Int = 0
+
+    /** v3.0.0 behind-at-time schedule cursor: last wall-clock hour checked and its day key. */
+    private var behindCheckedDayKey: String? = null
+    private var behindCheckedHour: Int = -1
+
+    /** v3.0.0 dead hours already reminded about, so each is reported once. */
+    private val deadSlotNotifiedHours: MutableSet<Int> = mutableSetOf()
+
+    /** v3.0.0 Tydl day the end-of-day summary was already fired for. */
+    private var lastSummaryDayKey: String? = null
 
     /** Serializes note read-modify-writes so reflections and reason-as-task both survive. */
     private val noteWriteMutex = Mutex()
@@ -216,6 +236,7 @@ class GuardService : Service() {
         TydlLog.i(LogTag.SERVICE, "foreground started")
         maybeRollover("service created")
         startDeadlineLoop()
+        checkReminders()
     }
 
     /**
@@ -249,8 +270,157 @@ class GuardService : Service() {
      */
     private fun nextWake(): Long? {
         val canShow = power.isInteractive && !keyguard.isKeyguardLocked
-        return if (canShow) GuardEngine.nextWakeAt(state, now()) else null
+        val deadline = if (canShow) GuardEngine.nextWakeAt(state, now()) else null
+        val reminder = if (canShow) nextReminderWake() else null
+        return listOfNotNull(deadline, reminder).minOrNull()
     }
+
+    /**
+     * The next v3.0.0 reminder instant worth waking for, or null when none is pending. The wake
+     * clock carries the behind-at-time hour boundary and the idle-reminder taskless-minute
+     * milestone alongside the guard's own session deadline; whichever comes first wins.
+     */
+    private fun nextReminderWake(): Long? {
+        val settings = settingsStore.load() ?: return null
+        if (!settings.dailyStatsEnabled) return null
+        val nowMs = now()
+        var wake: Long? = null
+        fun earlier(candidate: Long?) {
+            if (candidate != null && (wake == null || candidate < wake!!)) wake = candidate
+        }
+        if (settings.behindScheduleEnabled) {
+            val hourMs = 3_600_000L
+            earlier((nowMs / hourMs + 1) * hourMs)
+        }
+        if (settings.idleRemindersEnabled) {
+            val today = dailyStatsStore.loadToday()
+            val milestone = IdleReminder.nextMilestone(
+                tasklessMinutes = today.tasklessMinutes,
+                thresholdMinutes = settings.idleThresholdMinutes,
+                intervalMinutes = settings.idleRepeatIntervalMinutes,
+                remindersFired = idleRemindersFired,
+            )
+            val session = state.session
+            if (milestone != null && session != null) {
+                // Taskless minutes accrue from taskless session starts; the milestone crossing
+                // happens this many minutes into the session.
+                val tasklessBeforeSession = today.tasklessMinutes - session.requestedMinutes
+                val crossing = session.startedAt + (milestone - tasklessBeforeSession) * 60_000L
+                earlier(crossing.coerceAtLeast(nowMs))
+            }
+        }
+        return wake
+    }
+
+    /**
+     * v3.0.0 reminders, all derived from stored stats: idle reminders, behind-at-time, dead-slot
+     * reminders, good-call recognition and the end-of-day summary. Re-evaluated on every event so
+     * the wake the clock just delivered is the moment the reminders are decided on.
+     */
+    private fun checkReminders() {
+        val settings = settingsStore.load() ?: return
+        if (!settings.dailyStatsEnabled) return
+        val nowMs = now()
+
+        // Idle reminder: taskless minutes reached a milestone since the last reminder.
+        if (settings.idleRemindersEnabled) {
+            val today = dailyStatsStore.loadToday()
+            val milestone = IdleReminder.nextMilestone(
+                tasklessMinutes = today.tasklessMinutes,
+                thresholdMinutes = settings.idleThresholdMinutes,
+                intervalMinutes = settings.idleRepeatIntervalMinutes,
+                remindersFired = idleRemindersFired,
+            )
+            if (milestone != null) {
+                TydlLog.i(LogTag.IDLE, "idle reminder due: tasklessMinutes=${today.tasklessMinutes}")
+                GuardNotifications.reminder(
+                    this,
+                    title = "Idle",
+                    text = "You've been taskless for ${today.tasklessMinutes} minutes. Pick something to do.",
+                )
+                idleRemindersFired = IdleReminder.milestonesConsumed(
+                    tasklessMinutes = today.tasklessMinutes,
+                    thresholdMinutes = settings.idleThresholdMinutes,
+                    intervalMinutes = settings.idleRepeatIntervalMinutes,
+                )
+            }
+        }
+
+        // Behind-at-time: the wall-clock hour moved on; compare this hour with yesterday.
+        if (settings.behindScheduleEnabled) {
+            val hour = currentWallClockHour(nowMs)
+            val dayKey = TydlDay.key(nowMs, settings.rolloverHour).value
+            if (dayKey != behindCheckedDayKey || hour != behindCheckedHour) {
+                behindCheckedDayKey = dayKey
+                behindCheckedHour = hour
+                val todayStats = dailyStatsStore.load(TydlDay.key(nowMs, settings.rolloverHour))
+                val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(nowMs, settings.rolloverHour))
+                val behind = Behind.check(hour = hour, today = todayStats, yesterday = yesterdayStats)
+                if (behind != null) {
+                    TydlLog.i(LogTag.BEHIND, "behind at ${behind.hour}:00 yesterday=${behind.yesterdayTasks} today=${behind.todayTasks}")
+                    GuardNotifications.reminder(this, title = "Behind", text = Behind.message(behind))
+                }
+            }
+        }
+
+        // Dead-slot reminders: hours with no task check-off over the habit window.
+        if (settings.deadSlotsEnabled) checkDeadSlots()
+
+        // Good-call recognition: a task session started inside a dead hour.
+        val task = state.selectedTask
+        if (settings.goodCallEnabled && task != null) {
+            val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, nowMs))
+            val session = state.session
+            val sessionHour = session?.startedAt?.let { currentWallClockHour(it) } ?: -1
+            if (GoodCall.recognize(taskSession = true, deadHours = deadHours, hour = sessionHour)) {
+                TydlLog.i(LogTag.GOOD_CALL, "good call: task session started in dead hour=$sessionHour")
+                GuardNotifications.reminder(
+                    this,
+                    title = "Good call",
+                    text = "Task session started inside a dead hour (${HabitInsights.deadHourRange(deadHours)}).",
+                )
+            }
+        }
+
+        // End-of-day summary, fired once per Tydl day on rollover.
+        maybeFireDaySummary()
+    }
+
+    /** v3.0.0: hours with zero task check-offs over the habit window, reminded about once each. */
+    private fun checkDeadSlots() {
+        val settings = settingsStore.load() ?: return
+        if (!settings.deadSlotsEnabled) return
+        val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, now()))
+        if (deadHours.isEmpty()) return
+        val fresh = deadHours.filterNot { it in deadSlotNotifiedHours }
+        if (fresh.isEmpty()) return
+        fresh.forEach { deadSlotNotifiedHours.add(it) }
+        val range = HabitInsights.deadHourRange(deadHours)
+        TydlLog.i(LogTag.DEAD_SLOT, "dead hours: $range")
+        GuardNotifications.reminder(
+            this,
+            title = "Dead slot",
+            text = "you never do tasks at this time ($range), do now and break that",
+        )
+    }
+
+    /** v3.0.0: end-of-day summary comparing today with yesterday, once per Tydl day. */
+    private fun maybeFireDaySummary() {
+        val settings = settingsStore.load() ?: return
+        if (!settings.endOfDaySummaryEnabled) return
+        val dayKey = TydlDay.key(now(), settings.rolloverHour).value
+        if (dayKey == lastSummaryDayKey) return
+        lastSummaryDayKey = dayKey
+        val todayStats = dailyStatsStore.load(TydlDay.key(now(), settings.rolloverHour))
+        val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(now(), settings.rolloverHour))
+        val summary = DaySummary.text(todayStats, yesterdayStats) ?: return
+        TydlLog.i(LogTag.SUMMARY, "day summary: $summary")
+        GuardNotifications.reminder(this, title = "Day summary", text = summary)
+    }
+
+    /** The wall-clock hour of an instant, in the device's zone. */
+    private fun currentWallClockHour(at: Long): Int =
+        java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).hour
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A plain start (app open, boot, sticky restart) is also a rollover trigger.
@@ -268,8 +438,9 @@ class GuardService : Service() {
                 // remembers so it can be checked off when done.
                 val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
+                val taskStarted = ObsidianNotes.sessionTask(taskText, enteredReason, addAsTask)
                 if (settingsStore.load().dailyStatsEnabled) {
-                    dailyStatsStore.recordSessionStart(minutes, now())
+                    dailyStatsStore.recordSessionStart(minutes, taskless = taskStarted == null, now = now())
                 }
                 handle(
                     GuardEvent.Start(
@@ -410,6 +581,7 @@ class GuardService : Service() {
     }
 
     private fun handle(event: GuardEvent) {
+        checkReminders()
         val step = GuardEngine.reduce(state, event)
         val changed = step.state != state
         if (changed) {
@@ -653,7 +825,7 @@ class GuardService : Service() {
         scope.launch(Dispatchers.IO) {
             ensureRollover("task check-off")
             val done = noteWriteMutex.withLock { vault.completeTask(taskText) }
-            if (done && settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordTaskDone()
+            if (done && settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordTaskDone(now = now())
             TydlLog.i(LogTag.TASKS, "task check-off done=$done")
         }
     }
@@ -1030,6 +1202,8 @@ class GuardService : Service() {
         private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
         /** Keep ~2 days of screen events so overnight sleep can be recomputed across midnight. */
         private const val SCREEN_EVENT_CAP = 256
+        /** The habit window for dead-slot analysis and the habit graph: 14 days. */
+        private const val HABIT_WINDOW_DAYS = 14
 
         fun start(context: Context, dispatcher: OnBackPressedDispatcher? = null) {
             backDispatcher = dispatcher
