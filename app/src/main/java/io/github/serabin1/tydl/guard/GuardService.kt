@@ -836,7 +836,7 @@ class GuardService : Service() {
 
     private fun showOverlay(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit): OverlayWindow {
         val wm = getSystemService(WindowManager::class.java)
-        val overlay = OverlayWindow(this, wm)
+        val overlay = OverlayWindow(this, wm, backDispatcher)
         overlay.setContent(content)
         overlay.show()
         return overlay
@@ -925,13 +925,15 @@ class GuardService : Service() {
     private class OverlayWindow(
         private val context: Context,
         private val wm: WindowManager,
+        private val backDispatcher: OnBackPressedDispatcher? = null,
     ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner, OnBackPressedDispatcherOwner {
 
         private val lifecycleRegistry = LifecycleRegistry(this)
         private val store = ViewModelStore()
         private val savedStateController = SavedStateRegistryController.create(this)
         private val view = ComposeView(context)
-        override val onBackPressedDispatcher: OnBackPressedDispatcher = OnBackPressedDispatcher()
+        override val onBackPressedDispatcher: OnBackPressedDispatcher
+            get() = backDispatcher ?: OnBackPressedDispatcher()
 
         override val lifecycle: Lifecycle get() = lifecycleRegistry
         override val viewModelStore: ViewModelStore get() = store
@@ -994,6 +996,10 @@ class GuardService : Service() {
         @Volatile
         private var running = false
 
+        /** Back dispatcher handed over by the activity; overlays register back handlers on it. */
+        @Volatile
+        private var backDispatcher: OnBackPressedDispatcher? = null
+
         /** Same process as the activity, so this is cheaper and more reliable than dumpsys. */
         fun isRunning(): Boolean = running
 
@@ -1025,7 +1031,10 @@ class GuardService : Service() {
         /** Keep ~2 days of screen events so overnight sleep can be recomputed across midnight. */
         private const val SCREEN_EVENT_CAP = 256
 
-        fun start(context: Context) = send(context, Intent(context, GuardService::class.java))
+        fun start(context: Context, dispatcher: OnBackPressedDispatcher? = null) {
+            backDispatcher = dispatcher
+            send(context, Intent(context, GuardService::class.java))
+        }
 
         fun startSession(
             context: Context,

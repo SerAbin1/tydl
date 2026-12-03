@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         TydlLog.init(applicationContext)
         TydlLog.i(LogTag.APP, "app opened")
-        GuardService.start(this)
+        GuardService.start(this, onBackPressedDispatcher)
         obsidianVault = ObsidianVault(this)
         settingsStore = TydlSettingsStore(this)
         obsidianSettings = settingsStore.load()
@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
                         showLogs -> showLogs = false
                         showSettings -> showSettings = false
                         earlyEnd -> earlyEnd = false
-                        // fallback screens: stay on prompt (do nothing)
+                        fallback == GuardService.EXTRA_SHOW_REASON_TIME -> fallback = null
                     }
                 }
                 when {
@@ -217,7 +217,6 @@ class MainActivity : ComponentActivity() {
                         settings = obsidianSettings,
                         dailyStats = dailyStatsStore.loadToday(),
                         dailyStatsStore = dailyStatsStore,
-                        onBack = { showSettings = false },
                         onPickVault = { vaultPickerLauncher.launch(null) },
                         onPickTemplate = { templatePickerLauncher.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) },
                         onAddTile = ::requestAddDailyNoteTile,
@@ -1052,7 +1051,6 @@ private fun SettingsScreen(
     settings: TydlSettings,
     dailyStats: DailyStats,
     dailyStatsStore: DailyStatsStore,
-    onBack: () -> Unit,
     onPickVault: () -> Unit,
     onPickTemplate: () -> Unit,
     onAddTile: () -> Unit,
@@ -1074,10 +1072,7 @@ private fun SettingsScreen(
             .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("SETTINGS", style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp, color = Tide)
-            TextButton(onClick = onBack) { Text("Back", color = Tide) }
-        }
+        Text("SETTINGS", style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp, color = Tide)
         Spacer(Modifier.height(24.dp))
 
         Text("OBSIDIAN", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
