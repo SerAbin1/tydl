@@ -1116,4 +1116,68 @@ class ObsidianNotesTest {
 
         assertEquals("Implement Redis parser", ObsidianNotes.display(task))
     }
+
+    @Test
+    fun `checked task count includes checked routine and backlog tasks`() {
+        val content = """
+            Today, 22-11-2026
+
+            - [ ] Write the design doc
+            - [x] Polish the settings screen
+
+            ---
+
+            - [ ] Buy groceries
+            - [x] Ship the release
+
+            ---
+
+            -
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
+
+        assertEquals(2, ObsidianNotes.checkedTaskCount(content))
+    }
+
+    @Test
+    fun `checked task count is zero when nothing is checked`() {
+        val content = """
+            Today, 22-11-2026
+
+            - [ ] Write the design doc
+
+            ---
+
+            - [ ] Buy groceries
+
+            ---
+
+            -
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
+
+        assertEquals(0, ObsidianNotes.checkedTaskCount(content))
+    }
+
+    @Test
+    fun `checked task count ignores unchecked tasks and counts only boxes`() {
+        val content = """
+            Today, 22-11-2026
+
+            - [x] Done routine
+            - [ ] Pending routine
+            - [x] Done routine two
+
+            ---
+
+            - [x] Done backlog
+
+            ---
+
+            -
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
+
+        assertEquals(3, ObsidianNotes.checkedTaskCount(content))
+    }
 }

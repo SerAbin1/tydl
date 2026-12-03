@@ -126,6 +126,12 @@ object ObsidianNotes {
     fun carryOverTasks(content: String): List<Task> =
         parse(content).carryOverTasks.filter { !it.checked }
 
+    /** Count of checked tasks (`- [x]`) across routine and backlog sections. */
+    fun checkedTaskCount(content: String): Int {
+        val note = parse(content)
+        return note.routineTasks.count { it.checked } + note.carryOverTasks.count { it.checked }
+    }
+
     /**
      * Up to [MAX_SUGGESTIONS] tasks to show on the intent screen, shaped by [gate]:
      * HARD = routine while pending else backlog, SOFT = backlog only, MIXED = 1 routine + 2 backlog.

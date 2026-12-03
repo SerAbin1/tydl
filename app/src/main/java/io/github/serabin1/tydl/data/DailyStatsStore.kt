@@ -46,6 +46,14 @@ class DailyStatsStore(
         save(stats)
     }
 
+    /**
+     * Reconciles [tasksDone] for [date] to [checkedCount], leaving every other field untouched.
+     * taskDoneByHour is deliberately not touched: it only tracks app check-offs.
+     */
+    fun reconcileTasksDone(date: DayKey, checkedCount: Int) {
+        save(load(date).copy(tasksDone = checkedCount))
+    }
+
     /** Records that an unlock was observed today. */
     fun recordUnlock(now: Long = System.currentTimeMillis()) {
         val stats = loadToday(now).withUnlock()
