@@ -77,6 +77,66 @@ class StatsHistoryTest {
         assertEquals(4.0, summary.latest, 0.001)
         assertNull(summary.previous)
         assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `metricSummary trend follows positive delta`() {
+        val days = listOf(
+            stats("2026-11-23", tasks = 1),
+            stats("2026-11-24", tasks = 2),
+            stats("2026-11-25", tasks = 4),
+        )
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(2.0, summary.delta!!, 0.001)
+        assertEquals(Trend.UP, summary.trend)
+    }
+
+    @Test
+    fun `metricSummary trend follows negative delta`() {
+        val days = listOf(
+            stats("2026-11-23", tasks = 7),
+            stats("2026-11-24", tasks = 7),
+            stats("2026-11-25", tasks = 1),
+        )
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(-6.0, summary.delta!!, 0.001)
+        assertEquals(Trend.DOWN, summary.trend)
+    }
+
+    @Test
+    fun `metricSummary trend is flat when delta is zero`() {
+        val days = listOf(
+            stats("2026-11-23", tasks = 3),
+            stats("2026-11-24", tasks = 3),
+            stats("2026-11-25", tasks = 3),
+        )
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(0.0, summary.delta!!, 0.001)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `metricSummary trend agrees with delta when whole window trend disagrees`() {
+        // Regression: a productive mid-window followed by a drop made trend(values) report
+        // UP while the displayed day-over-day delta was negative ("up arrow with -6").
+        val days = listOf(
+            stats("2026-11-19", tasks = 1),
+            stats("2026-11-20", tasks = 1),
+            stats("2026-11-21", tasks = 1),
+            stats("2026-11-22", tasks = 1),
+            stats("2026-11-23", tasks = 7),
+            stats("2026-11-24", tasks = 7),
+            stats("2026-11-25", tasks = 1),
+        )
+        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+
+        assertEquals(Trend.UP, StatsHistory.trend(summary.values)) // window direction really does disagree
+        assertEquals(-6.0, summary.delta!!, 0.001)
+        assertEquals(Trend.DOWN, summary.trend)
     }
 
     @Test
@@ -93,5 +153,32 @@ class StatsHistoryTest {
         assertEquals(1.0, summary.delta!!, 0.001)
         assertEquals(7.5, summary.average!!, 0.001) // avg of days with data
         assertEquals(2, summary.countWithData)
+        assertEquals(Trend.UP, summary.trend)
+    }
+
+    @Test
+    fun `sleep summary trend agrees with delta when whole window trend disagrees`() {
+        val days = listOf(
+            stats("2026-11-21", sleepHrs = 7.0),
+            stats("2026-11-22"), // no sleep data
+            stats("2026-11-23", sleepHrs = 1.0),
+            stats("2026-11-24", sleepHrs = 9.0),
+            stats("2026-11-25", sleepHrs = 7.0),
+        )
+        val summary = StatsHistory.metricSummaryNullable(days) { it.sleepDurationHours() }
+
+        assertEquals(9.0, summary.previous!!, 0.001)
+        assertEquals(-2.0, summary.delta!!, 0.001)
+        assertEquals(Trend.UP, StatsHistory.trend(summary.values.filterNotNull()))
+        assertEquals(Trend.DOWN, summary.trend)
+    }
+
+    @Test
+    fun `sleep summary trend is flat when previous data is missing`() {
+        val days = listOf(stats("2026-11-25", sleepHrs = 8.0))
+        val summary = StatsHistory.metricSummaryNullable(days) { it.sleepDurationHours() }
+
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
     }
 }

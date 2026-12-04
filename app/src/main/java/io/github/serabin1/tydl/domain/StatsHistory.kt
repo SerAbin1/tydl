@@ -30,6 +30,18 @@ data class NullableMetricSummary(
  */
 object StatsHistory {
 
+    private const val TREND_EPSILON = 0.0001
+
+    /**
+     * Direction of a signed delta, used for the arrow and colour shown next to it.
+     * A missing or negligible delta is flat so the indicator never contradicts the number.
+     */
+    private fun trendFromDelta(delta: Double?): Trend = when {
+        delta == null || abs(delta) <= TREND_EPSILON -> Trend.FLAT
+        delta > 0 -> Trend.UP
+        else -> Trend.DOWN
+    }
+
     /** Returns [days] ending at [today], oldest-first, filling missing days with empty stats. */
     fun window(
         dates: List<DayKey>,
@@ -45,7 +57,7 @@ object StatsHistory {
         }
     }
 
-    fun trend(values: List<Double>, epsilon: Double = 0.0001): Trend {
+    fun trend(values: List<Double>, epsilon: Double = TREND_EPSILON): Trend {
         if (values.size < 2) return Trend.FLAT
         val first = values.first()
         val last = values.last()
@@ -77,7 +89,7 @@ object StatsHistory {
             latest = latest,
             previous = previous,
             delta = delta,
-            trend = trend(values),
+            trend = trendFromDelta(delta),
         )
     }
 
@@ -88,7 +100,6 @@ object StatsHistory {
         // previous is the nearest prior day with data
         val previous = values.dropLast(1).lastOrNull { it != null }
         val delta = if (latest != null && previous != null) latest - previous else null
-        val trendValues = present
         return NullableMetricSummary(
             values = values,
             countWithData = present.size,
@@ -96,7 +107,7 @@ object StatsHistory {
             latest = latest,
             previous = previous,
             delta = delta,
-            trend = trend(trendValues),
+            trend = trendFromDelta(delta),
         )
     }
 }
