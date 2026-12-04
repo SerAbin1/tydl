@@ -35,7 +35,6 @@ data class TydlSettings(
     val endOfDaySummaryEnabled: Boolean = DEFAULT_END_OF_DAY_SUMMARY,
     val streakEnabled: Boolean = DEFAULT_STREAK,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
-    val streakThreshold: Int = DEFAULT_STREAK_THRESHOLD,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -59,7 +58,6 @@ data class TydlSettings(
         const val DEFAULT_END_OF_DAY_SUMMARY = true
         const val DEFAULT_STREAK = true
         const val DEFAULT_HABIT_GRAPH = true
-        const val DEFAULT_STREAK_THRESHOLD = 1
 
         fun defaults() = TydlSettings()
     }
@@ -104,7 +102,6 @@ class TydlSettingsStore(context: Context) {
         endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
         streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
         habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
-        streakThreshold = prefs.getInt(KEY_STREAK_THRESHOLD, TydlSettings.DEFAULT_STREAK_THRESHOLD),
     )
 
     fun save(settings: TydlSettings) {
@@ -132,7 +129,6 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_END_OF_DAY_SUMMARY, settings.endOfDaySummaryEnabled)
             putBoolean(KEY_STREAK, settings.streakEnabled)
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
-            putInt(KEY_STREAK_THRESHOLD, settings.streakThreshold)
         }.apply()
     }
 
@@ -161,6 +157,5 @@ class TydlSettingsStore(context: Context) {
         const val KEY_END_OF_DAY_SUMMARY = "end_of_day_summary"
         const val KEY_STREAK = "streak"
         const val KEY_HABIT_GRAPH = "habit_graph"
-        const val KEY_STREAK_THRESHOLD = "streak_threshold"
     }
 }

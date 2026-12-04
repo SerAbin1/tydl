@@ -1482,19 +1482,6 @@ private fun SettingsScreen(
                 Text("Consecutive days with tasks done", style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
-        OutlinedTextField(
-            value = settings.streakThreshold.toString(),
-            onValueChange = { v ->
-                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
-                    if (n in 1..30) onSettingsChange(settings.copy(streakThreshold = n))
-                }
-            },
-            label = { Text("Streak threshold (tasks/day)") },
-            supportingText = { Text("Minimum tasks in a day that counts as a streak day") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(8.dp))
 
         Row(
