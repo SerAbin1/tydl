@@ -90,9 +90,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
+import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
@@ -103,9 +105,12 @@ import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.StatsHistory
+import io.github.serabin1.tydl.domain.TaskReconciler
+import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.Trend
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
+import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.guard.GuardService
 import io.github.serabin1.tydl.guard.LockAdminReceiver
 import io.github.serabin1.tydl.domain.log.LogTag
@@ -140,6 +145,7 @@ class MainActivity : ComponentActivity() {
     private var showSettings by mutableStateOf(false)
     private var showLogs by mutableStateOf(false)
     private var statsRefresh by mutableStateOf(0)
+    private var lastReconcile by mutableStateOf<String?>(null)
 
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
@@ -229,6 +235,8 @@ class MainActivity : ComponentActivity() {
                         settings = obsidianSettings,
                         dailyStats = dailyStatsStore.loadToday(),
                         dailyStatsStore = dailyStatsStore,
+                        onReconcileNow = ::reconcileTasksDoneFromNotes,
+                        lastReconcile = lastReconcile,
                         onPickVault = { vaultPickerLauncher.launch(null) },
                         onPickTemplate = { templatePickerLauncher.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) },
                         onAddTile = ::requestAddDailyNoteTile,
@@ -459,6 +467,46 @@ class MainActivity : ComponentActivity() {
         }
         if (old.dailyStatsRetentionDays != new.dailyStatsRetentionDays) {
             TydlLog.i(LogTag.SETTINGS, "daily stats retention = ${new.dailyStatsRetentionDays?.toString() ?: "off"}")
+        }
+    }
+
+    /**
+     * Reconciles tasksDone from the daily notes, off the main thread (the note reads go
+     * through the storage provider), then shows the result in settings.
+     */
+    private fun reconcileTasksDoneFromNotes() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val summary = reconcileTasksDoneFromNotesNow()
+            withContext(Dispatchers.Main) { lastReconcile = summary }
+        }
+    }
+
+    /** Does the reconcile work; called on the IO thread because it reads notes. */
+    private fun reconcileTasksDoneFromNotesNow(): String {
+        val settings = settingsStore.load()
+        if (!settings.dailyStatsEnabled) return "No days needed reconciliation"
+        val now = System.currentTimeMillis()
+        val today = TydlDay.of(now, settings.rolloverHour)
+        val inScope = TaskReconciler.inWindow(
+            dates = dailyStatsStore.dates(),
+            windowDays = settings.dailyStatsRetentionDays,
+            today = today,
+        )
+        val days = inScope.map { dailyStatsStore.load(it) }
+        val checkedCountFor: (DayKey) -> Int? = { date ->
+            val name = ObsidianNotes.dailyNoteName(settings.filenameFormat, date.toLocalDate())
+            val content = obsidianVault.readNote(name)
+            if (content == null) null else ObsidianNotes.checkedTaskCount(content)
+        }
+        val pending = TaskReconciler.plan(days, checkedCountFor)
+        pending.forEach { reconcile ->
+            dailyStatsStore.reconcileTasksDone(reconcile.date, reconcile.checkedCount)
+            TydlLog.i(LogTag.SERVICE, TaskReconciler.logLine(reconcile))
+        }
+        return if (pending.isEmpty()) {
+            "No days needed reconciliation"
+        } else {
+            pending.joinToString("; ") { TaskReconciler.logLine(it) }
         }
     }
 
@@ -1183,6 +1231,8 @@ private fun SettingsScreen(
     settings: TydlSettings,
     dailyStats: DailyStats,
     dailyStatsStore: DailyStatsStore,
+    onReconcileNow: () -> Unit,
+    lastReconcile: String?,
     onPickVault: () -> Unit,
     onPickTemplate: () -> Unit,
     onAddTile: () -> Unit,
@@ -1521,6 +1571,23 @@ private fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = Mist,
             )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Refresh tasksDone from each existing day's note",
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+            )
+            OutlinedButton(
+                onClick = onReconcileNow,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Reconcile now")
+            }
+            lastReconcile?.let { reconcile ->
+                Spacer(Modifier.height(4.dp))
+                Text(reconcile, style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
             Spacer(Modifier.height(16.dp))
         }
 
