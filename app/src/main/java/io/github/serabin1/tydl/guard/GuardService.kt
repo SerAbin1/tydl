@@ -434,9 +434,6 @@ class GuardService : Service() {
                 val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
                 val taskStarted = ObsidianNotes.sessionTask(taskText, enteredReason, addAsTask)
-                if (settingsStore.load().dailyStatsEnabled) {
-                    dailyStatsStore.recordSessionStart(minutes, taskless = taskStarted == null, now = now())
-                }
                 handle(
                     GuardEvent.Start(
                         reason = enteredReason.ifBlank { "Unspecified" },
@@ -444,6 +441,7 @@ class GuardService : Service() {
                         now = now(),
                         task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
                         lockIn = lockIn,
+                        taskless = taskStarted == null,
                     ),
                 )
                 // The session header is written up front: matching it later to the nth checked
@@ -859,10 +857,16 @@ class GuardService : Service() {
      * Appends the end-of-session reflection. Snapshots the live (or completed) session synchronously
      * so the start→end total and done text survive the `end`/`endAndLock` that follows. The header
      * is rewritten in place to `- HH:MM to HH:MM → reason` and the done text is nested beneath it.
+     * Also records the actual elapsed focus minutes to daily stats.
      */
     private fun appendSessionDone(reflection: String) {
         val session = state.session ?: state.completedSession ?: return
         val endedAt = now()
+        val actualMinutes = session.elapsedMinutes(endedAt)
+        val taskless = state.sessionTaskless
+        if (settingsStore.load().dailyStatsEnabled) {
+            dailyStatsStore.recordSessionEnd(actualMinutes, taskless, session.startedAt, endedAt)
+        }
         scope.launch(Dispatchers.IO) {
             ensureRollover("session done")
             val startedHeader = Reflections.session(session.startedAt, session.reason)

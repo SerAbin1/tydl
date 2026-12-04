@@ -340,6 +340,28 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `starting a taskless session sets sessionTaskless to true`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.Start("Focus", 5, t0, taskless = true))
+
+        assertEquals(true, step.state.sessionTaskless)
+    }
+
+    @Test
+    fun `starting a task session sets sessionTaskless to false`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.Start("Focus", 5, t0, taskless = false))
+
+        assertEquals(false, step.state.sessionTaskless)
+    }
+
+    @Test
+    fun `ending a session resets sessionTaskless to true`() {
+        val started = GuardEngine.reduce(GuardState(), GuardEvent.Start("Focus", 5, t0, taskless = false))
+        val ended = GuardEngine.reduce(started.state, GuardEvent.End)
+
+        assertEquals(true, ended.state.sessionTaskless)
+    }
+
+    @Test
     fun `an idle guard schedules no wake`() {
         assertNull(wake(GuardState(), t0))
     }

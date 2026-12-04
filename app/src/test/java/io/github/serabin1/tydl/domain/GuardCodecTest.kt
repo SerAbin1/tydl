@@ -83,4 +83,15 @@ class GuardCodecTest {
         assertEquals(GuardState(), GuardCodec.decode(""))
         assertNull(GuardCodec.decode(null).session)
     }
+
+    @Test
+    fun `session taskless flag round-trips`() {
+        val state = GuardState(
+            session = Session.start("Focus", 5, t0),
+            sessionTaskless = false,
+        )
+
+        assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
+        assertEquals(false, GuardCodec.decode(GuardCodec.encode(state)).sessionTaskless)
+    }
 }

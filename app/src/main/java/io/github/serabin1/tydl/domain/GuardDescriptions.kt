@@ -12,7 +12,7 @@ import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 fun GuardEvent.describe(): String = when (this) {
     is GuardEvent.Unlocked -> "Unlocked"
     is GuardEvent.DeadlineReached -> "DeadlineReached"
-    is GuardEvent.Start -> "Start(minutes=$minutes, task=${if (task != null) "yes" else "no"}, lockIn=$lockIn)"
+    is GuardEvent.Start -> "Start(minutes=$minutes, task=${if (task != null) "yes" else "no"}, lockIn=$lockIn, taskless=$taskless)"
     GuardEvent.EndEarly -> "EndEarly"
     GuardEvent.End -> "End"
     is GuardEvent.Extend -> "Extend(minutes=$minutes)"

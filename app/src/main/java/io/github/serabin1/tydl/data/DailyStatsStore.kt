@@ -27,11 +27,32 @@ class DailyStatsStore(
     }
 
     /** Records that a session started today. Taskless sessions accrue taskless minutes; task
-     * sessions reset the taskless counter. */
+     * sessions reset the taskless counter.
+     *
+     * @deprecated Use [recordSessionEnd] instead. This method records requested minutes at start,
+     * but sessions can end early. Focus time should reflect actual elapsed time. */
+    @Deprecated("Use recordSessionEnd to record actual elapsed minutes", ReplaceWith("recordSessionEnd(actualMinutes, taskless, now)"))
     fun recordSessionStart(minutes: Int, taskless: Boolean, now: Long = System.currentTimeMillis()) {
         val stats = loadToday(now)
         val base = if (taskless) stats.withTasklessMinutes(minutes) else stats.taskSessionStarted()
         save(base.withSessionStarted(minutes))
+    }
+
+    /** Records that a session ended, adding the actual elapsed minutes to the day the session started.
+     * Taskless sessions accrue taskless minutes; task sessions reset the taskless counter.
+     *
+     * The minutes are attributed to the Tydl day containing [sessionStartedAt], so a session that
+     * crosses the rollover boundary counts toward the day it began. */
+    fun recordSessionEnd(
+        actualMinutes: Int,
+        taskless: Boolean,
+        sessionStartedAt: Long,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val date = TydlDay.key(sessionStartedAt, rolloverHour())
+        val stats = load(date)
+        val base = if (taskless) stats.withTasklessMinutes(actualMinutes) else stats.taskSessionStarted()
+        save(base.withSessionStarted(actualMinutes))
     }
 
     /** Records that an extension was applied today. */

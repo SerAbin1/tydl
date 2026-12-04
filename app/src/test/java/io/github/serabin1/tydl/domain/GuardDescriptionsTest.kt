@@ -12,9 +12,9 @@ class GuardDescriptionsTest {
     fun `describes every event`() {
         assertEquals("Unlocked", GuardEvent.Unlocked(0).describe())
         assertEquals("DeadlineReached", GuardEvent.DeadlineReached(0).describe())
-        assertEquals("Start(minutes=5, task=no, lockIn=false)", GuardEvent.Start("secret", 5, 0).describe())
+        assertEquals("Start(minutes=5, task=no, lockIn=false, taskless=true)", GuardEvent.Start("secret", 5, 0).describe())
         assertEquals(
-            "Start(minutes=5, task=yes, lockIn=false)",
+            "Start(minutes=5, task=yes, lockIn=false, taskless=true)",
             GuardEvent.Start("secret", 5, 0, task = PickedTask(raw = "private task", display = "private task")).describe(),
         )
         assertEquals("EndEarly", GuardEvent.EndEarly.describe())
@@ -32,6 +32,7 @@ class GuardDescriptionsTest {
 
         assertFalse(text.contains("secret"))
         assertTrue(text.contains("task=yes"))
+        assertTrue(text.contains("taskless=true"))
     }
 
     @Test
