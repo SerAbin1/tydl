@@ -20,6 +20,9 @@ class DailyStatsStore(
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** In-memory pending stats that get coalesced into a single save at flush time. */
+    private var pendingStats: DailyStats? = null
+
     /** Loads today's stats, or a fresh record when none exists yet. */
     fun loadToday(now: Long = System.currentTimeMillis()): DailyStats {
         val date = dateKey(now)
@@ -50,21 +53,21 @@ class DailyStatsStore(
         now: Long = System.currentTimeMillis(),
     ) {
         val date = TydlDay.key(sessionStartedAt, rolloverHour())
-        val stats = load(date)
-        val base = if (taskless) stats.withTasklessMinutes(actualMinutes) else stats.taskSessionStarted()
-        save(base.withSessionStarted(actualMinutes))
+        val stats = pendingStats ?: load(date)
+        pendingStats = if (taskless) stats.withTasklessMinutes(actualMinutes)
+                       else stats.taskSessionStarted().withSessionStarted(actualMinutes)
     }
 
     /** Records that an extension was applied today. */
     fun recordExtension(minutes: Int, now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now).withExtensionAdded(minutes)
-        save(stats)
+        val stats = pendingStats ?: loadToday(now)
+        pendingStats = stats.withExtensionAdded(minutes)
     }
 
     /** Records that a task was completed today, at the wall-clock hour of the check-off. */
     fun recordTaskDone(now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now).withTaskDone().withTaskDoneAtHour(nowToHour(now))
-        save(stats)
+        val stats = pendingStats ?: loadToday(now)
+        pendingStats = stats.withTaskDone().withTaskDoneAtHour(nowToHour(now))
     }
 
     /**
@@ -77,14 +80,14 @@ class DailyStatsStore(
 
     /** Records that an unlock was observed today. */
     fun recordUnlock(now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now).withUnlock()
-        save(stats)
+        val stats = pendingStats ?: loadToday(now)
+        pendingStats = stats.withUnlock()
     }
 
     /** Records sleep on the Tydl day it woke up in, even when detected after rollover. */
     fun recordSleep(sleepStart: Long, wakeTime: Long) {
-        val stats = load(dateKey(wakeTime)).withSleep(sleepStart, wakeTime)
-        save(stats)
+        val stats = pendingStats ?: load(dateKey(wakeTime))
+        pendingStats = stats.withSleep(sleepStart, wakeTime)
     }
 
     /** Loads the stats for [date]. */
@@ -96,6 +99,21 @@ class DailyStatsStore(
     /** Saves [stats] for its [date]. */
     fun save(stats: DailyStats) {
         prefs.edit().putString(keyFor(stats.date), encode(stats)).apply()
+    }
+
+    /** Forces a save of any pending coalesced stats.
+     *
+     * This is the explicit flush point: any [record*] calls since the last flush (or creation)
+     * are written to SharedPreferences in a single [save] call. After flush, the pending state
+     * is cleared, and subsequent [record*] calls start a new batch.
+     *
+     * Calling flush after each [record*] still works (one save per call), but the primary
+     * batching use case is multiple calls between flushes producing exactly one save. */
+    fun flush() {
+        if (pendingStats != null) {
+            save(pendingStats!!)
+            pendingStats = null
+        }
     }
 
     /** Clears all stats, or just one [date] when provided. */
