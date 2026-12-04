@@ -943,7 +943,7 @@ private fun StatsDashboard(
     Spacer(Modifier.height(8.dp))
     DaysWindowToggle(selected = daysWindow, onSelect = onDaysWindowChange)
     Spacer(Modifier.height(12.dp))
-    TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes)
+    TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes, daysWindow = daysWindow)
 
     Spacer(Modifier.height(12.dp))
     ChartCard("Tasks done", history.map { it.date.value }, tasks.values, Tide, " tasks")
@@ -982,7 +982,12 @@ private fun StatCard(label: String, value: String, trend: String, trendTint: Col
 }
 
 @Composable
-private fun TrendSummaryCard(tasks: MetricSummary, sleep: NullableMetricSummary, minutes: MetricSummary) {
+private fun TrendSummaryCard(
+    tasks: MetricSummary,
+    sleep: NullableMetricSummary,
+    minutes: MetricSummary,
+    daysWindow: Int,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -990,10 +995,10 @@ private fun TrendSummaryCard(tasks: MetricSummary, sleep: NullableMetricSummary,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("7-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
+            Text("${daysWindow}-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(8.dp))
             Text(
-                "7d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${"%.0f".format(minutes.average)}m focus",
+                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${"%.0f".format(minutes.average)}m focus",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Mist,
             )
