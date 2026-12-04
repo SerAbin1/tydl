@@ -82,4 +82,41 @@ class HabitInsightsTest {
     fun `dead hour range is empty for no dead hours`() {
         assertEquals("", HabitInsights.deadHourRange(emptySet()))
     }
+
+    @Test
+    fun `two bars carry the peak and dead hours as labels`() {
+        val days = listOf(
+            day("2026-11-20", mapOf(9 to 1, 14 to 3)),
+            day("2026-11-21", mapOf(14 to 1)),
+        )
+
+        val bars = HabitInsights.habitGraphBars(days)
+
+        assertEquals("14:00", bars.peakLabel)
+        assertEquals("0-8, 10-13, 15-23", bars.deadLabel)
+        assertEquals(true, bars.hasCheckOffs)
+    }
+
+    @Test
+    fun `two bars pad a single digit peak hour`() {
+        val bars = HabitInsights.habitGraphBars(listOf(day("2026-11-20", mapOf(5 to 2))))
+
+        assertEquals("05:00", bars.peakLabel)
+    }
+
+    @Test
+    fun `two bars have no peak and all dead hours when nothing was checked off`() {
+        val bars = HabitInsights.habitGraphBars(listOf(DailyStats.forDate(DayKey.parse("2026-11-20"))))
+
+        assertEquals("No check-offs yet", bars.peakLabel)
+        assertEquals("0-23", bars.deadLabel)
+        assertEquals(false, bars.hasCheckOffs)
+    }
+
+    @Test
+    fun `two bars say none for dead hours when every hour was active`() {
+        val bars = HabitInsights.habitGraphBars(listOf(day("2026-11-20", (0..23).associate { it to 1 })))
+
+        assertEquals("None", bars.deadLabel)
+    }
 }

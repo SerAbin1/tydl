@@ -79,7 +79,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.Dp
 import kotlin.math.min
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +95,7 @@ import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
+import io.github.serabin1.tydl.domain.HabitGraphBars
 import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.Reasons
@@ -581,9 +581,7 @@ private fun MainScreen(
     }
 
     val streak = Streak.compute(statsHistory)
-    val habitCounts = if (habitGraphEnabled) HabitInsights.taskCheckOffsByHour(statsHistory) else emptyMap()
-    val habitDeadHours = if (habitGraphEnabled) HabitInsights.deadHours(statsHistory) else emptySet()
-    val habitPeakHour = if (habitGraphEnabled) HabitInsights.peakHour(statsHistory) else null
+    val habitBars = if (habitGraphEnabled) HabitInsights.habitGraphBars(statsHistory) else null
 
     Column(
         modifier = Modifier
@@ -642,8 +640,8 @@ private fun MainScreen(
             }
         }
 
-        if (statsEnabled && habitGraphEnabled) {
-            HabitGraphCard(history = statsHistory, peakHour = habitPeakHour, deadHours = habitDeadHours)
+        if (statsEnabled && habitBars != null) {
+            HabitGraphCard(bars = habitBars)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -847,14 +845,7 @@ private fun StreakCircle(
 }
 
 @Composable
-private fun HabitGraphCard(
-    history: List<DailyStats>,
-    peakHour: Int?,
-    deadHours: Set<Int>,
-) {
-    val counts = HabitInsights.taskCheckOffsByHour(history)
-    val max = counts.values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
-
+private fun HabitGraphCard(bars: HabitGraphBars) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -864,50 +855,43 @@ private fun HabitGraphCard(
         Column(Modifier.padding(16.dp)) {
             Text("HABIT GRAPH", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
             Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(84.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                (0..23).forEach { hour ->
-                    val count = counts[hour]?.toDouble() ?: 0.0
-                    val barHeight: Dp = if (count > 0.0) (count / max.toFloat() * 80.0).toInt().dp else 2.dp
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(barHeight.coerceIn(2.dp, 80.dp))
-                            .background(
-                                when {
-                                    hour in deadHours -> Edge
-                                    hour == peakHour -> Alarm
-                                    else -> Tide
-                                },
-                                RoundedCornerShape(2.dp),
-                            ),
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                (0..23).forEach { hour ->
-                    Box(modifier = Modifier, contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "${hour}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Mist,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (peakHour != null) "Peak hour: ${peakHour}:00" else "No task check-offs in the window yet",
-                style = MaterialTheme.typography.bodySmall,
-                color = Foam,
+            HabitBar(
+                label = "PEAK",
+                hours = bars.peakLabel,
+                fill = if (bars.hasCheckOffs) Alarm else Mist,
+                textColor = Edge,
+            )
+            Spacer(Modifier.height(10.dp))
+            HabitBar(
+                label = "DEAD",
+                hours = bars.deadLabel,
+                fill = Edge,
+                textColor = Foam,
             )
         }
+    }
+}
+
+/** One full-width bar with its hours written inside, so nothing has to fit 24 hour labels. */
+@Composable
+private fun HabitBar(label: String, hours: String, fill: Color, textColor: Color) {
+    Text(label, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp, color = Mist)
+    Spacer(Modifier.height(4.dp))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .background(fill, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = hours,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = textColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

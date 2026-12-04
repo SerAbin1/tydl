@@ -1,5 +1,12 @@
 package io.github.serabin1.tydl.domain
 
+/** The two bars of the compact habit graph: a peak hour and the dead hours, labelled for the card. */
+data class HabitGraphBars(
+    val peakLabel: String,
+    val deadLabel: String,
+    val hasCheckOffs: Boolean,
+)
+
 /**
  * Habit analysis over a window of [DailyStats] days: which hours of the day get task check-offs,
  * which are dead, and which hour is the peak.
@@ -8,6 +15,20 @@ package io.github.serabin1.tydl.domain
  * nothing here reads a clock or storage. The window is the habit graph's "window" from the daybook.
  */
 object HabitInsights {
+
+    /**
+     * Labels for the phone-width, two-bar habit graph. Hours go inside the bars so the card no
+     * longer tries to fit 24 separately labelled bars across a portrait screen.
+     */
+    fun habitGraphBars(days: List<DailyStats>): HabitGraphBars {
+        val peak = peakHour(days)
+        val dead = deadHourRange(deadHours(days))
+        return HabitGraphBars(
+            peakLabel = peak?.let { "${it.toString().padStart(2, '0')}:00" } ?: "No check-offs yet",
+            deadLabel = dead.ifEmpty { "None" },
+            hasCheckOffs = peak != null,
+        )
+    }
 
     /** Task check-offs per wall-clock hour, aggregated over the window's days. */
     fun taskCheckOffsByHour(days: List<DailyStats>): Map<Int, Int> {
