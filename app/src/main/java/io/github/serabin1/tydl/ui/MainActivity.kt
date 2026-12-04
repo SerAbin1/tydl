@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -454,6 +455,9 @@ class MainActivity : ComponentActivity() {
         }
         if (old.randomButtonEnabled != new.randomButtonEnabled) {
             TydlLog.i(LogTag.SETTINGS, "random button = ${new.randomButtonEnabled}")
+        }
+        if (old.dailyStatsRetentionDays != new.dailyStatsRetentionDays) {
+            TydlLog.i(LogTag.SETTINGS, "daily stats retention = ${new.dailyStatsRetentionDays?.toString() ?: "off"}")
         }
     }
 
@@ -1115,77 +1119,44 @@ private fun DaysWindowToggle(
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
-    val seven = selected == 7
     Row(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .background(if (seven) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-                .border(if (seven) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
-                .clickable { onSelect(7) },
-        ) {
-            Text("7d", style = MaterialTheme.typography.bodyMedium, color = if (seven) Foam else Mist)
-        }
+        ToggleSegment(label = "7d", selected = selected == 7, onClick = { onSelect(7) })
         Spacer(Modifier.width(4.dp))
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .background(if (!seven) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-                .border(if (!seven) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
-                .clickable { onSelect(14) },
-        ) {
-            Text("14d", style = MaterialTheme.typography.bodyMedium, color = if (!seven) Foam else Mist)
-        }
+        ToggleSegment(label = "14d", selected = selected == 14, onClick = { onSelect(14) })
+    }
+}
+
+/** Settings counterpart to [DaysWindowToggle]: off keeps every day, 7d/14d prune older ones. */
+@Composable
+private fun StatsRetentionToggle(
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        ToggleSegment(label = "Off", selected = selected == null, onClick = { onSelect(null) })
+        Spacer(Modifier.width(4.dp))
+        ToggleSegment(label = "7d", selected = selected == 7, onClick = { onSelect(7) })
+        Spacer(Modifier.width(4.dp))
+        ToggleSegment(label = "14d", selected = selected == 14, onClick = { onSelect(14) })
     }
 }
 
 @Composable
-private fun WeekendDayToggle(
-    selected: String?,
-    onSelect: (String?) -> Unit,
+private fun RowScope.ToggleSegment(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    val satSelected = selected == "SATURDAY"
-    val sunSelected = selected == "SUNDAY"
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .background(
-                    if (satSelected) Tide else MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(12.dp),
-                )
-                .border(
-                    if (satSelected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge),
-                    RoundedCornerShape(12.dp),
-                )
-                .clickable { onSelect("SATURDAY") },
-        ) {
-            Text("Sat", style = MaterialTheme.typography.bodyMedium, color = if (satSelected) Foam else Mist)
-        }
-        Spacer(Modifier.width(4.dp))
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .height(40.dp)
-                .background(
-                    if (sunSelected) Tide else MaterialTheme.colorScheme.surface,
-                    RoundedCornerShape(12.dp),
-                )
-                .border(
-                    if (sunSelected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge),
-                    RoundedCornerShape(12.dp),
-                )
-                .clickable { onSelect("SUNDAY") },
-        ) {
-            Text("Sun", style = MaterialTheme.typography.bodyMedium, color = if (sunSelected) Foam else Mist)
-        }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .weight(1f)
+            .height(40.dp)
+            .background(if (selected) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(if (selected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Foam else Mist)
     }
 }
 
@@ -1204,7 +1175,6 @@ private fun SettingsScreen(
     onTestUnlock: () -> Unit,
 ) {
     var radiusText by remember { mutableStateOf(settings.radiusMeters.toString()) }
-    var weekendDay by remember { mutableStateOf(settings.dailyStatsAutoDeleteWeekendDay) }
 
     Column(
         modifier = Modifier
@@ -1534,14 +1504,17 @@ private fun SettingsScreen(
             Text("DAILY STATS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
             Spacer(Modifier.height(8.dp))
 
-            Text("Auto-delete stats on a weekend day", style = MaterialTheme.typography.bodySmall, color = Mist)
+            Text("Auto-delete stats older than", style = MaterialTheme.typography.bodySmall, color = Mist)
             Spacer(Modifier.height(8.dp))
-            WeekendDayToggle(
-                selected = weekendDay,
-                onSelect = { day ->
-                    weekendDay = day
-                    onSettingsChange(settings.copy(dailyStatsAutoDeleteWeekendDay = day))
-                },
+            StatsRetentionToggle(
+                selected = settings.dailyStatsRetentionDays,
+                onSelect = { days -> onSettingsChange(settings.copy(dailyStatsRetentionDays = days)) },
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Off keeps all history. Otherwise older days are pruned on every rollover.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
             )
             Spacer(Modifier.height(16.dp))
         }

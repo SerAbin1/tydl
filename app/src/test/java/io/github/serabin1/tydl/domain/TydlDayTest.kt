@@ -57,7 +57,7 @@ class TydlDayTest {
     }
 
     @Test
-    fun `retention deletes nothing when no weekend day is configured`() {
+    fun `retention deletes nothing when off`() {
         val tydlToday = getTydlDay(at(3, 59), rolloverHour = 4, zone = utc) // 2026-11-26
 
         assertEquals(
@@ -65,7 +65,7 @@ class TydlDayTest {
             StatsRetention.datesToDelete(
                 dates = listOf("2026-11-24", "2026-11-25", "2026-11-26").map(DayKey::parse),
                 today = tydlToday,
-                weekendDay = null,
+                retentionDays = null,
             ),
         )
     }

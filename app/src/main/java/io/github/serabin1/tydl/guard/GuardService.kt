@@ -1059,18 +1059,21 @@ class GuardService : Service() {
         rolloverJob = scope.launch(Dispatchers.IO) { ensureRollover(reason) }
     }
 
-    /** Applies the auto-delete policy; a no-op once the stored dates are inside the window. */
+    /** Applies the rolling retention window; a no-op once the stored dates are inside it. */
     private fun pruneDailyStats() {
         val settings = settingsStore.load()
-        if (!settings.dailyStatsEnabled) return
+        if (!settings.dailyStatsEnabled || settings.dailyStatsRetentionDays == null) return
         val toDelete = StatsRetention.datesToDelete(
             dates = dailyStatsStore.dates(),
             today = getTydlDay(at = now(), rolloverHour = settings.rolloverHour),
-            weekendDay = settings.dailyStatsAutoDeleteWeekendDay,
+            retentionDays = settings.dailyStatsRetentionDays,
         )
         if (toDelete.isEmpty()) return
         dailyStatsStore.clearDates(toDelete)
-        TydlLog.i(LogTag.SERVICE, "daily stats auto-delete: ${toDelete.size} day(s)")
+        TydlLog.i(
+            LogTag.SERVICE,
+            "daily stats retention (${settings.dailyStatsRetentionDays}d): deleted ${toDelete.size} day(s)",
+        )
     }
 
     private suspend fun ensureRollover(reason: String): RolloverResult {

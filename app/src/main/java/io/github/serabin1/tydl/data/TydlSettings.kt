@@ -23,8 +23,8 @@ data class TydlSettings(
     val radiusMeters: Int = DEFAULT_RADIUS_METERS,
     val dailyStatsEnabled: Boolean = DEFAULT_DAILY_STATS,
     val sleepTrackingEnabled: Boolean = DEFAULT_SLEEP,
-    /** Nullable: "SATURDAY" or "SUNDAY" — on that weekend day all earlier stats are wiped. */
-    val dailyStatsAutoDeleteWeekendDay: String? = DEFAULT_AUTO_DELETE_WEEKEND_DAY,
+    /** Rolling daily-stats retention in Tydl days (7 or 14); null/off keeps all history. */
+    val dailyStatsRetentionDays: Int? = DEFAULT_DAILY_STATS_RETENTION_DAYS,
     // v3.0.0 productivity reminders and habit insights, each individually toggleable.
     val idleRemindersEnabled: Boolean = DEFAULT_IDLE_REMINDERS,
     val idleThresholdMinutes: Int = DEFAULT_IDLE_THRESHOLD_MINUTES,
@@ -47,7 +47,7 @@ data class TydlSettings(
         const val DEFAULT_RADIUS_METERS = 300
         const val DEFAULT_DAILY_STATS = true
         const val DEFAULT_SLEEP = true
-        val DEFAULT_AUTO_DELETE_WEEKEND_DAY: String? = null
+        val DEFAULT_DAILY_STATS_RETENTION_DAYS: Int? = null
 
         // v3.0.0: productivity reminders and habit insights, individually toggleable.
         const val DEFAULT_IDLE_REMINDERS = true
@@ -86,7 +86,15 @@ class TydlSettingsStore(context: Context) {
         radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
         dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
         sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
-        dailyStatsAutoDeleteWeekendDay = prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null),
+        // A legacy weekend-wipe opt-in becomes a 7-day rolling window. Off stays the default, so
+        // upgrading never silently deletes existing history.
+        dailyStatsRetentionDays = if (prefs.contains(KEY_RETENTION_DAYS)) {
+            prefs.getInt(KEY_RETENTION_DAYS, 0).takeIf { it > 0 }
+        } else if (prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null) != null) {
+            7
+        } else {
+            null
+        },
         idleRemindersEnabled = prefs.getBoolean(KEY_IDLE_REMINDERS, TydlSettings.DEFAULT_IDLE_REMINDERS),
         idleThresholdMinutes = prefs.getInt(KEY_IDLE_THRESHOLD_MINUTES, TydlSettings.DEFAULT_IDLE_THRESHOLD_MINUTES),
         idleRepeatIntervalMinutes = prefs.getInt(KEY_IDLE_REPEAT_INTERVAL_MINUTES, TydlSettings.DEFAULT_IDLE_REPEAT_INTERVAL_MINUTES),
@@ -113,7 +121,8 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_RADIUS, settings.radiusMeters)
             putBoolean(KEY_DAILY_STATS, settings.dailyStatsEnabled)
             putBoolean(KEY_SLEEP, settings.sleepTrackingEnabled)
-            putString(KEY_AUTO_DELETE_WEEKEND_DAY, settings.dailyStatsAutoDeleteWeekendDay)
+            putInt(KEY_RETENTION_DAYS, settings.dailyStatsRetentionDays ?: 0)
+            remove(KEY_AUTO_DELETE_WEEKEND_DAY) // migrated on load; never re-applied after save
             putBoolean(KEY_IDLE_REMINDERS, settings.idleRemindersEnabled)
             putInt(KEY_IDLE_THRESHOLD_MINUTES, settings.idleThresholdMinutes)
             putInt(KEY_IDLE_REPEAT_INTERVAL_MINUTES, settings.idleRepeatIntervalMinutes)
@@ -141,7 +150,8 @@ class TydlSettingsStore(context: Context) {
         const val KEY_RADIUS = "radius_meters"
         const val KEY_DAILY_STATS = "daily_stats"
         const val KEY_SLEEP = "sleep_tracking"
-        const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day"
+        const val KEY_RETENTION_DAYS = "daily_stats_retention_days"
+        const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day" // legacy, read for migration only
         const val KEY_IDLE_REMINDERS = "idle_reminders"
         const val KEY_IDLE_THRESHOLD_MINUTES = "idle_threshold_minutes"
         const val KEY_IDLE_REPEAT_INTERVAL_MINUTES = "idle_repeat_interval_minutes"
