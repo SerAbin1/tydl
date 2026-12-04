@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.serabin1.tydl.domain.LockInTimer
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
@@ -32,6 +33,9 @@ import kotlinx.coroutines.delay
  * The lock-in timer overlay: a timer-only session counts down big in the middle, with a small,
  * dimmed end-early control at the bottom. No prompts, task pickers or pause — just the clock.
  *
+ * One full-screen surface owns the background and both controls. A second opaque full-screen
+ * box would cover the clock, so the timer and the button are aligned children of the same box.
+ *
  * The countdown reads the session's end time; when it elapses the engine ends the session into
  * the normal expiry flow, exactly like a session that ran out.
  */
@@ -40,29 +44,15 @@ fun LockInScreen(
     session: Session,
     onEndEarly: () -> Unit,
 ) {
-    var remaining by remember(session) { mutableStateOf(session.remainingSeconds(System.currentTimeMillis())) }
+    var timer by remember(session) { mutableStateOf(LockInTimer.of(session, System.currentTimeMillis())) }
 
     LaunchedEffect(session) {
         while (true) {
-            val left = session.remainingSeconds(System.currentTimeMillis())
-            remaining = left
-            if (left <= 0L) break
+            val next = LockInTimer.of(session, System.currentTimeMillis())
+            timer = next
+            if (next.finished) break
             delay(1000)
         }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = Session.formatClock(remaining),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = Foam,
-        )
     }
 
     Box(
@@ -71,12 +61,20 @@ fun LockInScreen(
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 28.dp, vertical = 24.dp),
-        contentAlignment = Alignment.BottomCenter,
     ) {
+        Text(
+            text = timer.clock,
+            style = MaterialTheme.typography.displayLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Foam,
+            modifier = Modifier.align(Alignment.Center),
+        )
+
         OutlinedButton(
             onClick = onEndEarly,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .alpha(0.65f),
         ) {
