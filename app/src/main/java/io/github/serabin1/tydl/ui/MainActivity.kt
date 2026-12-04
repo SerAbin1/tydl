@@ -612,6 +612,17 @@ private fun MainScreen(
             TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
         }
 
+        if (statsEnabled) {
+            val todayTasks = statsHistory.lastOrNull()?.tasksDone ?: 0
+            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].tasksDone else 0
+            StreakCircle(
+                streak = streak,
+                todayTasks = todayTasks,
+                yesterdayTasks = yesterdayTasks,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
 
         if (statsEnabled && statsHistory.isNotEmpty()) {
@@ -633,17 +644,6 @@ private fun MainScreen(
 
         if (statsEnabled && habitGraphEnabled) {
             HabitGraphCard(history = statsHistory, peakHour = habitPeakHour, deadHours = habitDeadHours)
-        }
-
-        Spacer(Modifier.height(16.dp))
-        if (statsEnabled) {
-            val todayTasks = statsHistory.lastOrNull()?.tasksDone ?: 0
-            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].tasksDone else 0
-            StreakCircle(
-                streak = streak,
-                todayTasks = todayTasks,
-                yesterdayTasks = yesterdayTasks,
-            )
         }
 
         Spacer(Modifier.height(24.dp))
@@ -790,6 +790,7 @@ private fun StreakCircle(
     streak: Int,
     todayTasks: Int,
     yesterdayTasks: Int,
+    modifier: Modifier = Modifier,
 ) {
     val level by animateFloatAsState(
         targetValue = if (yesterdayTasks > 0) todayTasks.coerceAtMost(yesterdayTasks) / yesterdayTasks.toFloat() else 0f,
@@ -797,7 +798,7 @@ private fun StreakCircle(
     )
 
     Box(
-        modifier = Modifier.size(100.dp),
+        modifier = modifier.size(100.dp),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
@@ -810,7 +811,7 @@ private fun StreakCircle(
 
             // Faint background track (no fill color — circle only)
             drawArc(
-                color = Mist.copy(alpha = 0.15f),
+                color = Mist.copy(alpha = 0.5f),
                 startAngle = 270f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -840,7 +841,7 @@ private fun StreakCircle(
                 fontWeight = FontWeight.Bold,
                 fontSize = 28.sp,
             ),
-            color = Edge,
+            color = Foam,
         )
     }
 }
