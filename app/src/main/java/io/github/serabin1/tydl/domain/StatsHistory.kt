@@ -25,6 +25,13 @@ data class NullableMetricSummary(
     val trend: Trend,
 )
 
+/** Result for the sleep display card: yesterday's sleep hours and trend vs day-before-yesterday. */
+data class SleepDisplaySummary(
+    val sleepHours: Double?,
+    val delta: Double?,
+    val trend: Trend,
+)
+
 /**
  * Pure helpers for shaping and summarizing daily stats history. No clock, no storage.
  */
@@ -106,6 +113,35 @@ object StatsHistory {
             average = if (present.isEmpty()) null else present.average(),
             latest = latest,
             previous = previous,
+            delta = delta,
+            trend = trendFromDelta(delta),
+        )
+    }
+
+    /**
+     * Computes the sleep summary for the dashboard display.
+     * Shows yesterday's sleep (the sleep recorded at today's rollover) with trend
+     * comparing yesterday vs day-before-yesterday.
+     * Returns null sleepHours when yesterday doesn't exist or has no sleep data.
+     */
+    fun sleepDisplaySummary(days: List<DailyStats>): SleepDisplaySummary {
+        // days is oldest-first; last is today, second-to-last is yesterday
+        if (days.size < 2) {
+            return SleepDisplaySummary(sleepHours = null, delta = null, trend = Trend.FLAT)
+        }
+        val yesterday = days[days.size - 2]
+        val yesterdaySleep = yesterday.sleepDurationHours()
+        if (yesterdaySleep == null) {
+            return SleepDisplaySummary(sleepHours = null, delta = null, trend = Trend.FLAT)
+        }
+        // day-before-yesterday is third-to-last if it exists
+        val dayBeforeYesterdaySleep = if (days.size >= 3) {
+            days[days.size - 3].sleepDurationHours()
+        } else null
+
+        val delta = dayBeforeYesterdaySleep?.let { yesterdaySleep - it }
+        return SleepDisplaySummary(
+            sleepHours = yesterdaySleep,
             delta = delta,
             trend = trendFromDelta(delta),
         )

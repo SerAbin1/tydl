@@ -181,4 +181,102 @@ class StatsHistoryTest {
         assertNull(summary.delta)
         assertEquals(Trend.FLAT, summary.trend)
     }
+
+    @Test
+    fun `sleep display summary uses yesterday sleep with trend vs day before yesterday`() {
+        // history: day-before-yesterday, yesterday, today (today's sleep is null)
+        val days = listOf(
+            stats("2026-11-23", sleepHrs = 7.0), // day before yesterday
+            stats("2026-11-24", sleepHrs = 8.0), // yesterday
+            stats("2026-11-25"),                 // today (no sleep yet)
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertEquals(1.0, summary.delta!!, 0.001)
+        assertEquals(Trend.UP, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary trend down when yesterday less than day before`() {
+        val days = listOf(
+            stats("2026-11-23", sleepHrs = 9.0),
+            stats("2026-11-24", sleepHrs = 7.0),
+            stats("2026-11-25"),
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertEquals(7.0, summary.sleepHours!!, 0.001)
+        assertEquals(-2.0, summary.delta!!, 0.001)
+        assertEquals(Trend.DOWN, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary trend flat when yesterday equals day before`() {
+        val days = listOf(
+            stats("2026-11-23", sleepHrs = 8.0),
+            stats("2026-11-24", sleepHrs = 8.0),
+            stats("2026-11-25"),
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertEquals(0.0, summary.delta!!, 0.001)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary handles missing day before yesterday`() {
+        // Only yesterday and today
+        val days = listOf(
+            stats("2026-11-24", sleepHrs = 8.0),
+            stats("2026-11-25"),
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary returns null when no yesterday`() {
+        // Only today
+        val days = listOf(stats("2026-11-25"))
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertNull(summary.sleepHours)
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary handles null yesterday sleep`() {
+        // Yesterday has no sleep data
+        val days = listOf(
+            stats("2026-11-23", sleepHrs = 7.0),
+            stats("2026-11-24"), // no sleep
+            stats("2026-11-25"),
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertNull(summary.sleepHours)
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
+
+    @Test
+    fun `sleep display summary handles null day before yesterday sleep`() {
+        // Day before yesterday has no sleep, yesterday has sleep
+        val days = listOf(
+            stats("2026-11-23"), // no sleep
+            stats("2026-11-24", sleepHrs = 8.0),
+            stats("2026-11-25"),
+        )
+        val summary = StatsHistory.sleepDisplaySummary(days)
+
+        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
+    }
 }

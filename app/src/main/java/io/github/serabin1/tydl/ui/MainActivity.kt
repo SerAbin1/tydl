@@ -96,6 +96,7 @@ import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
+import io.github.serabin1.tydl.domain.SleepDisplaySummary
 import io.github.serabin1.tydl.domain.HabitGraphBars
 import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.Streak
@@ -908,6 +909,7 @@ private fun StatsDashboard(
     val today = history.last()
     val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
     val sleep = StatsHistory.metricSummaryNullable(history) { it.sleepDurationHours() }
+    val sleepDisplay = StatsHistory.sleepDisplaySummary(history)
     val minutes = StatsHistory.metricSummary(history) { it.totalMinutes.toDouble() }
     val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
@@ -917,7 +919,13 @@ private fun StatsDashboard(
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatCard("Tasks done", today.tasksDone.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
-        StatCard("Sleep", today.sleepDurationHours()?.let { formatHours(it) } ?: "—", sleepTrendLabel(sleep), trendColor(sleep.trend), Modifier.weight(1f))
+        StatCard(
+            "Sleep",
+            sleepDisplay.sleepHours?.let { formatHours(it) } ?: "—",
+            sleepTrendLabel(sleepDisplay),
+            trendColor(sleepDisplay.trend),
+            Modifier.weight(1f)
+        )
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1081,6 +1089,11 @@ private fun trendLabel(summary: MetricSummary): String {
 
 private fun sleepTrendLabel(summary: NullableMetricSummary): String {
     val delta = summary.delta ?: return if (summary.latest == null) "—" else arrow(summary.trend)
+    return "${arrow(summary.trend)} ${formatDelta(delta, "h")}"
+}
+
+private fun sleepTrendLabel(summary: SleepDisplaySummary): String {
+    val delta = summary.delta ?: return if (summary.sleepHours == null) "—" else arrow(summary.trend)
     return "${arrow(summary.trend)} ${formatDelta(delta, "h")}"
 }
 
