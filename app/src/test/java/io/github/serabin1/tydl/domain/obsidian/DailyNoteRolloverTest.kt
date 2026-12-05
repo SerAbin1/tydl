@@ -4,6 +4,8 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -215,5 +217,41 @@ class DailyNoteRolloverTest {
 
         assertEquals(RolloverResult.Failed("cannot write 24-11-2026.md"), result)
         assertEquals(previous, vault.files.getValue("23-11-2026.md"))
+    }
+
+    @Test
+    fun `the snapshot reports the pass result and the today's note`() = runBlocking {
+        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.Carried(2, "23-11-2026.md"), snapshot.result)
+        assertEquals("24-11-2026.md", snapshot.fileName)
+        val note = ObsidianNotes.parse(snapshot.content!!, snapshot.fileName!!)
+        assertEquals(listOf("Unfinished A", "Unfinished C"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `the snapshot for an already carried day keeps the today's note`() = runBlocking {
+        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+        val rollover = DailyNoteRollover(vault)
+        rollover.ensureToday(now)
+
+        val snapshot = rollover.ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.AlreadyCarried(2), snapshot.result)
+        assertEquals("24-11-2026.md", snapshot.fileName)
+        assertNotNull(snapshot.content)
+    }
+
+    @Test
+    fun `a not configured vault snapshots nothing`() = runBlocking {
+        val vault = FakeVault(configured = false, template = template)
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.NotConfigured, snapshot.result)
+        assertNull(snapshot.fileName)
+        assertNull(snapshot.content)
     }
 }

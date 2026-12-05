@@ -30,6 +30,16 @@ sealed interface RolloverResult {
 }
 
 /**
+ * One rollover pass plus the today's note, so a caller that also reads the today note
+ * (suggestions, stats reconciliation) needs no extra SAF read.
+ */
+data class RolloverSnapshot(
+    val result: RolloverResult,
+    val fileName: String?,
+    val content: String?,
+)
+
+/**
  * Idempotent daily-note rollover. Every call re-derives the answer from the vault's actual state,
  * so a deleted note, a missed day, or an earlier empty carry-over is repaired on the next trigger.
  *
@@ -76,6 +86,13 @@ class DailyNoteRollover(private val vault: DailyNoteVault) {
             }
             RolloverResult.Carried(plan.carriedTasks.size, previousName)
         }
+
+    /**
+     * The pass plus the today's note (when the pass left one readable). [ensureToday] keeps its
+     * result-only shape; this is the entry point prompt-time readers use.
+     */
+    suspend fun ensureTodaySnapshot(now: LocalDateTime = LocalDateTime.now()): RolloverSnapshot =
+        TODO()
 
     private companion object {
         /** Tile and guard share the process; one lock keeps their note writes from interleaving. */
