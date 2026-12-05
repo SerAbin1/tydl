@@ -1516,18 +1516,7 @@ private fun SettingsScreen(
                 selected = settings.dailyStatsRetentionDays,
                 onSelect = { days -> onSettingsChange(settings.copy(dailyStatsRetentionDays = days)) },
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Off keeps all history. Otherwise older days are pruned on every rollover.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Mist,
-            )
             Spacer(Modifier.height(8.dp))
-            Text(
-                "Refresh tasksDone from each existing day's note",
-                style = MaterialTheme.typography.bodySmall,
-                color = Mist,
-            )
             OutlinedButton(
                 onClick = onReconcileNow,
                 shape = RoundedCornerShape(14.dp),
