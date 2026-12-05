@@ -71,11 +71,30 @@ class DailyStatsStore(
     }
 
     /**
-     * Reconciles [tasksDone] for [date] to [checkedCount], leaving every other field untouched.
-     * taskDoneByHour is deliberately not touched: it only tracks app check-offs.
+     * Replaces Obsidian-owned stats for [date], preserving Tydl-owned fields (unlocks, sleep).
+     * Used by Obsidian statistics reconciliation.
      */
-    fun reconcileTasksDone(date: DayKey, checkedCount: Int) {
-        save(load(date).copy(tasksDone = checkedCount))
+    fun replaceObsidianStats(
+        date: DayKey,
+        tasksDone: Int,
+        sessions: Int,
+        totalMinutes: Int,
+        extensionsCount: Int,
+        extensionsMinutes: Int,
+        tasklessMinutes: Int,
+        taskDoneByHour: Map<Int, Int>,
+    ) {
+        save(
+            load(date).copy(
+                tasksDone = tasksDone,
+                sessions = sessions,
+                totalMinutes = totalMinutes,
+                extensionsCount = extensionsCount,
+                extensionsMinutes = extensionsMinutes,
+                tasklessMinutes = tasklessMinutes,
+                taskDoneByHour = taskDoneByHour,
+            ),
+        )
     }
 
     /** Records that an unlock was observed today. */

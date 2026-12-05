@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Reconciles tasksDone from the daily notes, off the main thread (the note reads go
+     * Reconciles Obsidian-owned stats from daily notes, off the main thread (note reads go
      * through the storage provider), then shows the result in settings.
      */
     private fun reconcileTasksDoneFromNotes() {
@@ -485,29 +485,22 @@ class MainActivity : ComponentActivity() {
     private fun reconcileTasksDoneFromNotesNow(): String {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled) return "No days needed reconciliation"
-        val now = System.currentTimeMillis()
-        val today = TydlDay.of(now, settings.rolloverHour)
-        val inScope = TaskReconciler.inWindow(
-            dates = dailyStatsStore.dates(),
-            windowDays = settings.dailyStatsRetentionDays,
-            today = today,
+        val today = TydlDay.of(System.currentTimeMillis(), settings.rolloverHour)
+        val result = io.github.serabin1.tydl.domain.obsidian.ObsidianStatsReconciliation(
+            vault = obsidianVault,
+            store = dailyStatsStore,
+        ).reconcile(today = today, windowDays = settings.dailyStatsRetentionDays)
+
+        return result.fold(
+            onSuccess = { summary ->
+                if (summary.replaced == 0) "No days needed reconciliation"
+                else "Reconciled ${summary.replaced} day(s): ${summary.reconciledDates.joinToString(", ")}"
+            },
+            onFailure = { e ->
+                TydlLog.w(LogTag.SERVICE, "Obsidian stats reconciliation failed", e)
+                "Reconciliation failed: ${e.message ?: "unknown error"}"
+            },
         )
-        val days = inScope.map { dailyStatsStore.load(it) }
-        val checkedCountFor: (DayKey) -> Int? = { date ->
-            val name = ObsidianNotes.dailyNoteName(settings.filenameFormat, date.toLocalDate())
-            val content = obsidianVault.readNote(name)
-            if (content == null) null else ObsidianNotes.checkedTaskCount(content)
-        }
-        val pending = TaskReconciler.plan(days, checkedCountFor)
-        pending.forEach { reconcile ->
-            dailyStatsStore.reconcileTasksDone(reconcile.date, reconcile.checkedCount)
-            TydlLog.i(LogTag.SERVICE, TaskReconciler.logLine(reconcile))
-        }
-        return if (pending.isEmpty()) {
-            "No days needed reconciliation"
-        } else {
-            pending.joinToString("; ") { TaskReconciler.logLine(it) }
-        }
     }
 
     private fun shareLogs(entries: List<LogEntry>) {

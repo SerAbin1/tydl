@@ -1094,18 +1094,26 @@ class GuardService : Service() {
                 "(today=${vault.todayFileName()}, ${System.currentTimeMillis() - started}ms)",
         )
 
-        // Reconcile the app's tasksDone counter with the note's actual checked tasks.
-        // Only the total count: taskDoneByHour stays app-only.
+        // Reconcile Obsidian-owned stats for today from the actual note content.
         if (result !is RolloverResult.Failed && result !is RolloverResult.NotConfigured) {
             val settings = settingsStore.load()
             if (settings.dailyStatsEnabled) {
                 vault.readToday()?.let { content ->
-                    val checkedCount = ObsidianNotes.checkedTaskCount(content)
+                    val reconstructed = ObsidianNotes.reconstructDayStats(content)
                     val today = TydlDay.key(System.currentTimeMillis(), settings.rolloverHour)
-                    dailyStatsStore.reconcileTasksDone(today, checkedCount)
+                    dailyStatsStore.replaceObsidianStats(
+                        date = today,
+                        tasksDone = reconstructed.tasksDone,
+                        sessions = reconstructed.sessionsCompleted,
+                        totalMinutes = reconstructed.totalMinutes,
+                        extensionsCount = reconstructed.extensionsCount,
+                        extensionsMinutes = reconstructed.extensionsMinutes,
+                        tasklessMinutes = reconstructed.tasklessMinutes,
+                        taskDoneByHour = reconstructed.taskDoneByHour,
+                    )
                     TydlLog.i(
                         LogTag.ROLLOVER,
-                        "reconciled tasksDone=$checkedCount for today=$today",
+                        "reconciled obsidian stats for today=$today tasksDone=${reconstructed.tasksDone}",
                     )
                 }
             }
