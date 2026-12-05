@@ -878,6 +878,18 @@ class ObsidianNotesTest {
     }
 
     @Test
+    fun `a taskless typed reason is formatted as a break for reflections`() {
+        assertEquals(
+            "Break: Call the dentist tomorrow morning",
+            ObsidianNotes.sessionReason(
+                picked = null,
+                reason = "  Call the dentist\n tomorrow  morning ",
+                addAsTask = false,
+            ),
+        )
+    }
+
+    @Test
     fun `adding an already pending task is a no-op`() {
         assertEquals(noteContent, ObsidianNotes.withTaskAdded(noteContent, "Buy groceries"))
     }
