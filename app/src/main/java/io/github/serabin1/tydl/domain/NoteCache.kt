@@ -8,6 +8,9 @@ class NoteCache {
     private val cache = HashMap<String, String?>()
 
     fun read(name: String, read: () -> String?): String? {
-        TODO()
+        if (!cache.containsKey(name)) {
+            cache[name] = read()
+        }
+        return cache.getValue(name)
     }
 }
