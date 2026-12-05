@@ -20,18 +20,25 @@ class OverlaySlot<S : Any>(
 
     /** Makes [screen] the one overlay, replacing anything already there. */
     fun show(screen: S) {
-        TODO()
+        current = screen
+        onChanged(screen)
     }
 
     /**
      * Clears the slot only when [predicate] matches the current screen. Returns whether it cleared.
      */
     fun dismissIf(predicate: (S) -> Boolean): Boolean {
-        TODO()
+        val screen = current ?: return false
+        if (!predicate(screen)) return false
+        current = null
+        onChanged(null)
+        return true
     }
 
     /** Clears whatever is showing. */
     fun dismiss() {
-        TODO()
+        if (current == null) return
+        current = null
+        onChanged(null)
     }
 }
