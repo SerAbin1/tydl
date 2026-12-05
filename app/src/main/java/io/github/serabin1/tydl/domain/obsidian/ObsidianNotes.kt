@@ -290,6 +290,18 @@ object ObsidianNotes {
         picked ?: if (addAsTask) taskText(reason).takeIf { it.isNotEmpty() } else null
 
     /**
+     * The reason text recorded for a session. Taskless sessions (no picked task and the reason
+     * was not saved as a task) are prefixed with `Break:` so reflection/stats can tell them apart
+     * from task sessions. Task-backed sessions keep the normalized reason.
+     */
+    fun sessionReason(picked: String?, reason: String, addAsTask: Boolean): String {
+        val normalized = taskText(reason).ifEmpty { reason.trim() }
+        if (sessionTask(picked, reason, addAsTask) != null) return normalized
+        if (normalized.startsWith("Break:", ignoreCase = true)) return normalized
+        return "Break: $normalized"
+    }
+
+    /**
      * Adds one new task to the CARRY-OVER (backlog) slot. Used when a reason entered in R&T is
      * marked as a task: the sentence becomes an unchecked line in today's note.
      *

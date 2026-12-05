@@ -434,9 +434,11 @@ class GuardService : Service() {
                 val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
                 val taskStarted = ObsidianNotes.sessionTask(taskText, enteredReason, addAsTask)
+                val sessionReason = ObsidianNotes.sessionReason(taskText, enteredReason, addAsTask)
+                    .ifBlank { "Break: Unspecified" }
                 handle(
                     GuardEvent.Start(
-                        reason = enteredReason.ifBlank { "Unspecified" },
+                        reason = sessionReason,
                         minutes = minutes,
                         now = now(),
                         task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
