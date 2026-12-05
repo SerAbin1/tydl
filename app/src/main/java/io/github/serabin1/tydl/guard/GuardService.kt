@@ -26,6 +26,7 @@ import io.github.serabin1.tydl.domain.PromptPlanner
 import io.github.serabin1.tydl.domain.PromptScreen
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
+import io.github.serabin1.tydl.domain.NoteCache
 import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.QuickPause
@@ -96,6 +97,10 @@ class GuardService : Service() {
 
     /** Unchecked routine and backlog tasks the Random button shuffles, filled with the note read. */
     private var randomPool: List<Task> = emptyList()
+
+    /** The template quote, read once. */
+    private var templateQuote: String? = null
+    private var templateQuoteLoaded = false
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
@@ -124,6 +129,9 @@ class GuardService : Service() {
 
     /** Serializes note read-modify-writes so reflections and reason-as-task both survive. */
     private val noteWriteMutex = Mutex()
+
+    /** Memoizes vault note reads by filename (yesterday's note is read on every prompt). */
+    private val noteCache = NoteCache()
 
     private lateinit var vault: ObsidianVault
 
@@ -603,7 +611,9 @@ class GuardService : Service() {
         }
         val today = snapshot.fileName ?: ""
         val note = ObsidianNotes.parse(content, today)
-        randomPool = ObsidianNotes.randomCandidates(note)
+        val settings = settingsStore.load()
+        // The random pool only matters when the Random button is on; build it then.
+        randomPool = if (settings.randomButtonEnabled) ObsidianNotes.randomCandidates(note) else emptyList()
         val gate = vault.taskGate()
         val base = ObsidianNotes.suggestions(note, gate)
         val shown = base.map { it.text }.toSet()
@@ -615,7 +625,7 @@ class GuardService : Service() {
             randomCandidateIndex = randomIndex,
         )
         todayFinishedCount = note.routineTasks.count { it.checked }
-        val statsEnabled = settingsStore.load().dailyStatsEnabled
+        val statsEnabled = settings.dailyStatsEnabled
         yesterdayFinishedCount = if (statsEnabled) computeYesterdayFinishedCount() else null
 
         TydlLog.i(
@@ -625,13 +635,22 @@ class GuardService : Service() {
         return suggestions
     }
 
+    /** The template quote, read once: the template is a single file. */
+    private fun templateQuoteOrDefault(): String {
+        if (!templateQuoteLoaded) {
+            templateQuote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) }
+            templateQuoteLoaded = true
+        }
+        return templateQuote ?: "Consistency Before Greatness"
+    }
+
     /** Checked routine tasks in yesterday's (previous Tydl day) note, or null when no readable note exists. */
     private fun computeYesterdayFinishedCount(): Int? = runCatching {
         val format = vault.filenameFormat()
         val rolloverHour = settingsStore.load().rolloverHour
         val prevDate = TydlDay.of(now(), rolloverHour).minusDays(1)
         val prevName = ObsidianNotes.dailyNoteName(format, prevDate)
-        val content = vault.readNote(prevName) ?: return@runCatching null
+        val content = noteCache.read(prevName) { vault.readNote(prevName) } ?: return@runCatching null
         ObsidianNotes.parse(content).routineTasks.count { it.checked }
     }.getOrNull()
 
@@ -888,7 +907,7 @@ class GuardService : Service() {
             )
         } else {
             val task = state.selectedTask?.raw
-            val quote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) } ?: "Consistency Before Greatness"
+            val quote = templateQuoteOrDefault()
             overlays.show(
                 OverlayScreen.Expiry(
                     session = session,
