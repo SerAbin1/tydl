@@ -12,8 +12,9 @@ enum class PromptScreen { Tasks, ReasonTime }
 object PromptPlanner {
 
     /** True when nothing is picked yet, so suggestions have to come from the vault. */
-    fun needsVault(hasPendingTask: Boolean): Boolean = TODO()
+    fun needsVault(hasPendingTask: Boolean): Boolean = !hasPendingTask
 
     /** The prompt's first screen, once suggestions are known. */
-    fun screen(hasPendingTask: Boolean, hasSuggestions: Boolean): PromptScreen = TODO()
+    fun screen(hasPendingTask: Boolean, hasSuggestions: Boolean): PromptScreen =
+        if (hasSuggestions && !hasPendingTask) PromptScreen.Tasks else PromptScreen.ReasonTime
 }
