@@ -272,7 +272,7 @@ class ObsidianStatsReconciliationTest {
     }
 
     @Test
-    fun `a task with a matching completion session is counted exactly once`() {
+    fun `a checked task is counted once even if multiple sessions match it`() {
         val content = """
             
             - [x] Same task
@@ -290,9 +290,8 @@ class ObsidianStatsReconciliationTest {
         val stats = ObsidianNotes.reconstructDayStats(content)
 
         assertEquals(1, stats.tasksDone)
-        // completion hour is derived from the matching session(s?) but task itself counted once;
-        // hour counting follows session occurrences per the fixture-4 rule.
-        assertEquals(1, stats.taskDoneByHour.values.sum())
+        // Both matching non-break sessions contribute their start/end hours.
+        assertEquals(mapOf(9 to 1, 10 to 1), stats.taskDoneByHour)
     }
 
     @Test
