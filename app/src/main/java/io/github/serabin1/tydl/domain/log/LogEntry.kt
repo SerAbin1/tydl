@@ -19,7 +19,6 @@ enum class LogTag(val label: String) {
     VAULT("vault"),
     SETTINGS("settings"),
     ERROR("error"),
-    IDLE("idle"),
     BEHIND("behind"),
     DEAD_SLOT("dead_slot"),
     GOOD_CALL("good_call"),

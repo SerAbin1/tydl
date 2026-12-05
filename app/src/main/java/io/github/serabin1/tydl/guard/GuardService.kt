@@ -35,7 +35,6 @@ import io.github.serabin1.tydl.domain.DaySummary
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.GoodCall
 import io.github.serabin1.tydl.domain.HabitInsights
-import io.github.serabin1.tydl.domain.IdleReminder
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
@@ -125,9 +124,6 @@ class GuardService : Service() {
     private var rolloverJob: Job? = null
 
     // v3.0.0 productivity reminders and habit insights state.
-    /** Idle-reminder milestone cursor: taskless minutes already reminded through. */
-    private var idleRemindersFired: Int = 0
-
     /** v3.0.0 behind-at-time schedule cursor: last wall-clock hour checked and its day key. */
     private var behindCheckedDayKey: String? = null
     private var behindCheckedHour: Int = -1
@@ -272,8 +268,8 @@ class GuardService : Service() {
 
     /**
      * The next v3.0.0 reminder instant worth waking for, or null when none is pending. The wake
-     * clock carries the behind-at-time hour boundary and the idle-reminder taskless-minute
-     * milestone alongside the guard's own session deadline; whichever comes first wins.
+     * clock carries the behind-at-time hour boundary alongside the guard's own session deadline;
+     * whichever comes first wins.
      */
     private fun nextReminderWake(): Long? {
         val settings = settingsStore.load() ?: return null
@@ -287,59 +283,18 @@ class GuardService : Service() {
             val hourMs = 3_600_000L
             earlier((nowMs / hourMs + 1) * hourMs)
         }
-        if (settings.idleRemindersEnabled) {
-            val today = dailyStatsStore.loadToday()
-            val milestone = IdleReminder.nextMilestone(
-                tasklessMinutes = today.tasklessMinutes,
-                thresholdMinutes = settings.idleThresholdMinutes,
-                intervalMinutes = settings.idleRepeatIntervalMinutes,
-                remindersFired = idleRemindersFired,
-            )
-            val session = state.session
-            if (milestone != null && session != null) {
-                // Taskless minutes accrue from taskless session starts; the milestone crossing
-                // happens this many minutes into the session.
-                val tasklessBeforeSession = today.tasklessMinutes - session.requestedMinutes
-                val crossing = session.startedAt + (milestone - tasklessBeforeSession) * 60_000L
-                earlier(crossing.coerceAtLeast(nowMs))
-            }
-        }
         return wake
     }
 
     /**
-     * v3.0.0 reminders, all derived from stored stats: idle reminders, behind-at-time, dead-slot
-     * reminders, good-call recognition and the end-of-day summary. Re-evaluated on every event so
-     * the wake the clock just delivered is the moment the reminders are decided on.
+     * v3.0.0 reminders, all derived from stored stats: behind-at-time, dead-slot reminders,
+     * good-call recognition and the end-of-day summary. Re-evaluated on every event so the wake
+     * the clock just delivered is the moment the reminders are decided on.
      */
     private fun checkReminders() {
         val settings = settingsStore.load() ?: return
         if (!settings.dailyStatsEnabled) return
         val nowMs = now()
-
-        // Idle reminder: taskless minutes reached a milestone since the last reminder.
-        if (settings.idleRemindersEnabled) {
-            val today = dailyStatsStore.loadToday()
-            val milestone = IdleReminder.nextMilestone(
-                tasklessMinutes = today.tasklessMinutes,
-                thresholdMinutes = settings.idleThresholdMinutes,
-                intervalMinutes = settings.idleRepeatIntervalMinutes,
-                remindersFired = idleRemindersFired,
-            )
-            if (milestone != null) {
-                TydlLog.i(LogTag.IDLE, "idle reminder due: tasklessMinutes=${today.tasklessMinutes}")
-                GuardNotifications.reminder(
-                    this,
-                    title = "Idle",
-                    text = "You've been taskless for ${today.tasklessMinutes} minutes. Pick something to do.",
-                )
-                idleRemindersFired = IdleReminder.milestonesConsumed(
-                    tasklessMinutes = today.tasklessMinutes,
-                    thresholdMinutes = settings.idleThresholdMinutes,
-                    intervalMinutes = settings.idleRepeatIntervalMinutes,
-                )
-            }
-        }
 
         // Behind-at-time: the wall-clock hour moved on; compare this hour with yesterday.
         if (settings.behindScheduleEnabled) {
@@ -433,7 +388,6 @@ class GuardService : Service() {
                 // remembers so it can be checked off when done.
                 val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
-                val taskStarted = ObsidianNotes.sessionTask(taskText, enteredReason, addAsTask)
                 val sessionReason = ObsidianNotes.sessionReason(taskText, enteredReason, addAsTask)
                     .ifBlank { "Break: Unspecified" }
                 handle(
@@ -443,7 +397,6 @@ class GuardService : Service() {
                         now = now(),
                         task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
                         lockIn = lockIn,
-                        taskless = taskStarted == null,
                     ),
                 )
                 // The session header is written up front: matching it later to the nth checked
@@ -865,9 +818,8 @@ class GuardService : Service() {
         val session = state.session ?: state.completedSession ?: return
         val endedAt = now()
         val actualMinutes = session.elapsedMinutes(endedAt)
-        val taskless = state.sessionTaskless
         if (settingsStore.load().dailyStatsEnabled) {
-            dailyStatsStore.recordSessionEnd(actualMinutes, taskless, session.startedAt, endedAt)
+            dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
         }
         scope.launch(Dispatchers.IO) {
             ensureRollover("session done")
@@ -1110,7 +1062,6 @@ class GuardService : Service() {
                         totalMinutes = reconstructed.totalMinutes,
                         extensionsCount = reconstructed.extensionsCount,
                         extensionsMinutes = reconstructed.extensionsMinutes,
-                        tasklessMinutes = reconstructed.tasklessMinutes,
                         taskDoneByHour = reconstructed.taskDoneByHour,
                     )
                     TydlLog.i(

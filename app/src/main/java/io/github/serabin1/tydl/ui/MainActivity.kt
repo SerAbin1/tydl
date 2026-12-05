@@ -1417,48 +1417,6 @@ private fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
-                checked = settings.idleRemindersEnabled,
-                onCheckedChange = { onSettingsChange(settings.copy(idleRemindersEnabled = it)) },
-            )
-            Column {
-                Text("Idle reminders", style = MaterialTheme.typography.bodyMedium, color = Foam)
-                Text("Remind when taskless minutes exceed the threshold", style = MaterialTheme.typography.bodySmall, color = Mist)
-            }
-        }
-        OutlinedTextField(
-            value = settings.idleThresholdMinutes.toString(),
-            onValueChange = { v ->
-                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
-                    if (n in 1..600) onSettingsChange(settings.copy(idleThresholdMinutes = n))
-                }
-            },
-            label = { Text("Idle reminder threshold (min)") },
-            supportingText = { Text("Taskless session minutes before the first idle reminder") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = settings.idleRepeatIntervalMinutes.toString(),
-            onValueChange = { v ->
-                v.filter(Char::isDigit).toIntOrNull()?.let { n ->
-                    if (n in 1..600) onSettingsChange(settings.copy(idleRepeatIntervalMinutes = n))
-                }
-            },
-            label = { Text("Idle reminder repeat interval (min)") },
-            supportingText = { Text("How often idle reminders repeat after the threshold") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
                 checked = settings.behindScheduleEnabled,
                 onCheckedChange = { onSettingsChange(settings.copy(behindScheduleEnabled = it)) },
             )

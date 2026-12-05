@@ -12,8 +12,6 @@ data class GuardState(
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
-    /** Whether the current session is taskless (no picked task and not added as task). */
-    val sessionTaskless: Boolean = true,
 ) {
     fun isPaused(now: Long): Boolean = now < pausedUntil
 }
@@ -39,8 +37,6 @@ sealed interface GuardEvent {
         val task: PickedTask? = null,
         /** Timer-only session: the overlay skips the usual prompts and just counts down. */
         val lockIn: Boolean = false,
-        /** Whether this session is taskless (no picked task and not added as task). */
-        val taskless: Boolean = true,
     ) : GuardEvent
 
     /** Closes a live session early and opens the how-it-went (done) flow, like the app's button. */
@@ -120,7 +116,6 @@ object GuardEngine {
                     lockIn = event.lockIn,
                 ),
                 selectedTask = event.task,
-                sessionTaskless = event.taskless,
                 promptOnPauseEnd = false,
             ),
             if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
@@ -144,7 +139,6 @@ object GuardEngine {
                 session = null,
                 completedSession = null,
                 selectedTask = null,
-                sessionTaskless = true,
                 promptOnPauseEnd = false,
             ),
             GuardEffect.None,

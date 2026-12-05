@@ -9,10 +9,10 @@ import java.net.URLEncoder
  */
 object GuardCodec {
 
-    private const val VERSION = "v10"
+    private const val VERSION = "v11"
     private const val NONE = "-"
     private const val SEPARATOR = "|"
-    private const val PARTS = 18
+    private const val PARTS = 17
 
     fun encode(state: GuardState): String {
         val session = state.session
@@ -34,7 +34,6 @@ object GuardCodec {
             state.selectedTask?.let { URLEncoder.encode(it.raw, Charsets.UTF_8.name()) } ?: "",
             state.selectedTask?.let { URLEncoder.encode(it.display, Charsets.UTF_8.name()) } ?: "",
             state.promptOnPauseEnd.toString(),
-            state.sessionTaskless.toString(),
         ).joinToString(SEPARATOR)
     }
 
@@ -53,7 +52,6 @@ object GuardCodec {
                     if (raw == null) null else PickedTask(raw = raw, display = display ?: raw)
                 },
                 promptOnPauseEnd = parts[16].toBoolean(),
-                sessionTaskless = parts[17].toBoolean(),
             )
         } catch (e: Exception) {
             GuardState()

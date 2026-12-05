@@ -15,7 +15,6 @@ data class DailyStats(
     val extensionsCount: Int = 0,
     val extensionsMinutes: Int = 0,
     val unlocks: Int = 0,
-    val tasklessMinutes: Int = 0,
     val taskDoneByHour: Map<Int, Int> = emptyMap(),
     val sleepStart: Long? = null,
     val wakeTime: Long? = null,
@@ -39,11 +38,6 @@ data class DailyStats(
     }
 
     fun taskDoneCountAtHour(hour: Int): Int = taskDoneByHour[hour] ?: 0
-
-    fun withTasklessMinutes(minutes: Int) = copy(tasklessMinutes = tasklessMinutes + minutes)
-
-    /** A task session started, so taskless minutes stop accruing until the next taskless session. */
-    fun taskSessionStarted(): DailyStats = copy(tasklessMinutes = 0)
 
     fun withUnlock() = copy(unlocks = unlocks + 1)
 

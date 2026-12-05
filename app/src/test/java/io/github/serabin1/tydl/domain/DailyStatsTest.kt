@@ -78,26 +78,7 @@ class DailyStatsTest {
         assertNull(stats.sleepStart)
         assertNull(stats.wakeTime)
         assertEquals(DayKey.parse("2026-11-25"), stats.date) // date unchanged
-        assertEquals(0, stats.tasklessMinutes)
         assertEquals(emptyMap<Int, Int>(), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `taskless session minutes accrue`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withTasklessMinutes(45)
-            .withTasklessMinutes(30)
-
-        assertEquals(75, stats.tasklessMinutes)
-    }
-
-    @Test
-    fun `task session start resets taskless minutes`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withTasklessMinutes(50)
-            .taskSessionStarted()
-
-        assertEquals(0, stats.tasklessMinutes)
     }
 
     @Test

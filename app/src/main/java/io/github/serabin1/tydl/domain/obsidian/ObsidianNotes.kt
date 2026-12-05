@@ -489,7 +489,6 @@ object ObsidianNotes {
         val extensionsCount: Int = 0,
         val extensionsMinutes: Int = 0,
         val totalMinutes: Int = 0,
-        val tasklessMinutes: Int = 0,
         val taskDoneByHour: Map<Int, Int> = emptyMap(),
     )
 
@@ -536,7 +535,6 @@ object ObsidianNotes {
             extensionsCount = sessions.sumOf { it.extensionCount },
             extensionsMinutes = sessions.sumOf { it.extensionMinutes },
             totalMinutes = sessions.sumOf { it.durationMinutes },
-            tasklessMinutes = sessions.filter { it.isBreak }.sumOf { it.durationMinutes },
             taskDoneByHour = taskDoneByHour.toSortedMap(),
         )
     }

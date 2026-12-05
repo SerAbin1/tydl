@@ -29,33 +29,18 @@ class DailyStatsStore(
         return load(date)
     }
 
-    /** Records that a session started today. Taskless sessions accrue taskless minutes; task
-     * sessions reset the taskless counter.
-     *
-     * @deprecated Use [recordSessionEnd] instead. This method records requested minutes at start,
-     * but sessions can end early. Focus time should reflect actual elapsed time. */
-    @Deprecated("Use recordSessionEnd to record actual elapsed minutes", ReplaceWith("recordSessionEnd(actualMinutes, taskless, now)"))
-    fun recordSessionStart(minutes: Int, taskless: Boolean, now: Long = System.currentTimeMillis()) {
-        val stats = loadToday(now)
-        val base = if (taskless) stats.withTasklessMinutes(minutes) else stats.taskSessionStarted()
-        save(base.withSessionStarted(minutes))
-    }
-
     /** Records that a session ended, adding the actual elapsed minutes to the day the session started.
-     * Taskless sessions accrue taskless minutes; task sessions reset the taskless counter.
      *
      * The minutes are attributed to the Tydl day containing [sessionStartedAt], so a session that
      * crosses the rollover boundary counts toward the day it began. */
     fun recordSessionEnd(
         actualMinutes: Int,
-        taskless: Boolean,
         sessionStartedAt: Long,
         now: Long = System.currentTimeMillis(),
     ) {
         val date = TydlDay.key(sessionStartedAt, rolloverHour())
         val stats = pendingStats ?: load(date)
-        pendingStats = if (taskless) stats.withTasklessMinutes(actualMinutes)
-                       else stats.taskSessionStarted().withSessionStarted(actualMinutes)
+        pendingStats = stats.withSessionStarted(actualMinutes)
     }
 
     /** Records that an extension was applied today. */
@@ -81,7 +66,6 @@ class DailyStatsStore(
         totalMinutes: Int,
         extensionsCount: Int,
         extensionsMinutes: Int,
-        tasklessMinutes: Int,
         taskDoneByHour: Map<Int, Int>,
     ) {
         save(
@@ -91,7 +75,6 @@ class DailyStatsStore(
                 totalMinutes = totalMinutes,
                 extensionsCount = extensionsCount,
                 extensionsMinutes = extensionsMinutes,
-                tasklessMinutes = tasklessMinutes,
                 taskDoneByHour = taskDoneByHour,
             ),
         )
@@ -185,7 +168,6 @@ class DailyStatsStore(
             stats.unlocks.toString(),
             stats.sleepStart?.toString() ?: "-",
             stats.wakeTime?.toString() ?: "-",
-            stats.tasklessMinutes.toString(),
             stats.taskDoneByHour.entries.sortedBy { it.key }
                 .joinToString(";") { "${it.key}=${it.value}" },
         ).joinToString("|")
@@ -203,8 +185,8 @@ class DailyStatsStore(
                 extensionsCount = parts.getOrNull(3)?.toInt() ?: 0,
                 extensionsMinutes = parts.getOrNull(4)?.toInt() ?: 0,
                 unlocks = parts.getOrNull(5)?.toInt() ?: 0,
-                tasklessMinutes = parts.getOrNull(8)?.toInt() ?: 0,
-                taskDoneByHour = decodeTaskDoneByHour(parts.getOrNull(9)),
+                // Older records kept taskDoneByHour after the removed taskless slot at index 8.
+                taskDoneByHour = decodeTaskDoneByHour(parts.getOrNull(9) ?: parts.getOrNull(8)),
                 sleepStart = parts.getOrNull(6)?.takeIf { it != "-" }?.toLong(),
                 wakeTime = parts.getOrNull(7)?.takeIf { it != "-" }?.toLong(),
             )
