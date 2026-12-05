@@ -41,6 +41,7 @@ import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
+import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.ui.DoneScreen
@@ -554,10 +555,8 @@ class GuardService : Service() {
             scope.launch {
                 // A picked task only needs the reason/time form; no vault read at all.
                 if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
-                    suggestedTasks = withContext(Dispatchers.IO) {
-                        ensureRollover("prompt")
-                        loadSuggestedTasks()
-                    }
+                    val snapshot = withContext(Dispatchers.IO) { ensureRollover("prompt") }
+                    suggestedTasks = loadSuggestedTasks(snapshot)
                 }
                 val hasPendingTask = pendingTask != null
                 val hasSuggestions = suggestedTasks.isNotEmpty()
@@ -594,23 +593,15 @@ class GuardService : Service() {
         }
     }
 
-    private fun loadSuggestedTasks(): List<Task> {
+    private fun loadSuggestedTasks(snapshot: RolloverSnapshot): List<Task> {
         todayFinishedCount = 0
         yesterdayFinishedCount = null
         randomPool = emptyList()
-        if (!vault.isConfigured()) {
-            TydlLog.i(LogTag.TASKS, "vault not configured")
+        val content = snapshot.content ?: run {
+            TydlLog.i(LogTag.TASKS, "no today note (result=${snapshot.result})")
             return emptyList()
         }
-        val today = vault.todayFileName()
-        if (!vault.hasToday()) {
-            TydlLog.i(LogTag.TASKS, "no note for $today")
-            return emptyList()
-        }
-        val content = vault.readToday() ?: run {
-            TydlLog.w(LogTag.TASKS, "failed to read $today")
-            return emptyList()
-        }
+        val today = snapshot.fileName ?: ""
         val note = ObsidianNotes.parse(content, today)
         randomPool = ObsidianNotes.randomCandidates(note)
         val gate = vault.taskGate()
@@ -1022,45 +1013,46 @@ class GuardService : Service() {
         )
     }
 
-    private suspend fun ensureRollover(reason: String): RolloverResult {
+    private suspend fun ensureRollover(reason: String): RolloverSnapshot {
         val started = System.currentTimeMillis()
-        val result = try {
-            rollover.ensureToday()
+        val snapshot = try {
+            rollover.ensureTodaySnapshot()
         } catch (e: Exception) {
             TydlLog.w(LogTag.ROLLOVER, "rollover ($reason) threw", e)
-            RolloverResult.Failed(e.message ?: "exception")
+            RolloverSnapshot(RolloverResult.Failed(e.message ?: "exception"), null, null)
         }
         TydlLog.i(
             LogTag.ROLLOVER,
-            "rollover ($reason): ${result.describe()} " +
-                "(today=${vault.todayFileName()}, ${System.currentTimeMillis() - started}ms)",
+            "rollover ($reason): ${snapshot.result.describe()} " +
+                "(today=${snapshot.fileName ?: "none"}, ${System.currentTimeMillis() - started}ms)",
         )
 
-        // Reconcile Obsidian-owned stats for today from the actual note content.
-        if (result !is RolloverResult.Failed && result !is RolloverResult.NotConfigured) {
+        // Reconcile Obsidian-owned stats for today from the same note the caller will read.
+        if (snapshot.result !is RolloverResult.Failed &&
+            snapshot.result !is RolloverResult.NotConfigured &&
+            snapshot.content != null
+        ) {
             val settings = settingsStore.load()
             if (settings.dailyStatsEnabled) {
-                vault.readToday()?.let { content ->
-                    val reconstructed = ObsidianNotes.reconstructDayStats(content)
-                    val today = TydlDay.key(System.currentTimeMillis(), settings.rolloverHour)
-                    dailyStatsStore.replaceObsidianStats(
-                        date = today,
-                        tasksDone = reconstructed.tasksDone,
-                        sessions = reconstructed.sessionsCompleted,
-                        totalMinutes = reconstructed.totalMinutes,
-                        extensionsCount = reconstructed.extensionsCount,
-                        extensionsMinutes = reconstructed.extensionsMinutes,
-                        taskDoneByHour = reconstructed.taskDoneByHour,
-                    )
-                    TydlLog.i(
-                        LogTag.ROLLOVER,
-                        "reconciled obsidian stats for today=$today tasksDone=${reconstructed.tasksDone}",
-                    )
-                }
+                val reconstructed = ObsidianNotes.reconstructDayStats(snapshot.content)
+                val today = TydlDay.key(System.currentTimeMillis(), settings.rolloverHour)
+                dailyStatsStore.replaceObsidianStats(
+                    date = today,
+                    tasksDone = reconstructed.tasksDone,
+                    sessions = reconstructed.sessionsCompleted,
+                    totalMinutes = reconstructed.totalMinutes,
+                    extensionsCount = reconstructed.extensionsCount,
+                    extensionsMinutes = reconstructed.extensionsMinutes,
+                    taskDoneByHour = reconstructed.taskDoneByHour,
+                )
+                TydlLog.i(
+                    LogTag.ROLLOVER,
+                    "reconciled obsidian stats for today=$today tasksDone=${reconstructed.tasksDone}",
+                )
             }
         }
 
-        return result
+        return snapshot
     }
 
     companion object {
