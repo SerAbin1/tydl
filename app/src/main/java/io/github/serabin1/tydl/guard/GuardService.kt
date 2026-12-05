@@ -22,6 +22,8 @@ import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.GoodCall
 import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.PickedTask
+import io.github.serabin1.tydl.domain.PromptPlanner
+import io.github.serabin1.tydl.domain.PromptScreen
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
@@ -95,8 +97,6 @@ class GuardService : Service() {
     private var randomPool: List<Task> = emptyList()
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
-    /** True when ReasonTimeScreen was reached via TasksScreen (task picked or "Other" clicked). */
-    private var cameFromTaskSelection = false
 
     /** Checked routine tasks in today's note (note is the record of truth); computed in loadSuggestedTasks. */
     private var todayFinishedCount: Int = 0
@@ -528,12 +528,10 @@ class GuardService : Service() {
         when (step.effect) {
             GuardEffect.ShowReasonTime -> showReasonTime()
             GuardEffect.ShowExpiry -> {
-                cameFromTaskSelection = false
                 dismissLockIn()
                 showExpiry()
             }
             GuardEffect.ShowDone -> {
-                cameFromTaskSelection = false
                 dismissLockIn()
                 showDone()
             }
@@ -541,7 +539,11 @@ class GuardService : Service() {
             GuardEffect.None -> Unit
         }
         val now = now()
-        if (state.session != null) dismissReasonTime()
+        if (state.session != null) {
+            dismissReasonTime()
+            // The prompt is over once a session is live: its loaded suggestions are stale.
+            clearPrompt()
+        }
         if (state.session?.isOverrun(now) != true) dismissExpiry()
         if (state.completedSession == null) dismissDone()
         if (changed) wakeSignal.trySend(Unit)
@@ -550,21 +552,22 @@ class GuardService : Service() {
     private fun showReasonTime() {
         whenUnlocked("prompt") {
             scope.launch {
-                suggestedTasks = withContext(Dispatchers.IO) {
-                    ensureRollover("prompt")
-                    loadSuggestedTasks()
+                // A picked task only needs the reason/time form; no vault read at all.
+                if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
+                    suggestedTasks = withContext(Dispatchers.IO) {
+                        ensureRollover("prompt")
+                        loadSuggestedTasks()
+                    }
                 }
-                if (suggestedTasks.isNotEmpty() && pendingTask == null) {
-                    cameFromTaskSelection = true
-                    showTasks(suggestedTasks)
-                    return@launch
+                val hasPendingTask = pendingTask != null
+                val hasSuggestions = suggestedTasks.isNotEmpty()
+                when (PromptPlanner.screen(
+                    hasPendingTask = hasPendingTask,
+                    hasSuggestions = hasSuggestions,
+                )) {
+                    PromptScreen.Tasks -> showTasks(suggestedTasks)
+                    PromptScreen.ReasonTime -> showReasonTimeForm()
                 }
-                // If we get here without tasks (or pendingTask already set),
-                // we're not coming from task selection
-                if (pendingTask == null) {
-                    cameFromTaskSelection = false
-                }
-                showReasonTimeForm()
             }
         }
     }
@@ -579,11 +582,12 @@ class GuardService : Service() {
             )
         } else {
             val task = pendingTask
+            val showBack = task != null || suggestedTasks.isNotEmpty()
             overlays.show(
                 OverlayScreen.ReasonTime(
                     initialReason = task?.let { ObsidianNotes.display(it) } ?: "",
                     task = task,
-                    showBack = cameFromTaskSelection,
+                    showBack = showBack,
                 )
             )
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
@@ -640,27 +644,37 @@ class GuardService : Service() {
         ObsidianNotes.parse(content).routineTasks.count { it.checked }
     }.getOrNull()
 
-    /** User tapped a task in the Tasks list: pre-fill the reason/time form for it. */
+    /**
+     * User tapped a task in the Tasks list: pre-fill the reason/time form for it.
+     *
+     * The suggestion list stays, so Back returns to the Tasks list without reloading.
+     */
     private fun pickTask(task: Task) {
-        suggestedTasks = emptyList()
         pendingTask = task
-        showReasonTime()
+        showReasonTimeForm()
     }
 
+    /** User clicked "Other": the form with no task, with the suggestions kept for Back. */
     private fun otherReason() {
-        suggestedTasks = emptyList()
         pendingTask = null
-        // cameFromTaskSelection stays true! User came from task selection
         showReasonTimeForm()
     }
 
     private fun justTwoMinutes() {
-        suggestedTasks = emptyList()
-        pendingTask = null
+        clearPrompt()
         dismissReasonTime()
         dismissTasks()
         quickPause(this@GuardService)
         TydlLog.i(LogTag.SESSION, "just 2 mins requested")
+    }
+
+    /** The prompt session is over: its loaded suggestions and picked task are gone. */
+    private fun clearPrompt() {
+        suggestedTasks = emptyList()
+        randomPool = emptyList()
+        pendingTask = null
+        todayFinishedCount = 0
+        yesterdayFinishedCount = null
     }
 
     private fun showTasks(tasks: List<Task>) {
@@ -724,12 +738,10 @@ class GuardService : Service() {
                         lockIn,
                     )
                     pendingTask = null
-                    cameFromTaskSelection = false
                 },
                 onBack = if (screen.showBack) {
                     {
                         pendingTask = null
-                        cameFromTaskSelection = false
                         // Re-show tasks with the same suggestions (or reload if empty)
                         if (suggestedTasks.isNotEmpty()) {
                             showTasks(suggestedTasks)
