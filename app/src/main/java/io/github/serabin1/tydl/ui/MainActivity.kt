@@ -989,7 +989,7 @@ private fun StatsDashboard(
     Spacer(Modifier.height(12.dp))
     ChartCard("Tasks done", history.map { it.date.value }, tasks.values, Tide, " tasks")
     Spacer(Modifier.height(10.dp))
-    ChartCard("Sleep (hours)", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
+    ChartCard("Sleep", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
     Spacer(Modifier.height(10.dp))
     ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2), "m")
     Spacer(Modifier.height(10.dp))
@@ -1039,7 +1039,7 @@ private fun TrendSummaryCard(
             Text("${daysWindow}-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(8.dp))
             Text(
-                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${"%.0f".format(minutes.average)}m focus",
+                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${formatMinutesFromDouble(minutes.average)} focus",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Mist,
             )
@@ -1084,7 +1084,12 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
             touchedIndex?.let { i ->
                 val v = values.getOrNull(i) ?: 0.0
                 if (v > 0) {
-                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: ${formatValue(v, suffix)}",
+                    val displayValue = when {
+                        title == "Focus minutes" -> formatMinutesFromDouble(v)
+                        title == "Sleep" -> formatHoursAsHm(v)
+                        else -> formatValue(v, suffix)
+                    }
+                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: $displayValue",
                         style = MaterialTheme.typography.bodySmall, color = Foam, fontWeight = FontWeight.Medium)
                 }
             }
@@ -1171,7 +1176,21 @@ private fun formatMinutes(minutes: Int): String {
     return if (h > 0) "${h}h ${m}m" else "${m}m"
 }
 
+private fun formatMinutesFromDouble(minutes: Double): String {
+    val totalMinutes = Math.round(minutes).toInt()
+    val h = totalMinutes / 60
+    val m = totalMinutes % 60
+    return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
+
 private fun formatHours(hours: Double): String = "%.1fh".format(hours)
+
+private fun formatHoursAsHm(hours: Double): String {
+    val totalMinutes = Math.round(hours * 60).toInt()
+    val h = totalMinutes / 60
+    val m = totalMinutes % 60
+    return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
 
 @Composable
 private fun DaysWindowToggle(
