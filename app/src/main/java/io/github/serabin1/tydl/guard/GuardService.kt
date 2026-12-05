@@ -97,10 +97,6 @@ class GuardService : Service() {
 
     /** Unchecked routine and backlog tasks the Random button shuffles, filled with the note read. */
     private var randomPool: List<Task> = emptyList()
-
-    /** The template quote, read once. */
-    private var templateQuote: String? = null
-    private var templateQuoteLoaded = false
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
@@ -110,11 +106,18 @@ class GuardService : Service() {
     /** Checked routine tasks in yesterday's note, or null when no readable note exists. */
     private var yesterdayFinishedCount: Int? = null
 
+    /** The template quote, read once; the template is a single file. */
+    private var templateQuote: String? = null
+    private var templateQuoteLoaded = false
+
     /** Daily-note rollover; idempotent and re-evaluated against the vault on every trigger. */
     private lateinit var rollover: DailyNoteRollover
 
-    /** One in-flight rollover at a time; the triggers are frequent and overlap by design. */
-    private var rolloverJob: Job? = null
+    /** The last completed rollover pass, and when it ran; a recent pass is reused. */
+    private var lastRolloverSnapshot: RolloverSnapshot? = null
+    private var lastRolloverAt = 0L
+    /** Triggers of one unlock burst arrive together, so a pass finished moments ago is reused. */
+    private val rolloverPassMutex = Mutex()
 
     // v3.0.0 productivity reminders and habit insights state.
     /** v3.0.0 behind-at-time schedule cursor: last wall-clock hour checked and its day key. */
@@ -403,7 +406,7 @@ class GuardService : Service() {
                 // reflection write's lock so the two read-modify-writes cannot clobber each other.
                 if (addAsTask && enteredReason.isNotBlank()) {
                     scope.launch(Dispatchers.IO) {
-                        ensureRollover("reason as task")
+                        ensureOnce("reason as task")
                         val saved = noteWriteMutex.withLock { vault.addTask(enteredReason) }
                         TydlLog.i(LogTag.TASKS, "reason saved as task=$saved")
                     }
@@ -563,7 +566,7 @@ class GuardService : Service() {
             scope.launch {
                 // A picked task only needs the reason/time form; no vault read at all.
                 if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
-                    val snapshot = withContext(Dispatchers.IO) { ensureRollover("prompt") }
+                    val snapshot = withContext(Dispatchers.IO) { ensureOnce("prompt") }
                     suggestedTasks = loadSuggestedTasks(snapshot)
                 }
                 val hasPendingTask = pendingTask != null
@@ -635,7 +638,6 @@ class GuardService : Service() {
         return suggestions
     }
 
-    /** The template quote, read once: the template is a single file. */
     private fun templateQuoteOrDefault(): String {
         if (!templateQuoteLoaded) {
             templateQuote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) }
@@ -811,7 +813,7 @@ class GuardService : Service() {
     fun completeTask() {
         val taskText = state.selectedTask?.raw ?: return
         scope.launch(Dispatchers.IO) {
-            ensureRollover("task check-off")
+            ensureOnce("task check-off")
             val done = noteWriteMutex.withLock { vault.completeTask(taskText) }
             if (done && settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordTaskDone(now = now())
             TydlLog.i(LogTag.TASKS, "task check-off done=$done")
@@ -821,7 +823,7 @@ class GuardService : Service() {
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
     fun appendReflection(reflection: String) {
         scope.launch(Dispatchers.IO) {
-            ensureRollover("reflection")
+            ensureOnce("reflection")
             val done = noteWriteMutex.withLock { vault.appendReflection(reflection) }
             TydlLog.i(LogTag.REFLECTION, "reflection saved=$done")
         }
@@ -830,7 +832,7 @@ class GuardService : Service() {
     /** Appends the session start header `- HH:MM → reason` to today's note. */
     private fun appendSessionStarted(startedAt: Long, reason: String) {
         scope.launch(Dispatchers.IO) {
-            ensureRollover("session start")
+            ensureOnce("session start")
             val header = Reflections.session(startedAt, reason)
             val done = noteWriteMutex.withLock { vault.appendSessionStarted(header) }
             TydlLog.i(LogTag.REFLECTION, "session started=$done")
@@ -840,7 +842,7 @@ class GuardService : Service() {
     /** Appends an extension note `\t- Nm → note` nested under its session header. */
     private fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) {
         scope.launch(Dispatchers.IO) {
-            ensureRollover("extension")
+            ensureOnce("extension")
             val header = Reflections.session(startedAt, sessionReason)
             val bullet = Reflections.extension(minutes, extensionNote)
             val done = noteWriteMutex.withLock { vault.appendExtension(header, bullet) }
@@ -862,7 +864,7 @@ class GuardService : Service() {
             dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
         }
         scope.launch(Dispatchers.IO) {
-            ensureRollover("session done")
+            ensureOnce("session done")
             val startedHeader = Reflections.session(session.startedAt, session.reason)
             val endedHeader = Reflections.sessionTime(session.startedAt, endedAt, session.reason)
             val doneBullet = "\t- ${reflection.trim()}"
@@ -1005,14 +1007,14 @@ class GuardService : Service() {
 
     /**
      * Triggers the idempotent daily-note rollover off the main thread. Every trigger (screen on,
-     * unlock, app start, clock change, prompt) calls this: it re-derives what to do from the
-     * vault's actual state and never memoizes "already ran today".
+     * unlock, app start, clock change, prompt) calls this; [ensureOnce] coalesces a burst of
+     * triggers into at most one pass per window.
      */
     private fun maybeRollover(reason: String) {
         pruneDailyStats()
         if (!vault.isConfigured()) return
-        if (rolloverJob?.isActive == true) return
-        rolloverJob = scope.launch(Dispatchers.IO) { ensureRollover(reason) }
+        // Queued on the pass mutex; a burst of triggers runs at most one pass.
+        scope.launch(Dispatchers.IO) { ensureOnce(reason) }
     }
 
     /** Applies the rolling retention window; a no-op once the stored dates are inside it. */
@@ -1074,6 +1076,26 @@ class GuardService : Service() {
         return snapshot
     }
 
+    /**
+     * One pass per burst: if a pass for the current day finished recently, reuse it instead of
+     * running the same pass again.
+     */
+    private suspend fun ensureOnce(reason: String): RolloverSnapshot {
+        return rolloverPassMutex.withLock {
+            val nowMs = now()
+            val last = lastRolloverSnapshot
+            if (last != null && last.fileName != null && last.fileName == vault.todayFileName() &&
+                nowMs - lastRolloverAt < ROLLOVER_REUSE_MS
+            ) {
+                return@withLock last
+            }
+            val snapshot = ensureRollover(reason)
+            lastRolloverSnapshot = snapshot
+            lastRolloverAt = nowMs
+            snapshot
+        }
+    }
+
     companion object {
         @Volatile
         private var running = false
@@ -1110,6 +1132,8 @@ class GuardService : Service() {
         private const val SCREEN_EVENT_CAP = 256
         /** The habit window for dead-slot analysis and the habit graph: 14 days. */
         private const val HABIT_WINDOW_DAYS = 14
+        /** A pass finished within this window is reused by the next trigger instead of re-run. */
+        private const val ROLLOVER_REUSE_MS = 5_000L
 
         fun start(context: Context) {
             send(context, Intent(context, GuardService::class.java))
