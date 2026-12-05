@@ -49,50 +49,85 @@ data class RolloverSnapshot(
 class DailyNoteRollover(private val vault: DailyNoteVault) {
 
     suspend fun ensureToday(now: LocalDateTime = LocalDateTime.now()): RolloverResult =
-        mutex.withLock {
-            if (!vault.isConfigured()) return@withLock RolloverResult.NotConfigured
+        ensureTodaySnapshot(now).result
+
+    /**
+     * One pass plus the today's note (when the pass left one readable). Callers that also read
+     * the today note (suggestions, stats reconciliation) need no extra SAF read.
+     */
+    suspend fun ensureTodaySnapshot(now: LocalDateTime = LocalDateTime.now()): RolloverSnapshot {
+        return mutex.withLock {
+            if (!vault.isConfigured()) return@withLock RolloverSnapshot(RolloverResult.NotConfigured, null, null)
 
             val todayName = vault.noteNameFor(now)
             if (!vault.createFromTemplate(todayName)) {
-                return@withLock RolloverResult.Failed("cannot create $todayName from template")
+                return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot create $todayName from template"),
+                    null,
+                    null,
+                )
             }
             val todayContent = vault.readNote(todayName)
-                ?: return@withLock RolloverResult.Failed("cannot read $todayName")
+                ?: return@withLock RolloverSnapshot(RolloverResult.Failed("cannot read $todayName"), null, null)
             val today = ObsidianNotes.parse(todayContent, todayName)
             if (today.carryOverTasks.isNotEmpty()) {
-                return@withLock RolloverResult.AlreadyCarried(today.carryOverTasks.size)
+                return@withLock RolloverSnapshot(
+                    RolloverResult.AlreadyCarried(today.carryOverTasks.size),
+                    todayName,
+                    todayContent,
+                )
             }
 
             val previousName = ObsidianNotes.latestEarlierDailyNote(
                 vault.listNoteNames(),
                 todayName,
                 vault.filenameFormat(),
-            ) ?: return@withLock RolloverResult.NothingToCarry
+            ) ?: return@withLock RolloverSnapshot(RolloverResult.NothingToCarry, todayName, todayContent)
             val previousContent = vault.readNote(previousName)
-                ?: return@withLock RolloverResult.Failed("cannot read $previousName")
+                ?: return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot read $previousName"),
+                    todayName,
+                    todayContent,
+                )
             val plan = ObsidianNotes.planRollover(todayContent, previousContent)
-                ?: return@withLock RolloverResult.NothingToCarry
+                ?: return@withLock RolloverSnapshot(RolloverResult.NothingToCarry, todayName, todayContent)
 
             if (!vault.writeNote(todayName, plan.updatedToday)) {
-                return@withLock RolloverResult.Failed("cannot write $todayName")
+                return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot write $todayName"),
+                    todayName,
+                    todayContent,
+                )
             }
             val verify = vault.readNote(todayName)
-                ?: return@withLock RolloverResult.Failed("cannot verify $todayName")
+                ?: return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot verify $todayName"),
+                    todayName,
+                    todayContent,
+                )
             if (ObsidianNotes.parse(verify).carryOverTasks.size < plan.carriedTasks.size) {
-                return@withLock RolloverResult.Failed("verify failed for $todayName")
+                return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("verify failed for $todayName"),
+                    todayName,
+                    todayContent,
+                )
             }
             if (!vault.writeNote(previousName, plan.updatedPrevious)) {
-                return@withLock RolloverResult.Failed("cannot update $previousName")
+                return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot write $previousName"),
+                    todayName,
+                    todayContent,
+                )
             }
-            RolloverResult.Carried(plan.carriedTasks.size, previousName)
+            val finalContent = vault.readNote(todayName)
+                ?: return@withLock RolloverSnapshot(
+                    RolloverResult.Failed("cannot read $todayName"),
+                    todayName,
+                    null,
+                )
+            RolloverSnapshot(RolloverResult.Carried(plan.carriedTasks.size, previousName), todayName, finalContent)
         }
-
-    /**
-     * The pass plus the today's note (when the pass left one readable). [ensureToday] keeps its
-     * result-only shape; this is the entry point prompt-time readers use.
-     */
-    suspend fun ensureTodaySnapshot(now: LocalDateTime = LocalDateTime.now()): RolloverSnapshot =
-        TODO()
+    }
 
     private companion object {
         /** Tile and guard share the process; one lock keeps their note writes from interleaving. */
