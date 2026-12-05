@@ -1,0 +1,39 @@
+package io.github.serabin1.tydl.guard
+
+import io.github.serabin1.tydl.domain.Session
+import io.github.serabin1.tydl.domain.obsidian.Task
+
+/**
+ * Everything the guard can put over the phone.
+ *
+ * Each screen carries the data it was shown with, so swapping screens is a recomposition inside
+ * one already-attached window instead of tearing a window down and building another.
+ */
+sealed interface OverlayScreen {
+
+    data class Tasks(
+        val tasks: List<Task>,
+        val todayDone: Int?,
+        val yesterdayDone: Int?,
+        val randomEnabled: Boolean,
+    ) : OverlayScreen
+
+    data class ReasonTime(
+        val initialReason: String,
+        val task: Task?,
+        val showBack: Boolean,
+    ) : OverlayScreen
+
+    data class LockIn(val session: Session) : OverlayScreen
+
+    data class Expiry(
+        val session: Session,
+        val now: Long,
+        val extensionsTodayCount: Int,
+        val extensionsTodayMinutes: Int,
+        val quote: String,
+        val task: String?,
+    ) : OverlayScreen
+
+    data class Done(val session: Session, val task: String?) : OverlayScreen
+}

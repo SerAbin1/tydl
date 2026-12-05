@@ -6,26 +6,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.PixelFormat
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
-import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
@@ -61,7 +47,6 @@ import io.github.serabin1.tydl.ui.LockInScreen
 import io.github.serabin1.tydl.ui.MainActivity
 import io.github.serabin1.tydl.ui.ReasonTimeScreen
 import io.github.serabin1.tydl.ui.TasksScreen
-import io.github.serabin1.tydl.ui.theme.TydlTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,12 +79,14 @@ class GuardService : Service() {
 
     /** Debounces SCREEN_ON + USER_PRESENT arriving for the same unlock. */
     private var lastUnlockAt = 0L
-    private var reasonTimeOverlay: OverlayWindow? = null
-    private var expiryOverlay: OverlayWindow? = null
-    private var doneOverlay: OverlayWindow? = null
-    private var tasksOverlay: OverlayWindow? = null
-    private var lockInOverlay: OverlayWindow? = null
     private var keyguardPollJob: Job? = null
+
+    /** One window for all screens; transitions are recompositions inside it. */
+    private val overlays by lazy {
+        OverlayHost(this, getSystemService(WindowManager::class.java)) { screen ->
+            OverlayContent(screen)
+        }
+    }
 
     /** Tasks picked from the vault for the current prompt, if the vault is configured. */
     private var suggestedTasks: List<Task> = emptyList()
@@ -444,11 +431,7 @@ class GuardService : Service() {
         TydlLog.i(LogTag.SERVICE, "service destroyed")
         cancelKeyguardPoll("destroy")
         scope.cancel()
-        hideReasonTime()
-        hideExpiry()
-        hideDone()
-        hideTasks()
-        hideLockIn()
+        overlays.dismiss()
         try {
             unregisterReceiver(unlockReceiver)
         } catch (e: IllegalArgumentException) {
@@ -546,21 +529,21 @@ class GuardService : Service() {
             GuardEffect.ShowReasonTime -> showReasonTime()
             GuardEffect.ShowExpiry -> {
                 cameFromTaskSelection = false
-                hideLockIn()
+                dismissLockIn()
                 showExpiry()
             }
             GuardEffect.ShowDone -> {
                 cameFromTaskSelection = false
-                hideLockIn()
+                dismissLockIn()
                 showDone()
             }
             GuardEffect.ShowLockInTimer -> showLockInTimer()
             GuardEffect.None -> Unit
         }
         val now = now()
-        if (state.session != null) hideReasonTime()
-        if (state.session?.isOverrun(now) != true) hideExpiry()
-        if (state.completedSession == null) hideDone()
+        if (state.session != null) dismissReasonTime()
+        if (state.session?.isOverrun(now) != true) dismissExpiry()
+        if (state.completedSession == null) dismissDone()
         if (changed) wakeSignal.trySend(Unit)
     }
 
@@ -573,11 +556,7 @@ class GuardService : Service() {
                 }
                 if (suggestedTasks.isNotEmpty() && pendingTask == null) {
                     cameFromTaskSelection = true
-                    showTasks(suggestedTasks) { task ->
-                        suggestedTasks = emptyList()
-                        pendingTask = task
-                        showReasonTime()
-                    }
+                    showTasks(suggestedTasks)
                     return@launch
                 }
                 // If we get here without tasks (or pendingTask already set),
@@ -599,43 +578,14 @@ class GuardService : Service() {
                 extra = EXTRA_SHOW_REASON_TIME,
             )
         } else {
-            hideReasonTime()
-            val initialReason = pendingTask?.let { ObsidianNotes.display(it) } ?: ""
-            val taskText = pendingTask?.text
-            val taskDisplay = pendingTask?.let { ObsidianNotes.display(it) }
-            val showBackButton = cameFromTaskSelection
-            reasonTimeOverlay = showOverlay { overlay ->
-                TydlTheme {
-                    ReasonTimeScreen(
-                        initialReason = initialReason,
-                        onStart = { reason, minutes, addAsTask, lockIn ->
-                            cameFromTaskSelection = false
-                            reasonTimeOverlay = null
-                            startSession(this@GuardService, reason, minutes, taskText, taskDisplay, addAsTask, lockIn)
-                            pendingTask = null
-                            overlay.remove()
-                        },
-                        onBack = if (showBackButton) {
-                            {
-                                cameFromTaskSelection = false
-                                pendingTask = null
-                                // Re-show tasks with the same suggestions (or reload if empty)
-                                if (suggestedTasks.isNotEmpty()) {
-                                    showTasks(suggestedTasks) { task ->
-                                        suggestedTasks = emptyList()
-                                        pendingTask = task
-                                        showReasonTime()
-                                    }
-                                } else {
-                                    showReasonTime() // Will reload tasks
-                                }
-                                overlay.remove()
-                                reasonTimeOverlay = null
-                            }
-                        } else null,
-                    )
-                }
-            }
+            val task = pendingTask
+            overlays.show(
+                OverlayScreen.ReasonTime(
+                    initialReason = task?.let { ObsidianNotes.display(it) } ?: "",
+                    task = task,
+                    showBack = cameFromTaskSelection,
+                )
+            )
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
         }
     }
@@ -690,54 +640,41 @@ class GuardService : Service() {
         ObsidianNotes.parse(content).routineTasks.count { it.checked }
     }.getOrNull()
 
-    private fun showTasks(tasks: List<Task>, onTask: (Task) -> Unit) {
-        hideTasks()
-        val settings = settingsStore.load()
-        val statsEnabled = settings.dailyStatsEnabled
-        val todayDone = if (statsEnabled) todayFinishedCount else null
-        val yesterdayDone = if (statsEnabled) yesterdayFinishedCount else null
-        tasksOverlay = showOverlay { overlay ->
-            TydlTheme {
-                TasksScreen(
-                    tasks = tasks,
-                    todayTasksDone = todayDone,
-                    yesterdayTasksDone = yesterdayDone,
-                    onRandom = if (settings.randomButtonEnabled) {
-                        {
-                            ObsidianNotes.randomTasks(
-                                randomPool,
-                                seed = java.util.Random().nextLong(),
-                            )
-                        }
-                    } else null,
-                    onTask = { task ->
-                        suggestedTasks = emptyList()
-                        onTask(task)
-                        overlay.remove()
-                        tasksOverlay = null
-                    },
-                    onOther = {
-                        suggestedTasks = emptyList()
-                        pendingTask = null
-                        // cameFromTaskSelection stays true! User came from task selection
-                        overlay.remove()
-                        tasksOverlay = null
-                        showReasonTimeForm()
-                    },
-                    onJustTwoMinutes = {
-                        suggestedTasks = emptyList()
-                        pendingTask = null
-                        overlay.remove()
-                        tasksOverlay = null
-                        hideReasonTime()
-                        quickPause(this@GuardService)
-                        TydlLog.i(LogTag.SESSION, "just 2 mins requested")
-                    },
-                )
-            }
-        }
+    /** User tapped a task in the Tasks list: pre-fill the reason/time form for it. */
+    private fun pickTask(task: Task) {
+        suggestedTasks = emptyList()
+        pendingTask = task
+        showReasonTime()
     }
 
+    private fun otherReason() {
+        suggestedTasks = emptyList()
+        pendingTask = null
+        // cameFromTaskSelection stays true! User came from task selection
+        showReasonTimeForm()
+    }
+
+    private fun justTwoMinutes() {
+        suggestedTasks = emptyList()
+        pendingTask = null
+        dismissReasonTime()
+        dismissTasks()
+        quickPause(this@GuardService)
+        TydlLog.i(LogTag.SESSION, "just 2 mins requested")
+    }
+
+    private fun showTasks(tasks: List<Task>) {
+        val settings = settingsStore.load()
+        val statsEnabled = settings.dailyStatsEnabled
+        overlays.show(
+            OverlayScreen.Tasks(
+                tasks = tasks,
+                todayDone = if (statsEnabled) todayFinishedCount else null,
+                yesterdayDone = if (statsEnabled) yesterdayFinishedCount else null,
+                randomEnabled = settings.randomButtonEnabled,
+            )
+        )
+    }
 
     /**
      * Lock-in timer overlay: the session runs timer-only. The countdown reads the session's end
@@ -746,25 +683,106 @@ class GuardService : Service() {
      */
     private fun showLockInTimer() {
         val session = state.session ?: return
-        hideLockIn()
-        lockInOverlay = showOverlay { overlay ->
-            TydlTheme {
-                LockInScreen(
-                    session = session,
-                    onEndEarly = { handle(GuardEvent.EndEarly) },
-                )
-            }
+        overlays.show(OverlayScreen.LockIn(session = session))
+    }
+
+    /**
+     * Renders the current [OverlayScreen] inside the one overlay window.
+     */
+    @Composable
+    private fun OverlayContent(screen: OverlayScreen) {
+        when (screen) {
+            is OverlayScreen.Tasks -> TasksScreen(
+                tasks = screen.tasks,
+                todayTasksDone = screen.todayDone,
+                yesterdayTasksDone = screen.yesterdayDone,
+                onRandom = if (screen.randomEnabled) {
+                    {
+                        ObsidianNotes.randomTasks(
+                            randomPool,
+                            seed = java.util.Random().nextLong(),
+                        )
+                    }
+                } else null,
+                onTask = ::pickTask,
+                onOther = ::otherReason,
+                onJustTwoMinutes = ::justTwoMinutes,
+            )
+
+            is OverlayScreen.ReasonTime -> ReasonTimeScreen(
+                initialReason = screen.initialReason,
+                onStart = { reason, minutes, addAsTask, lockIn ->
+                    overlays.dismissIf { it is OverlayScreen.ReasonTime }
+                    val task = screen.task
+                    startSession(
+                        this@GuardService,
+                        reason,
+                        minutes,
+                        task?.text,
+                        task?.let { ObsidianNotes.display(it) },
+                        addAsTask,
+                        lockIn,
+                    )
+                    pendingTask = null
+                    cameFromTaskSelection = false
+                },
+                onBack = if (screen.showBack) {
+                    {
+                        pendingTask = null
+                        cameFromTaskSelection = false
+                        // Re-show tasks with the same suggestions (or reload if empty)
+                        if (suggestedTasks.isNotEmpty()) {
+                            showTasks(suggestedTasks)
+                        } else {
+                            showReasonTime()
+                        }
+                    }
+                } else null,
+            )
+
+            is OverlayScreen.LockIn -> LockInScreen(
+                session = screen.session,
+                onEndEarly = { handle(GuardEvent.EndEarly) },
+            )
+
+            is OverlayScreen.Expiry -> ExpiryScreen(
+                session = screen.session,
+                now = screen.now,
+                extensionsTodayCount = screen.extensionsTodayCount,
+                extensionsTodayMinutes = screen.extensionsTodayMinutes,
+                quote = screen.quote,
+                task = screen.task,
+                onTaskFinished = { completeTask() },
+                onDone = { reflection ->
+                    appendSessionDone(reflection)
+                    endAndLock(this@GuardService)
+                    overlays.dismissIf { it is OverlayScreen.Expiry }
+                },
+                onStartAnother = { reflection ->
+                    appendSessionDone(reflection)
+                    end(this@GuardService)
+                    simulateUnlock(this@GuardService)
+                    overlays.dismissIf { it is OverlayScreen.Expiry }
+                },
+                onExtend = { reason, minutes ->
+                    extend(this@GuardService, reason, minutes)
+                    overlays.dismissIf { it is OverlayScreen.Expiry }
+                },
+            )
+
+            is OverlayScreen.Done -> DoneScreen(
+                session = screen.session,
+                task = screen.task,
+                onTaskFinished = { completeTask() },
+                onDone = { reflection ->
+                    appendSessionDone(reflection)
+                    end(this@GuardService)
+                    simulateUnlock(this@GuardService)
+                    overlays.dismissIf { it is OverlayScreen.Done }
+                },
+                showStartAnother = false,
+            )
         }
-    }
-
-    private fun hideTasks() {
-        tasksOverlay?.remove()
-        tasksOverlay = null
-    }
-
-    private fun hideLockIn() {
-        lockInOverlay?.remove()
-        lockInOverlay = null
     }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
@@ -852,13 +870,12 @@ class GuardService : Service() {
 
     private fun showExpiry() = whenUnlocked("expiry") {
         val session = state.session ?: return@whenUnlocked
-        val todayStats = if (settingsStore.load().dailyStatsEnabled) dailyStatsStore.loadToday() else null
-        // An unlock and a deadline can both ask for the expiry; rebuilding it would wipe whatever
-        // the user has typed into the extend form.
-        if (expiryOverlay != null) {
+        // An unlock and a deadline can both ask for the expiry; don't rebuild it while it shows.
+        if (overlays.isShowing { it is OverlayScreen.Expiry }) {
             TydlLog.i(LogTag.SESSION, "expiry overlay already showing")
             return@whenUnlocked
         }
+        val todayStats = if (settingsStore.load().dailyStatsEnabled) dailyStatsStore.loadToday() else null
         if (!Settings.canDrawOverlays(this)) {
             TydlLog.i(LogTag.SESSION, "expiry: no overlay permission, using notification")
             notifyAlert(
@@ -867,46 +884,30 @@ class GuardService : Service() {
                 extra = EXTRA_SHOW_EXPIRY,
             )
         } else {
-            hideExpiry()
             val task = state.selectedTask?.raw
             val quote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) } ?: "Consistency Before Greatness"
-            expiryOverlay = showOverlay { overlay ->
-                TydlTheme {
-                    ExpiryScreen(
-                        session = session,
-                        now = now(),
-                        extensionsTodayCount = todayStats?.extensionsCount ?: 0,
-                        extensionsTodayMinutes = todayStats?.extensionsMinutes ?: 0,
-                        quote = quote,
-                        task = task,
-                        onTaskFinished = { completeTask() },
-                        onDone = { reflection ->
-                            appendSessionDone(reflection)
-                            endAndLock(this@GuardService)
-                            overlay.remove()
-                            expiryOverlay = null
-                        },
-                        onStartAnother = { reflection ->
-                            appendSessionDone(reflection)
-                            end(this@GuardService)
-                            simulateUnlock(this@GuardService)
-                            overlay.remove()
-                            expiryOverlay = null
-                        },
-                        onExtend = { reason, minutes ->
-                            extend(this@GuardService, reason, minutes)
-                            overlay.remove()
-                            expiryOverlay = null
-                        },
-                    )
-                }
-            }
+            overlays.show(
+                OverlayScreen.Expiry(
+                    session = session,
+                    now = now(),
+                    extensionsTodayCount = todayStats?.extensionsCount ?: 0,
+                    extensionsTodayMinutes = todayStats?.extensionsMinutes ?: 0,
+                    quote = quote,
+                    task = task,
+                )
+            )
             TydlLog.i(LogTag.SESSION, "expiry overlay shown")
         }
     }
 
     private fun showDone() = whenUnlocked("done") {
         val session = state.completedSession ?: return@whenUnlocked
+        // Unlocks while a done screen is showing (the done screen cannot be dismissed) must not
+        // rebuild it and wipe what the user typed into the reflection.
+        if (overlays.isShowing { it is OverlayScreen.Done }) {
+            TydlLog.i(LogTag.SESSION, "done overlay already showing")
+            return@whenUnlocked
+        }
         if (!Settings.canDrawOverlays(this)) {
             notifyAlert(
                 title = "Session ended",
@@ -914,31 +915,9 @@ class GuardService : Service() {
                 extra = EXTRA_SHOW_EXPIRY,
             )
         } else {
-            hideDone()
-            doneOverlay = showOverlay { overlay ->
-                TydlTheme {
-                    DoneScreen(
-                        session = session,
-                        task = state.selectedTask?.raw,
-                        onTaskFinished = { completeTask() },
-                        onDone = { reflection ->
-                            appendSessionDone(reflection)
-                            end(this@GuardService)
-                            simulateUnlock(this@GuardService)
-                            overlay.remove()
-                            doneOverlay = null
-                        },
-                        showStartAnother = false,
-                    )
-                }
-            }
+            overlays.show(OverlayScreen.Done(session = session, task = state.selectedTask?.raw))
             TydlLog.i(LogTag.SESSION, "done overlay shown")
         }
-    }
-
-    private fun hideDone() {
-        doneOverlay?.remove()
-        doneOverlay = null
     }
 
     /**
@@ -959,23 +938,20 @@ class GuardService : Service() {
         }
     }
 
-    private fun showOverlay(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit): OverlayWindow {
-        val wm = getSystemService(WindowManager::class.java)
-        val overlay = OverlayWindow(this, wm)
-        overlay.setContent(content)
-        overlay.show()
-        return overlay
-    }
+    /** Clears only the prompt screen, so the reason/time form can be re-shown for another task. */
+    private fun dismissReasonTime() = overlays.dismissIf { it is OverlayScreen.ReasonTime }
 
-    private fun hideReasonTime() {
-        reasonTimeOverlay?.remove()
-        reasonTimeOverlay = null
-    }
+    /** Clears only the expiry screen, so a re-show keeps whatever the user typed in. */
+    private fun dismissExpiry() = overlays.dismissIf { it is OverlayScreen.Expiry }
 
-    private fun hideExpiry() {
-        expiryOverlay?.remove()
-        expiryOverlay = null
-    }
+    /** Clears only the done screen, so a re-show keeps whatever the user typed in. */
+    private fun dismissDone() = overlays.dismissIf { it is OverlayScreen.Done }
+
+    /** Clears only the tasks screen. */
+    private fun dismissTasks() = overlays.dismissIf { it is OverlayScreen.Tasks }
+
+    /** Clears only the lock-in screen. */
+    private fun dismissLockIn() = overlays.dismissIf { it is OverlayScreen.LockIn }
 
     private fun notifyGuard() {
         // Lock-in sessions mute notifications: the timer overlay is the interface, so neither the
@@ -1073,62 +1049,6 @@ class GuardService : Service() {
         }
 
         return result
-    }
-
-    private class OverlayWindow(
-        private val context: Context,
-        private val wm: WindowManager,
-    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-
-        private val lifecycleRegistry = LifecycleRegistry(this)
-        private val store = ViewModelStore()
-        private val savedStateController = SavedStateRegistryController.create(this)
-        private val view = ComposeView(context)
-
-        override val lifecycle: Lifecycle get() = lifecycleRegistry
-        override val viewModelStore: ViewModelStore get() = store
-        override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
-
-        init {
-            savedStateController.performRestore(null)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-            view.setViewTreeLifecycleOwner(this)
-            view.setViewTreeViewModelStoreOwner(this)
-            view.setViewTreeSavedStateRegistryOwner(this)
-        }
-
-        fun setContent(content: @androidx.compose.runtime.Composable (OverlayWindow) -> Unit) {
-            view.setContent { content(this) }
-        }
-
-        fun show() {
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT,
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            }
-            wm.addView(view, params)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        }
-
-        fun remove() {
-            try {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-                wm.removeView(view)
-            } catch (e: Exception) {
-                TydlLog.w(LogTag.ERROR, "could not remove overlay", e)
-            } finally {
-                store.clear()
-            }
-        }
     }
 
     companion object {
