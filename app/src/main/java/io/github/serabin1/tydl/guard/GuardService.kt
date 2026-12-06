@@ -463,7 +463,10 @@ class GuardService : Service() {
         }
         lastUnlockAt = at
         store.saveLastUnlock(at)
-        if (settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordUnlock(at)
+        if (settingsStore.load().dailyStatsEnabled) {
+            dailyStatsStore.recordUnlock(at)
+            dailyStatsStore.flush()
+        }
         handle(GuardEvent.Unlocked(at))
     }
 
@@ -481,6 +484,7 @@ class GuardService : Service() {
         }
         if (sleep != null) {
             dailyStatsStore.recordSleep(sleep.sleepStart, sleep.wakeTime)
+            dailyStatsStore.flush()
             TydlLog.i(
                 LogTag.SLEEP,
                 "sleep detected: ${SleepTracker.formatDuration(sleep.wakeTime - sleep.sleepStart)}",
@@ -815,7 +819,10 @@ class GuardService : Service() {
         scope.launch(Dispatchers.IO) {
             ensureOnce("task check-off")
             val done = noteWriteMutex.withLock { vault.completeTask(taskText) }
-            if (done && settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordTaskDone(now = now())
+            if (done && settingsStore.load().dailyStatsEnabled) {
+                dailyStatsStore.recordTaskDone(now = now())
+                dailyStatsStore.flush()
+            }
             TydlLog.i(LogTag.TASKS, "task check-off done=$done")
         }
     }
@@ -862,6 +869,7 @@ class GuardService : Service() {
         val actualMinutes = session.elapsedMinutes(endedAt)
         if (settingsStore.load().dailyStatsEnabled) {
             dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
+            dailyStatsStore.flush()
         }
         scope.launch(Dispatchers.IO) {
             ensureOnce("session done")
@@ -888,7 +896,10 @@ class GuardService : Service() {
             state.session!!.extensionsUsed == before.extensionsUsed + 1
         if (applied) {
             appendExtension(before.startedAt, before.reason, safeMinutes, reason)
-            if (settingsStore.load().dailyStatsEnabled) dailyStatsStore.recordExtension(safeMinutes)
+            if (settingsStore.load().dailyStatsEnabled) {
+                dailyStatsStore.recordExtension(safeMinutes)
+                dailyStatsStore.flush()
+            }
         }
     }
 
