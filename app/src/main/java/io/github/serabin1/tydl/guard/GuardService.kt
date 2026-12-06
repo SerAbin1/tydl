@@ -110,14 +110,8 @@ class GuardService : Service() {
     private var templateQuote: String? = null
     private var templateQuoteLoaded = false
 
-    /** Daily-note rollover; idempotent and re-evaluated against the vault on every trigger. */
+    /** Daily-note rollover; runs once per day on first unlock after rollover hour. */
     private lateinit var rollover: DailyNoteRollover
-
-    /** The last completed rollover pass, and when it ran; a recent pass is reused. */
-    private var lastRolloverSnapshot: RolloverSnapshot? = null
-    private var lastRolloverAt = 0L
-    /** Triggers of one unlock burst arrive together, so a pass finished moments ago is reused. */
-    private val rolloverPassMutex = Mutex()
 
     // v3.0.0 productivity reminders and habit insights state.
     /** v3.0.0 behind-at-time schedule cursor: last wall-clock hour checked and its day key. */
@@ -133,17 +127,14 @@ class GuardService : Service() {
     /** Serializes note read-modify-writes so reflections and reason-as-task both survive. */
     private val noteWriteMutex = Mutex()
 
-    /** Memoizes vault note reads by filename (yesterday's note is read on every prompt). */
+    /** Memoizes vault note reads by filename. */
     private val noteCache = NoteCache()
 
     private lateinit var vault: ObsidianVault
 
-    /**
-     * A bounded buffer of recent screen on/off events, used to compute overnight sleep. Capped so
-     * a long-running process never grows it without bound. Only kept when sleep tracking is on.
-     */
-    private val screenEvents = ArrayDeque<SleepTracker.ScreenEvent>()
-    private val sleepLock = Any()
+    /** Sleep tracking state: screen-off time and last recorded wake day. */
+    private var screenOffAt: Long? = null
+    private var lastSleepWakeDay: String? = null
 
     /** Interrupts the deadline loop when something other than the clock changes what to wait for. */
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
@@ -153,33 +144,27 @@ class GuardService : Service() {
             when (intent.action) {
                 Intent.ACTION_USER_PRESENT -> {
                     TydlLog.i(LogTag.UNLOCK, "USER_PRESENT (keyguardLocked=${keyguard.isKeyguardLocked})")
-                    recordScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
+                    onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
                     cancelKeyguardPoll("user present")
-                    maybeRollover("user present")
                     onUnlock()
                 }
 
                 Intent.ACTION_SCREEN_ON -> {
                     val locked = keyguard.isKeyguardLocked
                     TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
-                    recordScreenEvent(
-                        if (locked) SleepTracker.ScreenState.LOCKED_ON
-                        else SleepTracker.ScreenState.UNLOCKED_ON,
-                    )
-                    maybeRollover("screen on")
+                    onScreenEvent(if (locked) SleepTracker.ScreenState.LOCKED_ON else SleepTracker.ScreenState.UNLOCKED_ON)
                     if (!locked) {
                         cancelKeyguardPoll("screen on unlocked")
                         onUnlock()
                     } else {
                         startKeyguardPoll()
                     }
-                    // Whether a deadline can be shown at all depends on the screen and keyguard.
                     wakeSignal.trySend(Unit)
                 }
 
                 Intent.ACTION_SCREEN_OFF -> {
                     TydlLog.i(LogTag.UNLOCK, "SCREEN_OFF (keyguardLocked=${keyguard.isKeyguardLocked})")
-                    recordScreenEvent(SleepTracker.ScreenState.OFF)
+                    onScreenEvent(SleepTracker.ScreenState.OFF)
                     cancelKeyguardPoll("screen off")
                     handle(GuardEvent.ScreenOff(now()))
                     wakeSignal.trySend(Unit)
@@ -188,7 +173,6 @@ class GuardService : Service() {
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED -> {
                     TydlLog.i(LogTag.SERVICE, "${intent.action}: clock changed")
-                    maybeRollover("clock changed")
                     wakeSignal.trySend(Unit)
                 }
             }
@@ -224,7 +208,7 @@ class GuardService : Service() {
             GuardNotifications.guard(this, state),
         )
         TydlLog.i(LogTag.SERVICE, "foreground started")
-        maybeRollover("service created")
+        pruneDailyStats()
         startDeadlineLoop()
         checkReminders()
     }
@@ -373,7 +357,7 @@ class GuardService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A plain start (app open, boot, sticky restart) is also a rollover trigger.
-        if (intent?.action == null) maybeRollover("service start")
+        if (intent?.action == null) pruneDailyStats()
         val command = intent ?: return START_STICKY
         when (command.action) {
             ACTION_START -> {
@@ -406,7 +390,6 @@ class GuardService : Service() {
                 // reflection write's lock so the two read-modify-writes cannot clobber each other.
                 if (addAsTask && enteredReason.isNotBlank()) {
                     scope.launch(Dispatchers.IO) {
-                        ensureOnce("reason as task")
                         val saved = noteWriteMutex.withLock { vault.addTask(enteredReason) }
                         TydlLog.i(LogTag.TASKS, "reason saved as task=$saved")
                     }
@@ -467,28 +450,57 @@ class GuardService : Service() {
             dailyStatsStore.recordUnlock(at)
             dailyStatsStore.flush()
         }
+        checkDailyRollover(at)
         handle(GuardEvent.Unlocked(at))
+    }
+
+    /** Runs daily rollover on first unlock after rollover hour. */
+    private fun checkDailyRollover(at: Long) {
+        val settings = settingsStore.load()
+        val todayKey = TydlDay.key(at, settings.rolloverHour).value
+        val prefs = getSharedPreferences("tydl_rollover", MODE_PRIVATE)
+        if (prefs.getString("last_rollover_day", "") != todayKey) {
+            scope.launch(Dispatchers.IO) { ensureRollover("daily rollover") }
+            prefs.edit().putString("last_rollover_day", todayKey).apply()
+        }
     }
 
     private val settingsStore by lazy { TydlSettingsStore(this) }
 
-    /** Feeds a screen/keyguard event into the sleep buffer when it could complete a gap. */
-    private fun recordScreenEvent(state: SleepTracker.ScreenState) {
+    /** Handles screen/keyguard event for sleep tracking - computes once per wake day. */
+    private fun onScreenEvent(state: SleepTracker.ScreenState) {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled || !settings.sleepTrackingEnabled) return
         val at = now()
-        val sleep = synchronized(sleepLock) {
-            screenEvents.addLast(SleepTracker.ScreenEvent(at, state))
-            while (screenEvents.size > SCREEN_EVENT_CAP) screenEvents.removeFirst()
-            SleepTracker.computeSleep(screenEvents.toList())
-        }
-        if (sleep != null) {
-            dailyStatsStore.recordSleep(sleep.sleepStart, sleep.wakeTime)
-            dailyStatsStore.flush()
-            TydlLog.i(
-                LogTag.SLEEP,
-                "sleep detected: ${SleepTracker.formatDuration(sleep.wakeTime - sleep.sleepStart)}",
-            )
+        val rolloverHour = settings.rolloverHour
+
+        when (state) {
+            SleepTracker.ScreenState.OFF -> {
+                screenOffAt = at
+            }
+            SleepTracker.ScreenState.UNLOCKED_ON -> {
+                screenOffAt?.let { off ->
+                    val gap = at - off
+                    if (gap >= SleepTracker.MIN_SLEEP_GAP_MS) {
+                        val wakeDay = TydlDay.key(at, rolloverHour).value
+                        if (wakeDay != lastSleepWakeDay) {
+                            val startHour = java.time.Instant.ofEpochMilli(off)
+                                .atZone(java.time.ZoneId.systemDefault()).hour
+                            if (startHour >= 20 || startHour < 8) {
+                                dailyStatsStore.recordSleep(off, at)
+                                dailyStatsStore.flush()
+                                lastSleepWakeDay = wakeDay
+                                TydlLog.i(
+                                    LogTag.SLEEP,
+                                    "sleep detected: ${SleepTracker.formatDuration(gap)}",
+                                )
+                            }
+                        }
+                    }
+                }
+                screenOffAt = null
+            }
+            SleepTracker.ScreenState.LOCKED_ON -> {} // Alarm glow; ignore
         }
     }
 
@@ -504,7 +516,7 @@ class GuardService : Service() {
                     TydlLog.i(LogTag.UNLOCK, "keyguard poll success")
                     // The keyguard came down while the screen was already lit; no SCREEN_ON or
                     // USER_PRESENT may follow, so this is the wake event for sleep tracking.
-                    recordScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
+                    onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
                     onUnlock()
                     return@launch
                 }
@@ -567,20 +579,25 @@ class GuardService : Service() {
 
     private fun showReasonTime() {
         whenUnlocked("prompt") {
-            scope.launch {
+            scope.launch(Dispatchers.IO) {
                 // A picked task only needs the reason/time form; no vault read at all.
                 if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
-                    val snapshot = withContext(Dispatchers.IO) { ensureOnce("prompt") }
+                    // Note already exists since rollover ran on unlock
+                    val todayName = vault.todayFileName()
+                    val content = vault.readNote(todayName)
+                    val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
                     suggestedTasks = loadSuggestedTasks(snapshot)
                 }
                 val hasPendingTask = pendingTask != null
                 val hasSuggestions = suggestedTasks.isNotEmpty()
-                when (PromptPlanner.screen(
-                    hasPendingTask = hasPendingTask,
-                    hasSuggestions = hasSuggestions,
-                )) {
-                    PromptScreen.Tasks -> showTasks(suggestedTasks)
-                    PromptScreen.ReasonTime -> showReasonTimeForm()
+                withContext(Dispatchers.Main) {
+                    when (PromptPlanner.screen(
+                        hasPendingTask = hasPendingTask,
+                        hasSuggestions = hasSuggestions,
+                    )) {
+                        PromptScreen.Tasks -> showTasks(suggestedTasks)
+                        PromptScreen.ReasonTime -> showReasonTimeForm()
+                    }
                 }
             }
         }
@@ -633,7 +650,10 @@ class GuardService : Service() {
         )
         todayFinishedCount = note.routineTasks.count { it.checked }
         val statsEnabled = settings.dailyStatsEnabled
-        yesterdayFinishedCount = if (statsEnabled) computeYesterdayFinishedCount() else null
+        yesterdayFinishedCount = if (statsEnabled) {
+            val yesterdayKey = TydlDay.previousKey(now(), settings.rolloverHour)
+            dailyStatsStore.load(yesterdayKey).tasksDone
+        } else null
 
         TydlLog.i(
             LogTag.TASKS,
@@ -649,16 +669,6 @@ class GuardService : Service() {
         }
         return templateQuote ?: "Consistency Before Greatness"
     }
-
-    /** Checked routine tasks in yesterday's (previous Tydl day) note, or null when no readable note exists. */
-    private fun computeYesterdayFinishedCount(): Int? = runCatching {
-        val format = vault.filenameFormat()
-        val rolloverHour = settingsStore.load().rolloverHour
-        val prevDate = TydlDay.of(now(), rolloverHour).minusDays(1)
-        val prevName = ObsidianNotes.dailyNoteName(format, prevDate)
-        val content = noteCache.read(prevName) { vault.readNote(prevName) } ?: return@runCatching null
-        ObsidianNotes.parse(content).routineTasks.count { it.checked }
-    }.getOrNull()
 
     /**
      * User tapped a task in the Tasks list: pre-fill the reason/time form for it.
@@ -817,7 +827,6 @@ class GuardService : Service() {
     fun completeTask() {
         val taskText = state.selectedTask?.raw ?: return
         scope.launch(Dispatchers.IO) {
-            ensureOnce("task check-off")
             val done = noteWriteMutex.withLock { vault.completeTask(taskText) }
             if (done && settingsStore.load().dailyStatsEnabled) {
                 dailyStatsStore.recordTaskDone(now = now())
@@ -830,7 +839,6 @@ class GuardService : Service() {
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
     fun appendReflection(reflection: String) {
         scope.launch(Dispatchers.IO) {
-            ensureOnce("reflection")
             val done = noteWriteMutex.withLock { vault.appendReflection(reflection) }
             TydlLog.i(LogTag.REFLECTION, "reflection saved=$done")
         }
@@ -839,7 +847,6 @@ class GuardService : Service() {
     /** Appends the session start header `- HH:MM → reason` to today's note. */
     private fun appendSessionStarted(startedAt: Long, reason: String) {
         scope.launch(Dispatchers.IO) {
-            ensureOnce("session start")
             val header = Reflections.session(startedAt, reason)
             val done = noteWriteMutex.withLock { vault.appendSessionStarted(header) }
             TydlLog.i(LogTag.REFLECTION, "session started=$done")
@@ -849,7 +856,6 @@ class GuardService : Service() {
     /** Appends an extension note `\t- Nm → note` nested under its session header. */
     private fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) {
         scope.launch(Dispatchers.IO) {
-            ensureOnce("extension")
             val header = Reflections.session(startedAt, sessionReason)
             val bullet = Reflections.extension(minutes, extensionNote)
             val done = noteWriteMutex.withLock { vault.appendExtension(header, bullet) }
@@ -872,7 +878,6 @@ class GuardService : Service() {
             dailyStatsStore.flush()
         }
         scope.launch(Dispatchers.IO) {
-            ensureOnce("session done")
             val startedHeader = Reflections.session(session.startedAt, session.reason)
             val endedHeader = Reflections.sessionTime(session.startedAt, endedAt, session.reason)
             val doneBullet = "\t- ${reflection.trim()}"
@@ -1016,19 +1021,7 @@ class GuardService : Service() {
         else -> "none"
     }
 
-    /**
-     * Triggers the idempotent daily-note rollover off the main thread. Every trigger (screen on,
-     * unlock, app start, clock change, prompt) calls this; [ensureOnce] coalesces a burst of
-     * triggers into at most one pass per window.
-     */
-    private fun maybeRollover(reason: String) {
-        pruneDailyStats()
-        if (!vault.isConfigured()) return
-        // Queued on the pass mutex; a burst of triggers runs at most one pass.
-        scope.launch(Dispatchers.IO) { ensureOnce(reason) }
-    }
-
-    /** Applies the rolling retention window; a no-op once the stored dates are inside it. */
+    /** Runs daily stats retention pruning. */
     private fun pruneDailyStats() {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled || settings.dailyStatsRetentionDays == null) return
@@ -1058,53 +1051,7 @@ class GuardService : Service() {
             "rollover ($reason): ${snapshot.result.describe()} " +
                 "(today=${snapshot.fileName ?: "none"}, ${System.currentTimeMillis() - started}ms)",
         )
-
-        // Reconcile Obsidian-owned stats for today from the same note the caller will read.
-        if (snapshot.result !is RolloverResult.Failed &&
-            snapshot.result !is RolloverResult.NotConfigured &&
-            snapshot.content != null
-        ) {
-            val settings = settingsStore.load()
-            if (settings.dailyStatsEnabled) {
-                val reconstructed = ObsidianNotes.reconstructDayStats(snapshot.content)
-                val today = TydlDay.key(System.currentTimeMillis(), settings.rolloverHour)
-                dailyStatsStore.replaceObsidianStats(
-                    date = today,
-                    tasksDone = reconstructed.tasksDone,
-                    sessions = reconstructed.sessionsCompleted,
-                    totalMinutes = reconstructed.totalMinutes,
-                    extensionsCount = reconstructed.extensionsCount,
-                    extensionsMinutes = reconstructed.extensionsMinutes,
-                    taskDoneByHour = reconstructed.taskDoneByHour,
-                )
-                TydlLog.i(
-                    LogTag.ROLLOVER,
-                    "reconciled obsidian stats for today=$today tasksDone=${reconstructed.tasksDone}",
-                )
-            }
-        }
-
         return snapshot
-    }
-
-    /**
-     * One pass per burst: if a pass for the current day finished recently, reuse it instead of
-     * running the same pass again.
-     */
-    private suspend fun ensureOnce(reason: String): RolloverSnapshot {
-        return rolloverPassMutex.withLock {
-            val nowMs = now()
-            val last = lastRolloverSnapshot
-            if (last != null && last.fileName != null && last.fileName == vault.todayFileName() &&
-                nowMs - lastRolloverAt < ROLLOVER_REUSE_MS
-            ) {
-                return@withLock last
-            }
-            val snapshot = ensureRollover(reason)
-            lastRolloverSnapshot = snapshot
-            lastRolloverAt = nowMs
-            snapshot
-        }
     }
 
     companion object {
@@ -1139,12 +1086,8 @@ class GuardService : Service() {
         private const val MAX_UNLOCK_ATTEMPTS = 3
         private const val KEYGUARD_POLL_INTERVAL_MS = 500L
         private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
-        /** Keep ~2 days of screen events so overnight sleep can be recomputed across midnight. */
-        private const val SCREEN_EVENT_CAP = 256
         /** The habit window for dead-slot analysis and the habit graph: 14 days. */
         private const val HABIT_WINDOW_DAYS = 14
-        /** A pass finished within this window is reused by the next trigger instead of re-run. */
-        private const val ROLLOVER_REUSE_MS = 5_000L
 
         fun start(context: Context) {
             send(context, Intent(context, GuardService::class.java))
