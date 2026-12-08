@@ -278,17 +278,12 @@ class GuardService : Service() {
         if (settings.behindScheduleEnabled && nonTaskSession) {
             dailyStatsStore.flush()
             val hour = currentWallClockHour(nowMs)
-            val dayKey = TydlDay.key(nowMs, settings.rolloverHour).value
-            if (dayKey != behindCheckedDayKey || hour != behindCheckedHour) {
-                behindCheckedDayKey = dayKey
-                behindCheckedHour = hour
-                val todayStats = dailyStatsStore.load(TydlDay.key(nowMs, settings.rolloverHour))
-                val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(nowMs, settings.rolloverHour))
-                val behind = Behind.check(hour = hour, today = todayStats, yesterday = yesterdayStats)
-                if (behind != null) {
-                    TydlLog.i(LogTag.BEHIND, "behind at ${behind.hour}:00 yesterday=${behind.yesterdayTasks} today=${behind.todayTasks}")
-                    GuardNotifications.reminder(this, title = "Behind", text = Behind.message(behind))
-                }
+            val todayStats = dailyStatsStore.load(TydlDay.key(nowMs, settings.rolloverHour))
+            val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(nowMs, settings.rolloverHour))
+            val behind = Behind.check(hour = hour, today = todayStats, yesterday = yesterdayStats)
+            if (behind != null) {
+                TydlLog.i(LogTag.BEHIND, "behind at ${behind.hour}:00 yesterday=${behind.yesterdayTasks} today=${behind.todayTasks}")
+                GuardNotifications.reminder(this, title = "Behind", text = Behind.message(behind))
             }
         }
 
