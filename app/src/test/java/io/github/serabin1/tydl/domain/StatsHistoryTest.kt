@@ -186,9 +186,9 @@ class StatsHistoryTest {
     fun `sleep display summary uses yesterday sleep with trend vs day before yesterday`() {
         // history: day-before-yesterday, yesterday, today (today's sleep is null)
         val days = listOf(
-            stats("2026-11-23", sleepHrs = 7.0), // day before yesterday
-            stats("2026-11-24", sleepHrs = 8.0), // yesterday
-            stats("2026-11-25"),                 // today (no sleep yet)
+            stats("2026-11-23"),                 // day before yesterday
+            stats("2026-11-24", sleepHrs = 7.0), // yesterday
+            stats("2026-11-25", sleepHrs = 8.0), // today
         )
         val summary = StatsHistory.sleepDisplaySummary(days)
 
@@ -206,9 +206,9 @@ class StatsHistoryTest {
         )
         val summary = StatsHistory.sleepDisplaySummary(days)
 
-        assertEquals(7.0, summary.sleepHours!!, 0.001)
-        assertEquals(-2.0, summary.delta!!, 0.001)
-        assertEquals(Trend.DOWN, summary.trend)
+        assertNull(summary.sleepHours)
+        assertNull(summary.delta)
+        assertEquals(Trend.FLAT, summary.trend)
     }
 
     @Test
@@ -220,8 +220,8 @@ class StatsHistoryTest {
         )
         val summary = StatsHistory.sleepDisplaySummary(days)
 
-        assertEquals(8.0, summary.sleepHours!!, 0.001)
-        assertEquals(0.0, summary.delta!!, 0.001)
+        assertNull(summary.sleepHours)
+        assertNull(summary.delta)
         assertEquals(Trend.FLAT, summary.trend)
     }
 
@@ -234,7 +234,7 @@ class StatsHistoryTest {
         )
         val summary = StatsHistory.sleepDisplaySummary(days)
 
-        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertNull(summary.sleepHours)
         assertNull(summary.delta)
         assertEquals(Trend.FLAT, summary.trend)
     }
@@ -275,7 +275,7 @@ class StatsHistoryTest {
         )
         val summary = StatsHistory.sleepDisplaySummary(days)
 
-        assertEquals(8.0, summary.sleepHours!!, 0.001)
+        assertNull(summary.sleepHours)
         assertNull(summary.delta)
         assertEquals(Trend.FLAT, summary.trend)
     }

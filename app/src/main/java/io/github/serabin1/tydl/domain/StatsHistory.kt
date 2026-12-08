@@ -120,28 +120,22 @@ object StatsHistory {
 
     /**
      * Computes the sleep summary for the dashboard display.
-     * Shows yesterday's sleep (the sleep recorded at today's rollover) with trend
-     * comparing yesterday vs day-before-yesterday.
+     * Shows today's sleep with trend comparing today vs yesterday.
      * Returns null sleepHours when yesterday doesn't exist or has no sleep data.
      */
     fun sleepDisplaySummary(days: List<DailyStats>): SleepDisplaySummary {
-        // days is oldest-first; last is today, second-to-last is yesterday
-        if (days.size < 2) {
+        // days is oldest-first; last is today
+        if (days.isEmpty()) {
             return SleepDisplaySummary(sleepHours = null, delta = null, trend = Trend.FLAT)
         }
-        val yesterday = days[days.size - 2]
-        val yesterdaySleep = yesterday.sleepDurationHours()
-        if (yesterdaySleep == null) {
+        val currentSleep = days.last().sleepDurationHours()
+        if (currentSleep == null) {
             return SleepDisplaySummary(sleepHours = null, delta = null, trend = Trend.FLAT)
         }
-        // day-before-yesterday is third-to-last if it exists
-        val dayBeforeYesterdaySleep = if (days.size >= 3) {
-            days[days.size - 3].sleepDurationHours()
-        } else null
-
-        val delta = dayBeforeYesterdaySleep?.let { yesterdaySleep - it }
+        val previousSleep = if (days.size >= 2) days[days.size - 2].sleepDurationHours() else null
+        val delta = previousSleep?.let { currentSleep - it }
         return SleepDisplaySummary(
-            sleepHours = yesterdaySleep,
+            sleepHours = currentSleep,
             delta = delta,
             trend = trendFromDelta(delta),
         )
