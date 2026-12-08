@@ -3,6 +3,7 @@ package io.github.serabin1.tydl.domain.obsidian
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.StatsRetention
 import java.time.LocalDate
 
 /**
@@ -20,6 +21,11 @@ class ObsidianStatsReconciliation(
     data class Summary(
         val reconciledDates: List<DayKey>,
         val replaced: Int,
+    )
+
+    data class DeleteSummary(
+        val deletedDates: List<DayKey>,
+        val deletedNotes: Int,
     )
 
     fun reconcile(today: LocalDate, windowDays: Int?): Result<Summary> {
@@ -66,4 +72,24 @@ class ObsidianStatsReconciliation(
 
         return Result.success(Summary(reconciledDates = reconstructed.map { it.first }, replaced = reconstructed.size))
     }
+
+    fun deleteOlderNotes(today: LocalDate, retentionDays: Int?): Result<DeleteSummary> {
+        if (!vault.isConfigured()) return Result.success(DeleteSummary(emptyList(), 0))
+
+        val toDelete = StatsRetention.datesToDelete(store.dates(), today, retentionDays)
+        val toDeleteSet = toDelete.toSet()
+        val format = vault.filenameFormat()
+
+        var deletedNotes = 0
+        for (name in vault.listNoteNames()) {
+            val date = ObsidianNotes.parseDailyNoteDate(name, format) ?: continue
+            if (DayKey.of(date) in toDeleteSet) {
+                if (vault.deleteNote(name)) deletedNotes++
+            }
+        }
+
+        store.clearDates(toDelete)
+        return Result.success(DeleteSummary(deletedDates = toDelete, deletedNotes = deletedNotes))
+    }
+
 }

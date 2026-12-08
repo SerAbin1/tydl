@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
                         dailyStats = dailyStatsStore.loadToday(),
                         dailyStatsStore = dailyStatsStore,
                         onReconcileNow = ::reconcileTasksDoneFromNotes,
+                        onDeleteOlderNotes = ::deleteOlderNotesFromNotes,
                         lastReconcile = lastReconcile,
                         onPickVault = { vaultPickerLauncher.launch(null) },
                         onPickTemplate = { templatePickerLauncher.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) },
@@ -485,6 +486,27 @@ class MainActivity : ComponentActivity() {
             val summary = reconcileTasksDoneFromNotesNow()
             withContext(Dispatchers.Main) { lastReconcile = summary }
         }
+    }
+
+    private fun deleteOlderNotesFromNotes() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val summary = deleteOlderNotesFromNotesNow()
+            withContext(Dispatchers.Main) { lastReconcile = summary }
+        }
+    }
+
+    /** Does the delete work; called on the IO thread because it reads notes. */
+    private fun deleteOlderNotesFromNotesNow(): String {
+        val settings = settingsStore.load()
+        val today = TydlDay.of(System.currentTimeMillis(), settings.rolloverHour)
+        val result = io.github.serabin1.tydl.domain.obsidian.ObsidianStatsReconciliation(
+            vault = obsidianVault,
+            store = dailyStatsStore,
+        ).deleteOlderNotes(today = today, retentionDays = settings.dailyStatsRetentionDays)
+        return result.fold(
+            onSuccess = { summary -> "Deleted ${summary.deletedNotes} note(s), ${summary.deletedDates.size} stat(s)" },
+            onFailure = { e -> "Delete failed: ${e.message ?: "unknown"}" },
+        )
     }
 
     /** Does the reconcile work; called on the IO thread because it reads notes. */
@@ -1257,6 +1279,7 @@ private fun SettingsScreen(
     dailyStats: DailyStats,
     dailyStatsStore: DailyStatsStore,
     onReconcileNow: () -> Unit,
+    onDeleteOlderNotes: () -> Unit,
     lastReconcile: String?,
     onPickVault: () -> Unit,
     onPickTemplate: () -> Unit,
@@ -1567,6 +1590,14 @@ private fun SettingsScreen(
                 selected = settings.dailyStatsRetentionDays,
                 onSelect = { days -> onSettingsChange(settings.copy(dailyStatsRetentionDays = days)) },
             )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onDeleteOlderNotes,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Delete Older Notes")
+            }
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onReconcileNow,

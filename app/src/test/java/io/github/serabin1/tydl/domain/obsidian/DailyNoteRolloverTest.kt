@@ -84,6 +84,7 @@ class DailyNoteRolloverTest {
 
         override fun listNoteNames(): List<String> = names ?: files.keys.toList()
         override fun filenameFormat(): String = format
+        override fun deleteNote(name: String): Boolean = files.remove(name) != null
     }
 
     @Test

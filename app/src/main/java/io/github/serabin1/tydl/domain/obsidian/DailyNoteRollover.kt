@@ -18,6 +18,7 @@ interface DailyNoteVault {
     fun writeNote(name: String, content: String): Boolean
     fun listNoteNames(): List<String>
     fun filenameFormat(): String
+    fun deleteNote(name: String): Boolean
 }
 
 /** What a rollover attempt actually did. Logging/diagnostics only: nothing is memoized. */

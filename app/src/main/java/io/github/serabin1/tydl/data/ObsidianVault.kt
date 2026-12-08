@@ -40,6 +40,11 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         return writeDocument(document, content)
     }
 
+    override fun deleteNote(name: String): Boolean {
+        val file = findFile(name) ?: return false
+        return file.delete()
+    }
+
     /** Ensures [name] exists with the template contents. Idempotent: an existing file is untouched. */
     override fun createFromTemplate(name: String): Boolean {
         if (findFile(name) != null) return true

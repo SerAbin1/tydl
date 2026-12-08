@@ -660,6 +660,56 @@ class ObsidianStatsReconciliationTest {
     private fun snapshot(store: DailyStatsStore, vararg dates: String): List<DailyStats> =
         dates.map { store.load(day(it)) }
 
+
+    @Test
+    fun `deleteOlderNotes off deletes nothing`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        val notes = linkedMapOf<String,String>()
+        for (i in 0..9) {
+            val d = today.minusDays(i.toLong())
+            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            notes[name] = "note"
+            store.save(DailyStats(date = DayKey.of(d)))
+        }
+        val v = FakeDailyNoteVault(true, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, null)
+        assertTrue(res.isSuccess)
+        assertEquals(10, v.notes.size)
+        assertEquals(10, store.dates().size)
+    }
+
+    @Test
+    fun `deleteOlderNotes 7d deletes old notes and stats`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        val notes = linkedMapOf<String,String>()
+        for (i in 0..9) {
+            val d = today.minusDays(i.toLong())
+            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            notes[name] = "note"
+            store.save(DailyStats(date = DayKey.of(d)))
+        }
+        val v = FakeDailyNoteVault(true, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, 7)
+        assertTrue(res.isSuccess)
+        assertEquals(7, v.notes.size)
+        assertEquals(7, store.dates().size)
+    }
+
+    @Test
+    fun `rollover-aware today yields same prune set`() {
+        val t1 = io.github.serabin1.tydl.domain.TydlDay.of(
+            java.time.LocalDateTime.of(2026,12,11,3,40), 4)
+        val t2 = io.github.serabin1.tydl.domain.TydlDay.of(
+            java.time.LocalDateTime.of(2026,12,10,23,0), 4)
+        assertEquals(t1, t2)
+    }
+
     /**
      * In-memory vault fake. Records writes; can simulate unreadable notes.
      *
@@ -694,6 +744,10 @@ class ObsidianStatsReconciliationTest {
             writtenNotes.add(name to content)
             notes[name] = content
             return true
+        }
+
+        override fun deleteNote(name: String): Boolean {
+            return notes.remove(name) != null
         }
 
         override fun listNoteNames(): List<String> = notes.keys.toList()
