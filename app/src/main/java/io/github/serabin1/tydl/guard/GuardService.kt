@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
+import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.Behind
 import io.github.serabin1.tydl.domain.DaySummary
@@ -278,7 +279,7 @@ class GuardService : Service() {
         if (!settings.dailyStatsEnabled) return
         val nowMs = now()
 
-        val nonTaskSession = state.session?.reason?.startsWith("Break:", ignoreCase = true) == true
+        val nonTaskSession = state.session?.isBreakSession == true
 
         // Behind-at-time: only on a non-task session, when the wall-clock hour moved on.
         if (settings.behindScheduleEnabled && nonTaskSession) {
@@ -451,6 +452,7 @@ class GuardService : Service() {
     }
 
     private val settingsStore by lazy { TydlSettingsStore(this) }
+    private val quoteStore by lazy { QuoteStore(this) }
 
     /** Handles screen/keyguard event for sleep tracking - computes once per wake day. */
     private fun onScreenEvent(state: SleepTracker.ScreenState) {
@@ -531,6 +533,14 @@ class GuardService : Service() {
         if (changed) {
             state = step.state
             store.save(state)
+        }
+        val nonTaskSession = state.session?.isBreakSession == true
+        if (event is GuardEvent.Start && nonTaskSession) {
+            if (kotlin.random.Random.nextFloat() < 0.7f) {
+                quoteStore.load().randomOrNull()?.let { q ->
+                    GuardNotifications.reminder(this, title = "Quote", text = q)
+                }
+            }
         }
         // Cheap and silent, and it keeps a paused guard from claiming to be paused after it ends.
         notifyGuard()
@@ -858,7 +868,7 @@ class GuardService : Service() {
         val session = state.session ?: state.completedSession ?: return
         val endedAt = now()
         val actualMinutes = session.elapsedMinutes(endedAt)
-        val isBreak = session.reason.startsWith("Break:", ignoreCase = true)
+        val isBreak = session.isBreakSession
         if (settingsStore.load().dailyStatsEnabled && !isBreak) {
             dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
             dailyStatsStore.flush()

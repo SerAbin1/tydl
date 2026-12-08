@@ -11,6 +11,8 @@ data class Session(
     val extensionsUsed: Int = 0,
     val lockIn: Boolean = false,
 ) {
+    val isBreakSession: Boolean get() = reason.startsWith("Break:", ignoreCase = true)
+
     fun isOverrun(now: Long): Boolean = now >= endsAt
 
     fun canExtend(): Boolean = extensionsUsed < MAX_EXTENSIONS
