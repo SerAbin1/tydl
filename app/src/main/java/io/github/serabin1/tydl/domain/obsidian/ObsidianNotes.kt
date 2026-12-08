@@ -326,13 +326,21 @@ object ObsidianNotes {
         return insertIntoCarryOver(content, listOf(Task(normalized, checked = false)))
     }
 
-    /** Insert [tasks] into the CARRY-OVER slot, i.e. right after the first `---` anchor. */
+    /** Insert [tasks] into the CARRY-OVER slot: just below the last checked task, or at the top of the slot when none. */
     fun insertIntoCarryOver(content: String, tasks: List<Task>): String {
         val lines = content.split("\n")
         val first = separatorIndex(lines, 1)
         if (first < 0) return content
+        val second = separatorIndex(lines, 2)
+        val slotEnd = if (second < 0) lines.size else second
         val inserted = tasks.map { it.line(checked = false) }
-        return (lines.subList(0, first + 1) + inserted + lines.subList(first + 1, lines.size))
+        // Find the last checked task line within the carry-over slot.
+        var insertAt = first + 1
+        for (i in (first + 1) until slotEnd) {
+            val t = lines[i].toTask()
+            if (t != null && t.checked) insertAt = i + 1
+        }
+        return (lines.subList(0, insertAt) + inserted + lines.subList(insertAt, lines.size))
             .joinToString("\n")
     }
 

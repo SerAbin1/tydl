@@ -185,7 +185,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `hard gate shows routine only while routine pending`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -198,13 +199,15 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
         assertEquals(listOf("Routine 1", "Routine 2"), ObsidianNotes.suggestions(note, TaskGate.HARD).map { it.text })
     }
 
     @Test
     fun `soft gate shows backlog only`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -219,13 +222,17 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
-        assertEquals(listOf("Backlog 1", "Backlog 2", "Backlog 3"), ObsidianNotes.suggestions(note, TaskGate.SOFT).map { it.text })
+        """.trimIndent()
+        )
+        assertEquals(
+            listOf("Backlog 1", "Backlog 2", "Backlog 3"),
+            ObsidianNotes.suggestions(note, TaskGate.SOFT).map { it.text })
     }
 
     @Test
     fun `mixed gate shows one routine and two backlog`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -240,13 +247,17 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
-        assertEquals(listOf("Routine 1", "Backlog 1", "Backlog 2"), ObsidianNotes.suggestions(note, TaskGate.MIXED).map { it.text })
+        """.trimIndent()
+        )
+        assertEquals(
+            listOf("Routine 1", "Backlog 1", "Backlog 2"),
+            ObsidianNotes.suggestions(note, TaskGate.MIXED).map { it.text })
     }
 
     @Test
     fun `mixed gate fills from backlog when routine empty`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [x] Routine 1
@@ -260,13 +271,17 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
-        assertEquals(listOf("Backlog 1", "Backlog 2", "Backlog 3"), ObsidianNotes.suggestions(note, TaskGate.MIXED).map { it.text })
+        """.trimIndent()
+        )
+        assertEquals(
+            listOf("Backlog 1", "Backlog 2", "Backlog 3"),
+            ObsidianNotes.suggestions(note, TaskGate.MIXED).map { it.text })
     }
 
     @Test
     fun `random suggestion appends one backlog task not already shown`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -281,7 +296,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         // Routine fills the three suggestions; the random pick (index 2) is Backlog 3, not shown.
         val result = ObsidianNotes.suggestionsWithRandom(
@@ -295,7 +311,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random suggestion is not duplicated when already among the suggestions`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -308,7 +325,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         // SOFT gate shows both backlog tasks; the random pick (Backlog 1) is already present.
         val result = ObsidianNotes.suggestionsWithRandom(
@@ -322,7 +340,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random suggestion picks from unseen backlog candidates for every gate`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [x] Routine 1
@@ -339,7 +358,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         TaskGate.entries.forEach { gate ->
             // The routine is done, so every gate shows the same first three backlog tasks.
@@ -368,7 +388,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random suggestion appends an unseen backlog task for every gate with pending routine`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -386,7 +407,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         TaskGate.entries.forEach { gate ->
             val base = ObsidianNotes.suggestions(note, gate).map { it.text }
@@ -406,7 +428,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random suggestion is a no-op when every backlog task is already shown`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [x] Routine 1
@@ -420,7 +443,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         assertEquals(
             listOf("Backlog 1", "Backlog 2", "Backlog 3"),
@@ -431,7 +455,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random tasks pick four distinct candidates from routine and backlog`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -447,7 +472,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
         val candidates = ObsidianNotes.randomCandidates(note)
 
         val picked = ObsidianNotes.randomTasks(candidates, seed = 7L)
@@ -459,7 +485,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random tasks are deterministic for a seed`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -474,7 +501,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
         val candidates = ObsidianNotes.randomCandidates(note)
 
         assertEquals(
@@ -485,7 +513,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random candidates skip checked routine and backlog tasks`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [x] Routine done
@@ -499,7 +528,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         assertEquals(
             listOf("Routine open", "Backlog open"),
@@ -509,7 +539,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random tasks return every candidate when fewer than four exist`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -521,7 +552,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         val picked = ObsidianNotes.randomTasks(ObsidianNotes.randomCandidates(note), seed = 1L)
 
@@ -533,7 +565,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random candidates do not repeat a text found in both sections`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Same task
@@ -546,7 +579,8 @@ class ObsidianNotesTest {
             ---
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         assertEquals(
             listOf("Same task", "Backlog 1"),
@@ -556,7 +590,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `random suggestion is a no-op without a backlog or index`() {
-        val note = ObsidianNotes.parse("""
+        val note = ObsidianNotes.parse(
+            """
             Today
 
             - [ ] Routine 1
@@ -566,7 +601,8 @@ class ObsidianNotesTest {
             -
 
             -
-        """.trimIndent())
+        """.trimIndent()
+        )
 
         assertEquals(
             listOf("Routine 1"),
@@ -826,6 +862,66 @@ class ObsidianNotesTest {
     }
 
     @Test
+    fun `adding a task below last checked when checked tasks exist`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [x] Done first
+            - [ ] Pending backlog
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = ObsidianNotes.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("Done first", "New task", "Pending backlog"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `adding a task below last checked when non-consecutive checked tasks exist`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [x] Done first
+            - [ ] Pending backlog
+            - [x] another done
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = ObsidianNotes.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("Done first", "Pending backlog", "another done", "New task"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `adding a task at top when no checked tasks`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [ ] Pending backlog
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = ObsidianNotes.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("New task", "Pending backlog"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
     fun `adding a task trims the reason text`() {
         val updated = ObsidianNotes.withTaskAdded(noteContent, "  Call the dentist  ")
 
@@ -951,7 +1047,7 @@ class ObsidianNotesTest {
 
     private fun sessionNote(startedHeader: String = "- 00:16 → finish the design doc"): String =
         "Today, 22-11-2026\n\n- [ ] Write the design doc\n\n---\n\n- [ ] Buy groceries\n\n---\n\n" +
-            "$startedHeader\n\t- 45m → Implementation underway.\n> [!quote] Consistency Before Greatness"
+                "$startedHeader\n\t- 45m → Implementation underway.\n> [!quote] Consistency Before Greatness"
 
     @Test
     fun `session start header is appended to an empty reflection slot`() {
@@ -965,10 +1061,12 @@ class ObsidianNotesTest {
     @Test
     fun `extension nests under its own session even when a sibling session follows`() {
         val content = "Today, 22-11-2026\n\n---\n\n---\n\n" +
-            "- 00:16 → finish the design doc\n\t- 45m → design note\n" +
-            "- 00:30 → clear the inbox\n> [!quote] Consistency Before Greatness"
-        val updated = ObsidianNotes.withExtension(content, "- 00:16 → finish the design doc",
-            "\t- 13m → more design note")
+                "- 00:16 → finish the design doc\n\t- 45m → design note\n" +
+                "- 00:30 → clear the inbox\n> [!quote] Consistency Before Greatness"
+        val updated = ObsidianNotes.withExtension(
+            content, "- 00:16 → finish the design doc",
+            "\t- 13m → more design note"
+        )
 
         val designIdx = updated.indexOf("- 00:16 → finish the design doc")
         val moreIdx = updated.indexOf("\t- 13m → more design note")
@@ -980,8 +1078,10 @@ class ObsidianNotesTest {
 
     @Test
     fun `extension stacks after earlier extensions for the same session`() {
-        val updated = ObsidianNotes.withExtension(sessionNote(), "- 00:16 → finish the design doc",
-            "\t- 13m → Some more refactors done")
+        val updated = ObsidianNotes.withExtension(
+            sessionNote(), "- 00:16 → finish the design doc",
+            "\t- 13m → Some more refactors done"
+        )
 
         val headerIdx = updated.indexOf("- 00:16 → finish the design doc")
         val firstIdx = updated.indexOf("\t- 45m → Implementation underway.")
