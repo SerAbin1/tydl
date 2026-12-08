@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var dailyStatsStore: DailyStatsStore
     private var obsidianSettings by mutableStateOf(TydlSettings.defaults())
     private var showSettings by mutableStateOf(false)
+    private var showQuotes by mutableStateOf(false)
     private var showLogs by mutableStateOf(false)
     private var statsRefresh by mutableStateOf(0)
     private var lastReconcile by mutableStateOf<String?>(null)
@@ -209,10 +210,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TydlTheme {
-                BackHandler(enabled = showLogs || showSettings || earlyEnd || fallback != null) {
+                BackHandler(enabled = showLogs || showSettings || showQuotes || earlyEnd || fallback != null) {
                     when {
                         showLogs -> showLogs = false
                         showSettings -> showSettings = false
+                        showQuotes -> showQuotes = false
                         earlyEnd -> earlyEnd = false
                         fallback != null -> fallback = null
                     }
@@ -231,6 +233,8 @@ class MainActivity : ComponentActivity() {
                             onShare = { shareLogs(logEntries) },
                         )
                     }
+
+                    showQuotes -> QuotesScreen(onBack = { showQuotes = false })
 
                     showSettings -> SettingsScreen(
                         settings = obsidianSettings,
@@ -429,6 +433,7 @@ class MainActivity : ComponentActivity() {
             onAllowDeviceAdmin = ::openDeviceAdminSettings,
             onEndEarly = { earlyEnd = true },
             onOpenSettings = { showSettings = true },
+            onOpenQuotes = { showQuotes = true },
             onDaysWindowChange = { daysWindow = it },
         )
     }
@@ -582,6 +587,7 @@ private fun MainScreen(
     onAllowDeviceAdmin: () -> Unit,
     onEndEarly: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenQuotes: () -> Unit,
     onDaysWindowChange: (Int) -> Unit,
 ) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -655,6 +661,7 @@ private fun MainScreen(
                 )
             }
             TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
+            TextButton(onClick = onOpenQuotes) { Text("💬", color = Tide, fontSize = 20.sp) }
         }
 
         if (statsEnabled) {
