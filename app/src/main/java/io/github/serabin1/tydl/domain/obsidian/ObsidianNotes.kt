@@ -520,19 +520,11 @@ object ObsidianNotes {
     private val extensionMinutesRegex = Regex("""^(\d+)\s*m\b""", RegexOption.IGNORE_CASE)
 
     fun reconstructDayStats(content: String): ReconstructedDayStats {
-        val note = parse(content)
-        val checkedTaskTexts = (note.routineTasks + note.carryOverTasks)
-            .filter { it.checked }
-            .map { taskText(it.text) }
-            .toSet()
-
         val sessions = parseSessions(content)
 
         val taskDoneByHour = linkedMapOf<Int, Int>()
         sessions.forEach { session ->
             if (session.isBreak) return@forEach
-            val reason = taskText(session.reason)
-            if (reason !in checkedTaskTexts) return@forEach
             // Count start and end hour (fixture 4 rule). Same hour counts once.
             val hours = linkedSetOf(session.startHour, session.endHour)
             hours.forEach { hour ->

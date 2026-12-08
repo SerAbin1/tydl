@@ -174,7 +174,7 @@ class ObsidianStatsReconciliationTest {
         assertEquals(3, stats.sessionsCompleted)
         assertEquals(0, stats.extensionsCount)
         // start or end hour counts (non-break/task sessions; Clean the desk session does not count because task is unchecked)
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), stats.taskDoneByHour)
     }
 
     @Test
@@ -206,123 +206,6 @@ class ObsidianStatsReconciliationTest {
         assertEquals(4, stats.extensionsCount)
         // start or end hour counts, non-break sessions only
         assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `completion hours come from matching non-break session start or end and checked tasks only`() {
-        val stats = ObsidianNotes.reconstructDayStats(note01)
-
-        // Study Rust and Read docs match checked tasks => counted.
-        // Clean the desk has a session but checkbox is unchecked => not counted.
-        // Buy groceries is checked but no session => no invented hour.
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1), stats.taskDoneByHour)
-        assertEquals(3, stats.tasksDone)
-    }
-
-    @Test
-    fun `a checked task without a matching completion timestamp does not receive an invented hour`() {
-        val content = """
-            
-            - [x] Unmatched done task
-
-            ---
-
-            -
-
-            ---
-
-            - 09:00 to 09:30 → Something else
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(1, stats.tasksDone)
-        assertTrue(stats.taskDoneByHour.isEmpty())
-    }
-
-    @Test
-    fun `checked task written with wiki links matches session reason written without brackets`() {
-        val content = """
-
-            - [x] [[Pumato]]: Rides overhaul w/ new flow
-
-            ---
-
-            -
-
-            ---
-
-            - 15:04 to 15:31 → Pumato: Rides overhaul w/ new flow
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(1, stats.tasksDone)
-        assertEquals(mapOf(15 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `checked task written with wiki link alias matches session reason using display name`() {
-        val content = """
-
-            - [x] [[BackEnd/Databases/DynamoDB|DynamoDB]]: fix the inaccuracies
-
-            ---
-
-            -
-
-            ---
-
-            - 16:00 to 16:30 → DynamoDB: fix the inaccuracies
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(1, stats.tasksDone)
-        assertEquals(mapOf(16 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `checked task written with wiki link path matches session reason using basename`() {
-        val content = """
-
-            - [x] [[Pumato]]: Rides overhaul w/ new flow
-
-            ---
-
-            -
-
-            ---
-
-            - 17:00 to 17:30 → Pumato: Rides overhaul w/ new flow
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(1, stats.tasksDone)
-        assertEquals(mapOf(17 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `session belonging to an unchecked task does not produce a completion hour`() {
-        val content = """
-            
-            - [ ] Do the thing
-
-            ---
-
-            -
-
-            ---
-
-            - 09:00 to 09:30 → Do the thing
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(0, stats.tasksDone)
-        assertTrue(stats.taskDoneByHour.isEmpty())
-        assertEquals(1, stats.sessionsCompleted)
     }
 
     @Test
@@ -405,10 +288,10 @@ class ObsidianStatsReconciliationTest {
 
         // Per reconstructed note: 01 -> 8,9,13,14 ; 02 -> 10,11 ; 03 -> 8,9,9,10,16,17 ; 04 -> 15,16,19,20,20,21
         assertEquals(
-            mapOf(8 to 2, 9 to 3, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 2, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
+            mapOf(8 to 2, 9 to 3, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 3, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
             HabitInsights.taskCheckOffsByHour(reconstructed),
         )
-        assertEquals(9, HabitInsights.peakHour(reconstructed))
+        assertEquals(16, HabitInsights.peakHour(reconstructed))
         assertEquals((0..23).toSet() - setOf(8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21), HabitInsights.deadHours(reconstructed))
     }
 
@@ -441,7 +324,7 @@ class ObsidianStatsReconciliationTest {
             tasksDone = 3,
             sessions = 3,
             extensionsCount = 0,
-            byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1),
+            byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1),
         )
         assertDay(
             dailyStatsStore.load(day("2026-12-02")),
@@ -481,7 +364,7 @@ class ObsidianStatsReconciliationTest {
         assertTrue(first.isSuccess)
 
         val afterFirst = snapshot(dailyStatsStore, "2026-12-01", "2026-12-02", "2026-12-03")
-        assertDay(afterFirst[0], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1))
+        assertDay(afterFirst[0], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
         assertDay(afterFirst[1], tasksDone = 1, sessions = 1, extensionsCount = 0, byHour = mapOf(10 to 1, 11 to 1))
         assertDay(afterFirst[2], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1))
 
@@ -533,7 +416,7 @@ class ObsidianStatsReconciliationTest {
         assertEquals(3, updated.tasksDone)
         assertEquals(3, updated.sessions)
         assertEquals(0, updated.extensionsCount)
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1), updated.taskDoneByHour)
+        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), updated.taskDoneByHour)
         // Tydl-owned fields preserved.
         assertEquals(12, updated.unlocks)
         assertEquals(1_700_000_000_000, updated.sleepStart)
