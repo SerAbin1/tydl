@@ -381,8 +381,13 @@ object ObsidianNotes {
      * later ones append below, above the closing quote. Existing lines are kept verbatim so a
      * nested session block (extensions, done text) is never flattened.
      */
-    fun withReflection(content: String, text: String): String =
-        withReflectionBullets(content, listOf("- ${text.trim()}"))
+    fun withReflection(content: String, text: String): String {
+        val paragraphs = text.trim().split(Regex("\\n\\s*\\n"))
+            .map { it.trim().replace(Regex("\\s+"), " ") }
+            .filter { it.isNotBlank() }
+        val bullets = if (paragraphs.isEmpty()) listOf("- ") else paragraphs.map { "- $it" }
+        return withReflectionBullets(content, bullets)
+    }
 
     /**
      * Appends a session start header `- HH:MM → reason` to today's REFLECTION slot.

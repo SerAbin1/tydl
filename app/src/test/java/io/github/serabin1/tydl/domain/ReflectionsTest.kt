@@ -38,4 +38,10 @@ class ReflectionsTest {
         assertEquals("Pause (10 min): stretch",
             Reflections.pause(10, "stretch"))
     }
+
+    @Test
+    fun `extension splits paragraphs into separate bullets`() {
+        assertEquals("\t- 45m → first paragraph.\n\t- second paragraph.",
+            Reflections.extension(45, "first paragraph.\n\nsecond paragraph."))
+    }
 }

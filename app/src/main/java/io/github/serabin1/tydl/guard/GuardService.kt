@@ -880,7 +880,11 @@ class GuardService : Service() {
         scope.launch(Dispatchers.IO) {
             val startedHeader = Reflections.session(session.startedAt, session.reason)
             val endedHeader = Reflections.sessionTime(session.startedAt, endedAt, session.reason)
-            val doneBullet = "\t- ${reflection.trim()}"
+            val paragraphs = reflection.trim().split(Regex("\\n\\s*\\n"))
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotBlank() }
+            val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
+                .ifBlank { "\t- " }
             val done = noteWriteMutex.withLock {
                 vault.appendSessionDone(startedHeader, endedHeader, doneBullet)
             }

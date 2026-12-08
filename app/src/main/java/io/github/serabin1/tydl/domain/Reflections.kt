@@ -28,9 +28,17 @@ object Reflections {
     fun session(startedAt: Long, reason: String, zone: ZoneId = ZoneId.systemDefault()): String =
         "- ${timeOf(startedAt, zone)} → ${reason.trim()}"
 
-    /** Records added time together with the extension note: `\t- Nm → note`. */
-    fun extension(minutes: Int, reason: String): String =
-        "\t- ${minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)}m → ${reason.trim()}"
+    /** Records added time together with the extension note: `\t- Nm → note`. Paragraphs become separate bullets. */
+    fun extension(minutes: Int, reason: String): String {
+        val mins = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+        val paragraphs = reason.trim().split(Regex("\\n\\s*\\n"))
+            .map { it.trim().replace(Regex("\\s+"), " ") }
+            .filter { it.isNotBlank() }
+        if (paragraphs.isEmpty()) return "\t- ${mins}m →"
+        val first = "\t- ${mins}m → ${paragraphs.first()}"
+        val rest = paragraphs.drop(1).map { "\t- $it" }
+        return (listOf(first) + rest).joinToString("\n")
+    }
 
     /** The session header rewritten when the session ends: `- HH:MM to HH:MM → reason`. */
     fun sessionTime(startedAt: Long, endedAt: Long, reason: String,
