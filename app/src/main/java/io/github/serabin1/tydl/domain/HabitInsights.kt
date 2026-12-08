@@ -5,6 +5,8 @@ data class HabitGraphBars(
     val peakLabel: String,
     val deadLabel: String,
     val hasCheckOffs: Boolean,
+    val peakReason: String? = null,
+    val deadReason: String? = null,
 )
 
 /**
@@ -22,11 +24,17 @@ object HabitInsights {
      */
     fun habitGraphBars(days: List<DailyStats>): HabitGraphBars {
         val peak = peakHour(days)
-        val dead = deadHourRange(deadHours(days))
+        val dead = deadHours(days)
+        val deadRange = deadHourRange(dead)
+        val totals = taskCheckOffsByHour(days)
+        val peakCount = peak?.let { totals[it] ?: 0 } ?: 0
+        val dayCount = days.size
         return HabitGraphBars(
             peakLabel = peak?.let { "${it.toString().padStart(2, '0')}:00" } ?: "No check-offs yet",
-            deadLabel = dead.ifEmpty { "None" },
+            deadLabel = deadRange.ifEmpty { "None" },
             hasCheckOffs = peak != null,
+            peakReason = peak?.let { "Most tasks completed ($peakCount) during ${it.toString().padStart(2, '0')}:00 across $dayCount days." },
+            deadReason = if (dead.isEmpty()) null else "No task check-offs during $deadRange across $dayCount days.",
         )
     }
 
