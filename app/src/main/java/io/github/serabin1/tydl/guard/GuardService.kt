@@ -19,7 +19,6 @@ import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.Behind
 import io.github.serabin1.tydl.domain.DaySummary
 import io.github.serabin1.tydl.domain.DoneOutcome
-import io.github.serabin1.tydl.domain.GoodCall
 import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptPlanner
@@ -271,16 +270,18 @@ class GuardService : Service() {
 
     /**
      * v3.0.0 reminders, all derived from stored stats: behind-at-time, dead-slot reminders,
-     * good-call recognition and the end-of-day summary. Re-evaluated on every event so the wake
+     * and the end-of-day summary. Re-evaluated on every event so the wake
      * the clock just delivered is the moment the reminders are decided on.
      */
     private fun checkReminders() {
-        val settings = settingsStore.load() ?: return
+        val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled) return
         val nowMs = now()
 
-        // Behind-at-time: the wall-clock hour moved on; compare this hour with yesterday.
-        if (settings.behindScheduleEnabled) {
+        val nonTaskSession = state.session?.reason?.startsWith("Break:", ignoreCase = true) == true
+
+        // Behind-at-time: only on a non-task session, when the wall-clock hour moved on.
+        if (settings.behindScheduleEnabled && nonTaskSession) {
             dailyStatsStore.flush()
             val hour = currentWallClockHour(nowMs)
             val dayKey = TydlDay.key(nowMs, settings.rolloverHour).value
@@ -297,32 +298,13 @@ class GuardService : Service() {
             }
         }
 
-        // Dead-slot reminders: hours with no task check-off over the habit window.
-        if (settings.deadSlotsEnabled) checkDeadSlots()
-
-        // Good-call recognition: a task session started inside a dead hour.
-        val task = state.selectedTask
-        if (settings.goodCallEnabled && task != null) {
-            val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, nowMs))
-            val session = state.session
-            val sessionHour = session?.startedAt?.let { currentWallClockHour(it) } ?: -1
-            if (GoodCall.recognize(taskSession = true, deadHours = deadHours, hour = sessionHour)) {
-                TydlLog.i(LogTag.GOOD_CALL, "good call: task session started in dead hour=$sessionHour")
-                GuardNotifications.reminder(
-                    this,
-                    title = "Good call",
-                    text = "Task session started inside a dead hour (${HabitInsights.deadHourRange(deadHours)}).",
-                )
-            }
-        }
-
-        // End-of-day summary, fired once per Tydl day on rollover.
-        maybeFireDaySummary()
+        // Dead-slot reminders: only on a non-task session, for fresh dead hours.
+        if (settings.deadSlotsEnabled && nonTaskSession) checkDeadSlots()
     }
 
     /** v3.0.0: hours with zero task check-offs over the habit window, reminded about once each. */
     private fun checkDeadSlots() {
-        val settings = settingsStore.load() ?: return
+        val settings = settingsStore.load()
         if (!settings.deadSlotsEnabled) return
         val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, now()))
         if (deadHours.isEmpty()) return
@@ -340,7 +322,7 @@ class GuardService : Service() {
 
     /** v3.0.0: end-of-day summary comparing today with yesterday, once per Tydl day. */
     private fun maybeFireDaySummary() {
-        val settings = settingsStore.load() ?: return
+        val settings = settingsStore.load()
         if (!settings.endOfDaySummaryEnabled) return
         dailyStatsStore.flush()
         val dayKey = TydlDay.key(now(), settings.rolloverHour).value
@@ -464,6 +446,7 @@ class GuardService : Service() {
         if (prefs.getString("last_rollover_day", "") != todayKey) {
             scope.launch(Dispatchers.IO) { ensureRollover("daily rollover") }
             prefs.edit().putString("last_rollover_day", todayKey).apply()
+            maybeFireDaySummary()
         }
     }
 
