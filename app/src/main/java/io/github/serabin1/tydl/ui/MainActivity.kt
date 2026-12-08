@@ -1519,7 +1519,7 @@ private fun SettingsScreen(
             )
             Column {
                 Text("Quotes", style = MaterialTheme.typography.bodyMedium, color = Foam)
-                Text("Show a quote on the main screen", style = MaterialTheme.typography.bodySmall, color = Mist)
+                Text("Sends a random quote notification when a break session starts", style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
         Spacer(Modifier.height(8.dp))
