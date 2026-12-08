@@ -1216,8 +1216,6 @@ private fun DaysWindowToggle(
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
         ToggleSegment(label = "7d", selected = selected == 7, onClick = { onSelect(7) })
-        Spacer(Modifier.width(4.dp))
-        ToggleSegment(label = "14d", selected = selected == 14, onClick = { onSelect(14) })
     }
 }
 
@@ -1231,8 +1229,6 @@ private fun StatsRetentionToggle(
         ToggleSegment(label = "Off", selected = selected == null, onClick = { onSelect(null) })
         Spacer(Modifier.width(4.dp))
         ToggleSegment(label = "7d", selected = selected == 7, onClick = { onSelect(7) })
-        Spacer(Modifier.width(4.dp))
-        ToggleSegment(label = "14d", selected = selected == 14, onClick = { onSelect(14) })
     }
 }
 

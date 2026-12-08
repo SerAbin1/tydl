@@ -1064,8 +1064,8 @@ class GuardService : Service() {
         private const val MAX_UNLOCK_ATTEMPTS = 3
         private const val KEYGUARD_POLL_INTERVAL_MS = 500L
         private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
-        /** The habit window for dead-slot analysis and the habit graph: 14 days. */
-        private const val HABIT_WINDOW_DAYS = 14
+        /** The habit window for dead-slot analysis and the habit graph: 7 days. */
+        private const val HABIT_WINDOW_DAYS = 7
 
         fun start(context: Context) {
             send(context, Intent(context, GuardService::class.java))
