@@ -202,7 +202,6 @@ class GuardService : Service() {
             GuardNotifications.guard(this, state),
         )
         TydlLog.i(LogTag.SERVICE, "foreground started")
-        pruneDailyStats()
         startDeadlineLoop()
         checkReminders()
     }
@@ -336,7 +335,6 @@ class GuardService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A plain start (app open, boot, sticky restart) is also a rollover trigger.
-        if (intent?.action == null) pruneDailyStats()
         val command = intent ?: return START_STICKY
         when (command.action) {
             ACTION_START -> {
@@ -1029,6 +1027,7 @@ class GuardService : Service() {
             "rollover ($reason): ${snapshot.result.describe()} " +
                 "(today=${snapshot.fileName ?: "none"}, ${System.currentTimeMillis() - started}ms)",
         )
+        pruneDailyStats()
         return snapshot
     }
 
