@@ -65,9 +65,8 @@ fun DoneScreen(
     ) {
         Spacer(Modifier.height(48.dp))
         Text(
-            text = if (askFinish) "DID YOU FINISH IT?" else "HOW DID IT GO?",
+            text = if (askFinish) "Did you finish it?" else "How did it go?",
             style = MaterialTheme.typography.labelLarge,
-            letterSpacing = 6.sp,
             color = Tide,
         )
         Spacer(Modifier.height(20.dp))

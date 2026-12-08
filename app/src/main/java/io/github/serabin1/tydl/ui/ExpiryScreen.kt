@@ -83,9 +83,8 @@ fun ExpiryScreen(
         ) {
             Spacer(Modifier.height(56.dp))
             Text(
-                text = "TIME'S UP",
+                text = "Time's up",
                 style = MaterialTheme.typography.labelLarge,
-                letterSpacing = 6.sp,
                 color = Tide,
             )
             Spacer(Modifier.height(20.dp))
