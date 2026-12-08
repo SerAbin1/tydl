@@ -281,6 +281,7 @@ class GuardService : Service() {
 
         // Behind-at-time: the wall-clock hour moved on; compare this hour with yesterday.
         if (settings.behindScheduleEnabled) {
+            dailyStatsStore.flush()
             val hour = currentWallClockHour(nowMs)
             val dayKey = TydlDay.key(nowMs, settings.rolloverHour).value
             if (dayKey != behindCheckedDayKey || hour != behindCheckedHour) {
@@ -341,6 +342,7 @@ class GuardService : Service() {
     private fun maybeFireDaySummary() {
         val settings = settingsStore.load() ?: return
         if (!settings.endOfDaySummaryEnabled) return
+        dailyStatsStore.flush()
         val dayKey = TydlDay.key(now(), settings.rolloverHour).value
         if (dayKey == lastSummaryDayKey) return
         lastSummaryDayKey = dayKey
