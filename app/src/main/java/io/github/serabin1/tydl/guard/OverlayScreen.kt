@@ -13,8 +13,6 @@ sealed interface OverlayScreen {
 
     data class Tasks(
         val tasks: List<Task>,
-        val todayDone: Int?,
-        val yesterdayDone: Int?,
         val randomEnabled: Boolean,
     ) : OverlayScreen
 

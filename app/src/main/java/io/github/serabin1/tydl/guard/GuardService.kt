@@ -100,12 +100,6 @@ class GuardService : Service() {
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
-    /** Checked routine tasks in today's note (note is the record of truth); computed in loadSuggestedTasks. */
-    private var todayFinishedCount: Int = 0
-
-    /** Checked routine tasks in yesterday's note, or null when no readable note exists. */
-    private var yesterdayFinishedCount: Int? = null
-
     /** The template quote, read once; the template is a single file. */
     private var templateQuote: String? = null
     private var templateQuoteLoaded = false
@@ -621,8 +615,6 @@ class GuardService : Service() {
     }
 
     private fun loadSuggestedTasks(snapshot: RolloverSnapshot): List<Task> {
-        todayFinishedCount = 0
-        yesterdayFinishedCount = null
         randomPool = emptyList()
         val content = snapshot.content ?: run {
             TydlLog.i(LogTag.TASKS, "no today note (result=${snapshot.result})")
@@ -643,13 +635,6 @@ class GuardService : Service() {
             gate,
             randomCandidateIndex = randomIndex,
         )
-        todayFinishedCount = note.routineTasks.count { it.checked }
-        val statsEnabled = settings.dailyStatsEnabled
-        yesterdayFinishedCount = if (statsEnabled) {
-            val yesterdayKey = TydlDay.previousKey(now(), settings.rolloverHour)
-            dailyStatsStore.load(yesterdayKey).tasksDone
-        } else null
-
         TydlLog.i(
             LogTag.TASKS,
             "${suggestions.size} suggestions from $today gate=${vault.taskGate()}",
@@ -694,18 +679,13 @@ class GuardService : Service() {
         suggestedTasks = emptyList()
         randomPool = emptyList()
         pendingTask = null
-        todayFinishedCount = 0
-        yesterdayFinishedCount = null
     }
 
     private fun showTasks(tasks: List<Task>) {
         val settings = settingsStore.load()
-        val statsEnabled = settings.dailyStatsEnabled
         overlays.show(
             OverlayScreen.Tasks(
                 tasks = tasks,
-                todayDone = if (statsEnabled) todayFinishedCount else null,
-                yesterdayDone = if (statsEnabled) yesterdayFinishedCount else null,
                 randomEnabled = settings.randomButtonEnabled,
             )
         )
@@ -729,8 +709,6 @@ class GuardService : Service() {
         when (screen) {
             is OverlayScreen.Tasks -> TasksScreen(
                 tasks = screen.tasks,
-                todayTasksDone = screen.todayDone,
-                yesterdayTasksDone = screen.yesterdayDone,
                 onRandom = if (screen.randomEnabled) {
                     {
                         ObsidianNotes.randomTasks(
