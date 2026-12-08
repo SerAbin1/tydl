@@ -32,6 +32,7 @@ data class TydlSettings(
     val endOfDaySummaryEnabled: Boolean = DEFAULT_END_OF_DAY_SUMMARY,
     val streakEnabled: Boolean = DEFAULT_STREAK,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
+    val quotesEnabled: Boolean = DEFAULT_QUOTES,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -52,6 +53,7 @@ data class TydlSettings(
         const val DEFAULT_END_OF_DAY_SUMMARY = true
         const val DEFAULT_STREAK = true
         const val DEFAULT_HABIT_GRAPH = true
+        const val DEFAULT_QUOTES = true
 
         fun defaults() = TydlSettings()
     }
@@ -93,6 +95,7 @@ class TydlSettingsStore(context: Context) {
         endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
         streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
         habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
+        quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
     )
 
     fun save(settings: TydlSettings) {
@@ -117,6 +120,7 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_END_OF_DAY_SUMMARY, settings.endOfDaySummaryEnabled)
             putBoolean(KEY_STREAK, settings.streakEnabled)
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
+            putBoolean(KEY_QUOTES, settings.quotesEnabled)
         }.apply()
     }
 
@@ -142,5 +146,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_END_OF_DAY_SUMMARY = "end_of_day_summary"
         const val KEY_STREAK = "streak"
         const val KEY_HABIT_GRAPH = "habit_graph"
+        const val KEY_QUOTES = "quotes"
     }
 }

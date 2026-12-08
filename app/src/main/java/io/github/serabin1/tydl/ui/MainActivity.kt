@@ -254,6 +254,7 @@ class MainActivity : ComponentActivity() {
                         batteryExempt = batteryExempt,
                         onAllowBattery = ::requestBatteryExemption,
                         onTestUnlock = { GuardService.simulateUnlock(this) },
+                        onOpenQuotes = { showQuotes = true },
                     )
 
                     earlyEnd -> {
@@ -433,7 +434,6 @@ class MainActivity : ComponentActivity() {
             onAllowDeviceAdmin = ::openDeviceAdminSettings,
             onEndEarly = { earlyEnd = true },
             onOpenSettings = { showSettings = true },
-            onOpenQuotes = { showQuotes = true },
             onDaysWindowChange = { daysWindow = it },
         )
     }
@@ -587,7 +587,6 @@ private fun MainScreen(
     onAllowDeviceAdmin: () -> Unit,
     onEndEarly: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenQuotes: () -> Unit,
     onDaysWindowChange: (Int) -> Unit,
 ) {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -661,7 +660,6 @@ private fun MainScreen(
                 )
             }
             TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
-            TextButton(onClick = onOpenQuotes) { Text("💬", color = Tide, fontSize = 20.sp) }
         }
 
         if (statsEnabled) {
@@ -1272,6 +1270,7 @@ private fun SettingsScreen(
     batteryExempt: Boolean,
     onAllowBattery: () -> Unit,
     onTestUnlock: () -> Unit,
+    onOpenQuotes: () -> Unit,
 ) {
     var radiusText by remember { mutableStateOf(settings.radiusMeters.toString()) }
 
@@ -1508,6 +1507,24 @@ private fun SettingsScreen(
                 Text("Summary on rollover: today vs yesterday", style = MaterialTheme.typography.bodySmall, color = Mist)
             }
         }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = settings.quotesEnabled,
+                onCheckedChange = { onSettingsChange(settings.copy(quotesEnabled = it)) },
+            )
+            Column {
+                Text("Quotes", style = MaterialTheme.typography.bodyMedium, color = Foam)
+                Text("Show a quote on the main screen", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onOpenQuotes) { Text("Manage quotes", color = Tide) }
+
         Spacer(Modifier.height(8.dp))
 
         Text("HABIT INSIGHTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
