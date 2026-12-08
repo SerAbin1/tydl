@@ -262,6 +262,48 @@ class ObsidianStatsReconciliationTest {
     }
 
     @Test
+    fun `checked task written with wiki link alias matches session reason using display name`() {
+        val content = """
+
+            - [x] [[BackEnd/Databases/DynamoDB|DynamoDB]]: fix the inaccuracies
+
+            ---
+
+            -
+
+            ---
+
+            - 16:00 to 16:30 → DynamoDB: fix the inaccuracies
+        """.trimIndent()
+
+        val stats = ObsidianNotes.reconstructDayStats(content)
+
+        assertEquals(1, stats.tasksDone)
+        assertEquals(mapOf(16 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `checked task written with wiki link path matches session reason using basename`() {
+        val content = """
+
+            - [x] [[Pumato]]: Rides overhaul w/ new flow
+
+            ---
+
+            -
+
+            ---
+
+            - 17:00 to 17:30 → Pumato: Rides overhaul w/ new flow
+        """.trimIndent()
+
+        val stats = ObsidianNotes.reconstructDayStats(content)
+
+        assertEquals(1, stats.tasksDone)
+        assertEquals(mapOf(17 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
     fun `session belonging to an unchecked task does not produce a completion hour`() {
         val content = """
             
