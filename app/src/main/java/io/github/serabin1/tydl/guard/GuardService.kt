@@ -873,7 +873,8 @@ class GuardService : Service() {
         val session = state.session ?: state.completedSession ?: return
         val endedAt = now()
         val actualMinutes = session.elapsedMinutes(endedAt)
-        if (settingsStore.load().dailyStatsEnabled) {
+        val isBreak = session.reason.startsWith("Break:", ignoreCase = true)
+        if (settingsStore.load().dailyStatsEnabled && !isBreak) {
             dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
             dailyStatsStore.flush()
         }

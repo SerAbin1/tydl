@@ -539,7 +539,7 @@ object ObsidianNotes {
             sessionsCompleted = sessions.size,
             extensionsCount = sessions.sumOf { it.extensionCount },
             extensionsMinutes = sessions.sumOf { it.extensionMinutes },
-            totalMinutes = sessions.sumOf { it.durationMinutes },
+            totalMinutes = sessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
             taskDoneByHour = taskDoneByHour.toSortedMap(),
         )
     }

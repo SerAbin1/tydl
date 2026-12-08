@@ -754,4 +754,26 @@ class ObsidianStatsReconciliationTest {
 
         override fun filenameFormat(): String = format
     }
+    @Test
+    fun `break sessions are excluded from total focus minutes`() {
+        val content = """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 10:00 to 10:30 → Break: Rest
+            - 11:00 to 11:15 → Study Rust
+        """.trimIndent()
+
+        val stats = ObsidianNotes.reconstructDayStats(content)
+
+        assertEquals(15, stats.totalMinutes)
+        assertEquals(2, stats.sessionsCompleted)
+    }
+
 }
