@@ -241,6 +241,27 @@ class ObsidianStatsReconciliationTest {
     }
 
     @Test
+    fun `checked task written with wiki links matches session reason written without brackets`() {
+        val content = """
+
+            - [x] [[Pumato]]: Rides overhaul w/ new flow
+
+            ---
+
+            -
+
+            ---
+
+            - 15:04 to 15:31 → Pumato: Rides overhaul w/ new flow
+        """.trimIndent()
+
+        val stats = ObsidianNotes.reconstructDayStats(content)
+
+        assertEquals(1, stats.tasksDone)
+        assertEquals(mapOf(15 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
     fun `session belonging to an unchecked task does not produce a completion hour`() {
         val content = """
             

@@ -278,8 +278,10 @@ object ObsidianNotes {
         return null
     }
 
-    /** The exact form a reason takes when it is written as a task line, used for later matching. */
-    fun taskText(text: String): String = text.trim().replace(whitespaceRegex, " ")
+    /** The exact form a reason takes when it is written as a task line, used for later matching. Wiki-link brackets are stripped so a checked task written as `[[Pumato]]: ...` matches a session reason written as `Pumato: ...`. */
+    fun taskText(text: String): String = text.trim()
+        .replace(Regex("""\[\[([^]]+)]]"""), "$1")
+        .replace(whitespaceRegex, " ")
 
     /**
      * The task a session remembers so its done screen can offer to check it off. A task picked
