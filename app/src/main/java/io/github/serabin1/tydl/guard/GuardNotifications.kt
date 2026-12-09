@@ -110,7 +110,7 @@ object GuardNotifications {
             .notify(ID_ALERT, alert(context, title, text, MainActivity::class.java))
     }
 
-    /** A v3.0.0 productivity/habit reminder: idle, behind, dead slot or day summary. */
+    /** A v3.0.0 productivity/habit reminder: idle, dead slot or day summary. */
     fun reminder(context: Context, title: String, text: String) {
         context.getSystemService(NotificationManager::class.java)
             .notify(ID_REMINDER, alert(context, title, text, MainActivity::class.java, EXTRA_SHOW_REMINDER))

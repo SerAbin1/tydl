@@ -26,7 +26,6 @@ data class TydlSettings(
     /** Rolling daily-stats retention in Tydl days (7 or 14); null/off keeps all history. */
     val dailyStatsRetentionDays: Int? = DEFAULT_DAILY_STATS_RETENTION_DAYS,
     // v3.0.0 productivity reminders and habit insights, each individually toggleable.
-    val behindScheduleEnabled: Boolean = DEFAULT_BEHIND_SCHEDULE,
     val deadSlotsEnabled: Boolean = DEFAULT_DEAD_SLOTS,
     val goodCallEnabled: Boolean = DEFAULT_GOOD_CALL,
     val endOfDaySummaryEnabled: Boolean = DEFAULT_END_OF_DAY_SUMMARY,
@@ -47,7 +46,6 @@ data class TydlSettings(
         val DEFAULT_DAILY_STATS_RETENTION_DAYS: Int? = null
 
         // v3.0.0: productivity reminders and habit insights, individually toggleable.
-        const val DEFAULT_BEHIND_SCHEDULE = true
         const val DEFAULT_DEAD_SLOTS = true
         const val DEFAULT_GOOD_CALL = true
         const val DEFAULT_END_OF_DAY_SUMMARY = true
@@ -89,7 +87,6 @@ class TydlSettingsStore(context: Context) {
         } else {
             null
         },
-        behindScheduleEnabled = prefs.getBoolean(KEY_BEHIND_SCHEDULE, TydlSettings.DEFAULT_BEHIND_SCHEDULE),
         deadSlotsEnabled = prefs.getBoolean(KEY_DEAD_SLOTS, TydlSettings.DEFAULT_DEAD_SLOTS),
         goodCallEnabled = prefs.getBoolean(KEY_GOOD_CALL, TydlSettings.DEFAULT_GOOD_CALL),
         endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
@@ -114,7 +111,6 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_SLEEP, settings.sleepTrackingEnabled)
             putInt(KEY_RETENTION_DAYS, settings.dailyStatsRetentionDays ?: 0)
             remove(KEY_AUTO_DELETE_WEEKEND_DAY) // migrated on load; never re-applied after save
-            putBoolean(KEY_BEHIND_SCHEDULE, settings.behindScheduleEnabled)
             putBoolean(KEY_DEAD_SLOTS, settings.deadSlotsEnabled)
             putBoolean(KEY_GOOD_CALL, settings.goodCallEnabled)
             putBoolean(KEY_END_OF_DAY_SUMMARY, settings.endOfDaySummaryEnabled)
@@ -140,7 +136,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_SLEEP = "sleep_tracking"
         const val KEY_RETENTION_DAYS = "daily_stats_retention_days"
         const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day" // legacy, read for migration only
-        const val KEY_BEHIND_SCHEDULE = "behind_schedule"
         const val KEY_DEAD_SLOTS = "dead_slots"
         const val KEY_GOOD_CALL = "good_call"
         const val KEY_END_OF_DAY_SUMMARY = "end_of_day_summary"

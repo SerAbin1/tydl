@@ -197,7 +197,6 @@ private fun tagColor(tag: LogTag): Color = when (tag) {
     LogTag.UNLOCK -> Mist
     LogTag.SERVICE -> Mist
     LogTag.APP -> Mist
-    LogTag.BEHIND -> Mist
     LogTag.DEAD_SLOT -> Mist
     LogTag.GOOD_CALL -> Tide
     LogTag.SUMMARY -> Mist

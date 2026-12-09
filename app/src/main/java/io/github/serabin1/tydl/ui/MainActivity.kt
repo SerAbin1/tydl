@@ -1468,20 +1468,6 @@ private fun SettingsScreen(
         Text("PRODUCTIVITY REMINDERS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
         Spacer(Modifier.height(8.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = settings.behindScheduleEnabled,
-                onCheckedChange = { onSettingsChange(settings.copy(behindScheduleEnabled = it)) },
-            )
-            Column {
-                Text("Behind at this time", style = MaterialTheme.typography.bodyMedium, color = Foam)
-                Text("Fires when the hour's task check-offs fall behind yesterday", style = MaterialTheme.typography.bodySmall, color = Mist)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

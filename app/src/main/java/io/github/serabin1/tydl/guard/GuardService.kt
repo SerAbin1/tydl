@@ -17,7 +17,6 @@ import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
-import io.github.serabin1.tydl.domain.Behind
 import io.github.serabin1.tydl.domain.DaySummary
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.HabitInsights
@@ -108,10 +107,6 @@ class GuardService : Service() {
     private lateinit var rollover: DailyNoteRollover
 
     // v3.0.0 productivity reminders and habit insights state.
-    /** v3.0.0 behind-at-time schedule cursor: last wall-clock hour checked and its day key. */
-    private var behindCheckedDayKey: String? = null
-    private var behindCheckedHour: Int = -1
-
     /** v3.0.0 dead hours already reminded about, so each is reported once. */
     private val deadSlotNotifiedHours: MutableSet<Int> = mutableSetOf()
 
@@ -244,7 +239,7 @@ class GuardService : Service() {
 
     /**
      * The next v3.0.0 reminder instant worth waking for, or null when none is pending. The wake
-     * clock carries the behind-at-time hour boundary alongside the guard's own session deadline;
+     * clock carries the guard's own session deadline;
      * whichever comes first wins.
      */
     private fun nextReminderWake(): Long? {
@@ -255,15 +250,11 @@ class GuardService : Service() {
         fun earlier(candidate: Long?) {
             if (candidate != null && (wake == null || candidate < wake!!)) wake = candidate
         }
-        if (settings.behindScheduleEnabled) {
-            val hourMs = 3_600_000L
-            earlier((nowMs / hourMs + 1) * hourMs)
-        }
         return wake
     }
 
     /**
-     * v3.0.0 reminders, all derived from stored stats: behind-at-time, dead-slot reminders,
+     * v3.0.0 reminders, all derived from stored stats: dead-slot reminders,
      * and the end-of-day summary. Re-evaluated on every event so the wake
      * the clock just delivered is the moment the reminders are decided on.
      */
@@ -273,19 +264,6 @@ class GuardService : Service() {
         val nowMs = now()
 
         val nonTaskSession = state.session?.isBreakSession == true
-
-        // Behind-at-time: only on a non-task session, when the wall-clock hour moved on.
-        if (settings.behindScheduleEnabled && nonTaskSession) {
-            dailyStatsStore.flush()
-            val hour = currentWallClockHour(nowMs)
-            val todayStats = dailyStatsStore.load(TydlDay.key(nowMs, settings.rolloverHour))
-            val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(nowMs, settings.rolloverHour))
-            val behind = Behind.check(hour = hour, today = todayStats, yesterday = yesterdayStats)
-            if (behind != null) {
-                TydlLog.i(LogTag.BEHIND, "behind at ${behind.hour}:00 yesterday=${behind.yesterdayTasks} today=${behind.todayTasks}")
-                GuardNotifications.reminder(this, title = "Behind", text = Behind.message(behind))
-            }
-        }
 
         // Dead-slot reminders: only on a non-task session, for fresh dead hours.
         if (settings.deadSlotsEnabled && nonTaskSession) checkDeadSlots()
