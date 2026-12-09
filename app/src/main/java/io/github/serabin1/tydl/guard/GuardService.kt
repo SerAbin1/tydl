@@ -275,9 +275,12 @@ class GuardService : Service() {
         if (!settings.deadSlotsEnabled) return
         val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, now()))
         if (deadHours.isEmpty()) return
+        // Only nudge when the user is currently inside one of their dead hours.
+        if (!deadHours.contains(currentWallClockHour(now()))) return
         val fresh = deadHours.filterNot { it in deadSlotNotifiedHours }
-        if (fresh.isEmpty()) return
-        fresh.forEach { deadSlotNotifiedHours.add(it) }
+        // The current hour must be fresh for us to notify now.
+        if (currentWallClockHour(now()) !in fresh) return
+        deadSlotNotifiedHours.add(currentWallClockHour(now()))
         val range = HabitInsights.deadHourRange(deadHours)
         TydlLog.i(LogTag.DEAD_SLOT, "dead hours: $range")
         GuardNotifications.reminder(
