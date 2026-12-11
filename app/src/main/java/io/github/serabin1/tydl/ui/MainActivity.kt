@@ -46,7 +46,7 @@ import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
-import io.github.serabin1.tydl.guard.GuardService
+import io.github.serabin1.tydl.guard.GuardActions
 import io.github.serabin1.tydl.guard.LockAdminReceiver
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         TydlLog.init(applicationContext)
         TydlLog.i(LogTag.APP, "app opened")
-        GuardService.start(this)
+        GuardActions.start(this)
         obsidianVault = ObsidianVault(this)
         settingsStore = TydlSettingsStore(this)
         obsidianSettings = settingsStore.load()
@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                         },
                         batteryExempt = batteryExempt,
                         onAllowBattery = ::requestBatteryExemption,
-                        onTestUnlock = { GuardService.simulateUnlock(this) },
+                        onTestUnlock = { GuardActions.simulateUnlock(this) },
                         onOpenQuotes = { showQuotes = true },
                     )
 
@@ -191,19 +191,19 @@ class MainActivity : ComponentActivity() {
                                 session = session,
                                 task = guardState.selectedTask?.raw,
                                 onStartAnother = { reflection ->
-                                    GuardService.appendSessionDone(this, reflection)
-                                    GuardService.end(this)
-                                    GuardService.simulateUnlock(this)
+                                    GuardActions.appendSessionDone(this, reflection)
+                                    GuardActions.end(this)
+                                    GuardActions.simulateUnlock(this)
                                     earlyEnd = false
                                     refresh()
                                 },
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@EarlyEndScreen
-                                    GuardService.completeTask(this)
+                                    GuardActions.completeTask(this)
                                 },
                                 onDone = { reflection ->
-                                    GuardService.appendSessionDone(this, reflection)
-                                    GuardService.endAndLock(this)
+                                    GuardActions.appendSessionDone(this, reflection)
+                                    GuardActions.endAndLock(this)
                                     earlyEnd = false
                                     refresh()
                                 },
@@ -214,9 +214,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    fallback == GuardService.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
+                    fallback == GuardActions.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
                         onStart = { reason, minutes, addAsTask, lockIn ->
-                            GuardService.startSession(
+                            GuardActions.startSession(
                                 this,
                                 reason,
                                 minutes,
@@ -229,7 +229,7 @@ class MainActivity : ComponentActivity() {
                     onBack = { fallback = null },
                 )
 
-                    fallback == GuardService.EXTRA_SHOW_EXPIRY -> {
+                    fallback == GuardActions.EXTRA_SHOW_EXPIRY -> {
                         val completed = guardState.completedSession
                         val session = guardState.session
                         when {
@@ -238,12 +238,12 @@ class MainActivity : ComponentActivity() {
                                 task = guardState.selectedTask?.raw,
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@DoneScreen
-                                    GuardService.completeTask(this)
+                                    GuardActions.completeTask(this)
                                 },
                                 onDone = { reflection ->
-                                    GuardService.appendSessionDone(this, reflection)
-                                    GuardService.end(this)
-                                    GuardService.simulateUnlock(this)
+                                    GuardActions.appendSessionDone(this, reflection)
+                                    GuardActions.end(this)
+                                    GuardActions.simulateUnlock(this)
                                     fallback = null
                                     refresh()
                                 },
@@ -257,23 +257,23 @@ class MainActivity : ComponentActivity() {
                                 task = guardState.selectedTask?.raw,
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@ExpiryScreen
-                                    GuardService.completeTask(this)
+                                    GuardActions.completeTask(this)
                                 },
                                 onDone = { reflection ->
-                                    GuardService.appendSessionDone(this, reflection)
-                                    GuardService.endAndLock(this)
+                                    GuardActions.appendSessionDone(this, reflection)
+                                    GuardActions.endAndLock(this)
                                     fallback = null
                                     refresh()
                                 },
                                 onStartAnother = { reflection ->
-                                    GuardService.appendSessionDone(this, reflection)
-                                    GuardService.end(this)
-                                    GuardService.simulateUnlock(this)
+                                    GuardActions.appendSessionDone(this, reflection)
+                                    GuardActions.end(this)
+                                    GuardActions.simulateUnlock(this)
                                     fallback = null
                                     refresh()
                                 },
                                 onExtend = { reason, minutes ->
-                                    GuardService.extend(this, reason, minutes)
+                                    GuardActions.extend(this, reason, minutes)
                                     fallback = null
                                     refresh()
                                 },
@@ -299,10 +299,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fallbackFrom(intent: Intent?): String? = when {
-        intent?.getBooleanExtra(GuardService.EXTRA_SHOW_REASON_TIME, false) == true ->
-            GuardService.EXTRA_SHOW_REASON_TIME
-        intent?.getBooleanExtra(GuardService.EXTRA_SHOW_EXPIRY, false) == true ->
-            GuardService.EXTRA_SHOW_EXPIRY
+        intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_REASON_TIME, false) == true ->
+            GuardActions.EXTRA_SHOW_REASON_TIME
+        intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_EXPIRY, false) == true ->
+            GuardActions.EXTRA_SHOW_EXPIRY
         else -> null
     }
 
@@ -344,12 +344,12 @@ class MainActivity : ComponentActivity() {
             statsEnabled = obsidianSettings.dailyStatsEnabled,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             onPause = { minutes, reason ->
-                GuardService.pause(this, minutes)
-                GuardService.appendReflection(this, Reflections.pause(minutes, reason))
+                GuardActions.pause(this, minutes)
+                GuardActions.appendReflection(this, Reflections.pause(minutes, reason))
                 refresh()
             },
             onResume = {
-                GuardService.resume(this)
+                GuardActions.resume(this)
                 refresh()
             },
             onAllowOverlay = ::openOverlaySettings,
@@ -467,7 +467,7 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(intent, "Share Tydl logs"))
     }
 
-    private fun isGuardRunning(): Boolean = GuardService.isRunning()
+    private fun isGuardRunning(): Boolean = GuardActions.isRunning()
 
     private fun openOverlaySettings() {
         startActivity(

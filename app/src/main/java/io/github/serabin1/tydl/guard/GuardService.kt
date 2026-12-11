@@ -17,26 +17,17 @@ import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
-import io.github.serabin1.tydl.domain.DaySummary
-import io.github.serabin1.tydl.domain.DoneOutcome
-import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptPlanner
 import io.github.serabin1.tydl.domain.PromptScreen
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
-import io.github.serabin1.tydl.domain.NoteCache
 import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.domain.GuardState
-import io.github.serabin1.tydl.domain.QuickPause
-import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.SleepTracker
-import io.github.serabin1.tydl.domain.Streak
-import io.github.serabin1.tydl.domain.StatsRetention
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
-import io.github.serabin1.tydl.domain.getTydlDay
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.domain.obsidian.Task
@@ -60,9 +51,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+
+private const val UNLOCK_DEBOUNCE_MS = 1_500L
+private const val KEYGUARD_RETRY_MS = 600L
+private const val MAX_UNLOCK_ATTEMPTS = 3
+private const val KEYGUARD_POLL_INTERVAL_MS = 500L
+private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
 
 /**
  * Owns the only state that matters and turns [GuardEvent]s into screens.
@@ -76,6 +72,8 @@ class GuardService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var store: GuardStore
     private lateinit var dailyStatsStore: DailyStatsStore
+    private lateinit var reminders: Reminders
+    private lateinit var noteWriter: NoteWriter
     private lateinit var keyguard: KeyguardManager
     private lateinit var power: PowerManager
     private var state = GuardState()
@@ -105,19 +103,6 @@ class GuardService : Service() {
 
     /** Daily-note rollover; runs once per day on first unlock after rollover hour. */
     private lateinit var rollover: DailyNoteRollover
-
-    // v3.0.0 productivity reminders and habit insights state.
-    /** v3.0.0 dead hours already reminded about, so each is reported once. */
-    private val deadSlotNotifiedHours: MutableSet<Int> = mutableSetOf()
-
-    /** v3.0.0 Tydl day the end-of-day summary was already fired for. */
-    private var lastSummaryDayKey: String? = null
-
-    /** Serializes note read-modify-writes so reflections and reason-as-task both survive. */
-    private val noteWriteMutex = Mutex()
-
-    /** Memoizes vault note reads by filename. */
-    private val noteCache = NoteCache()
 
     private lateinit var vault: ObsidianVault
 
@@ -172,13 +157,15 @@ class GuardService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        running = true
+        GuardActions.running = true
         store = GuardStore(this)
         dailyStatsStore = DailyStatsStore(this) { settingsStore.load().rolloverHour }
         keyguard = getSystemService(KeyguardManager::class.java)
         power = getSystemService(PowerManager::class.java)
         vault = ObsidianVault(this)
         rollover = DailyNoteRollover(vault)
+        reminders = Reminders(this, dailyStatsStore, { settingsStore.load() }, { now() })
+        noteWriter = NoteWriter(vault, scope, dailyStatsStore, { settingsStore.load() }, { now() })
         state = store.load()
         TydlLog.i(LogTag.SERVICE, "service created; state=${stateLabel()}")
         GuardNotifications.ensureChannels(this)
@@ -200,7 +187,7 @@ class GuardService : Service() {
         )
         TydlLog.i(LogTag.SERVICE, "foreground started")
         startDeadlineLoop()
-        checkReminders()
+        reminders.checkReminders(state.session?.isBreakSession == true)
     }
 
     /**
@@ -234,98 +221,24 @@ class GuardService : Service() {
      */
     private fun nextWake(): Long? {
         val canShow = power.isInteractive && !keyguard.isKeyguardLocked
-        val deadline = if (canShow) GuardEngine.nextWakeAt(state, now()) else null
-        val reminder = if (canShow) nextReminderWake() else null
-        return listOfNotNull(deadline, reminder).minOrNull()
+        return if (canShow) GuardEngine.nextWakeAt(state, now()) else null
     }
-
-    /**
-     * The next v3.0.0 reminder instant worth waking for, or null when none is pending. The wake
-     * clock carries the guard's own session deadline;
-     * whichever comes first wins.
-     */
-    private fun nextReminderWake(): Long? {
-        val settings = settingsStore.load() ?: return null
-        if (!settings.dailyStatsEnabled) return null
-        val nowMs = now()
-        var wake: Long? = null
-        fun earlier(candidate: Long?) {
-            if (candidate != null && (wake == null || candidate < wake!!)) wake = candidate
-        }
-        return wake
-    }
-
-    /**
-     * v3.0.0 reminders, all derived from stored stats: dead-slot reminders,
-     * and the end-of-day summary. Re-evaluated on every event so the wake
-     * the clock just delivered is the moment the reminders are decided on.
-     */
-    private fun checkReminders() {
-        val settings = settingsStore.load()
-        if (!settings.dailyStatsEnabled) return
-        val nowMs = now()
-
-        val nonTaskSession = state.session?.isBreakSession == true
-
-        // Dead-slot reminders: only on a non-task session, for fresh dead hours.
-        if (settings.deadSlotsEnabled && nonTaskSession) checkDeadSlots()
-    }
-
-    /** v3.0.0: hours with zero task check-offs over the habit window, reminded about once each. */
-    private fun checkDeadSlots() {
-        val settings = settingsStore.load()
-        if (!settings.deadSlotsEnabled) return
-        val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, now()))
-        if (deadHours.isEmpty()) return
-        // Only nudge when the user is currently inside one of their dead hours.
-        if (!deadHours.contains(currentWallClockHour(now()))) return
-        val fresh = deadHours.filterNot { it in deadSlotNotifiedHours }
-        // The current hour must be fresh for us to notify now.
-        if (currentWallClockHour(now()) !in fresh) return
-        deadSlotNotifiedHours.add(currentWallClockHour(now()))
-        val range = HabitInsights.deadHourRange(deadHours)
-        TydlLog.i(LogTag.DEAD_SLOT, "dead hours: $range")
-        GuardNotifications.reminder(
-            this,
-            title = "Dead slot",
-            text = "you never do tasks at this time ($range), do now and break that",
-        )
-    }
-
-    /** v3.0.0: end-of-day summary comparing today with yesterday, once per Tydl day. */
-    private fun maybeFireDaySummary() {
-        val settings = settingsStore.load()
-        if (!settings.endOfDaySummaryEnabled) return
-        dailyStatsStore.flush()
-        val dayKey = TydlDay.key(now(), settings.rolloverHour).value
-        if (dayKey == lastSummaryDayKey) return
-        lastSummaryDayKey = dayKey
-        val todayStats = dailyStatsStore.load(TydlDay.key(now(), settings.rolloverHour))
-        val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(now(), settings.rolloverHour))
-        val summary = DaySummary.text(todayStats, yesterdayStats) ?: return
-        TydlLog.i(LogTag.SUMMARY, "day summary: $summary")
-        GuardNotifications.reminder(this, title = "Day summary", text = summary)
-    }
-
-    /** The wall-clock hour of an instant, in the device's zone. */
-    private fun currentWallClockHour(at: Long): Int =
-        java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).hour
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A plain start (app open, boot, sticky restart) is also a rollover trigger.
         val command = intent ?: return START_STICKY
         when (command.action) {
-            ACTION_START -> {
-                val minutes = command.getIntExtra(EXTRA_MINUTES, Session.DEFAULT_MINUTES)
-                val enteredReason = command.getStringExtra(EXTRA_REASON).orEmpty()
-                val taskText = command.getStringExtra(EXTRA_TASK)
-                val taskDisplay = command.getStringExtra(EXTRA_TASK_DISPLAY)
+            GuardActions.ACTION_START -> {
+                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, Session.DEFAULT_MINUTES)
+                val enteredReason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
+                val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
+                val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
                 // startSession only sets this flag for a typed reason, never for a picked task,
                 // so the reason cannot be written back as a duplicate. Unlike before it does not
                 // depend on taskText: a reason saved as a task is also the task this session
                 // remembers so it can be checked off when done.
-                val addAsTask = command.getBooleanExtra(EXTRA_ADD_AS_TASK, false)
-                val lockIn = command.getBooleanExtra(EXTRA_LOCK_IN, false)
+                val addAsTask = command.getBooleanExtra(GuardActions.EXTRA_ADD_AS_TASK, false)
+                val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
                 val sessionReason = ObsidianNotes.sessionReason(taskText, enteredReason, addAsTask)
                     .ifBlank { "Break: Unspecified" }
                 handle(
@@ -345,31 +258,31 @@ class GuardService : Service() {
                 // reflection write's lock so the two read-modify-writes cannot clobber each other.
                 if (addAsTask && enteredReason.isNotBlank()) {
                     scope.launch(Dispatchers.IO) {
-                        val saved = noteWriteMutex.withLock { vault.addTask(enteredReason) }
+                        val saved = noteWriter.mutex.withLock { vault.addTask(enteredReason) }
                         TydlLog.i(LogTag.TASKS, "reason saved as task=$saved")
                     }
                 }
             }
 
-            ACTION_END -> handle(GuardEvent.End)
-            ACTION_EXTEND -> extendSession(
-                reason = command.getStringExtra(EXTRA_REASON).orEmpty(),
-                minutes = command.getIntExtra(EXTRA_MINUTES, Session.EXTENSION_MINUTES),
+            GuardActions.ACTION_END -> handle(GuardEvent.End)
+            GuardActions.ACTION_EXTEND -> extendSession(
+                reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty(),
+                minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, Session.EXTENSION_MINUTES),
             )
-            ACTION_PAUSE -> handle(
+            GuardActions.ACTION_PAUSE -> handle(
                 GuardEvent.Paused(
-                    until = command.getLongExtra(EXTRA_UNTIL, 0L),
-                    promptOnPauseEnd = command.getBooleanExtra(EXTRA_PROMPT_ON_END, false),
+                    until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
+                    promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false),
                 ),
             )
-            ACTION_RESUME -> handle(GuardEvent.Resume)
-            ACTION_UNLOCK -> {
+            GuardActions.ACTION_RESUME -> handle(GuardEvent.Resume)
+            GuardActions.ACTION_UNLOCK -> {
                 TydlLog.i(LogTag.UNLOCK, "manual unlock requested")
                 onUnlock()
             }
-            ACTION_COMPLETE_TASK -> completeTask()
-            ACTION_APPEND_REFLECTION -> appendReflection(command.getStringExtra(EXTRA_REFLECTION).orEmpty())
-            ACTION_APPEND_SESSION_DONE -> appendSessionDone(command.getStringExtra(EXTRA_REFLECTION).orEmpty())
+            GuardActions.ACTION_COMPLETE_TASK -> completeTask()
+            GuardActions.ACTION_APPEND_REFLECTION -> appendReflection(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
+            GuardActions.ACTION_APPEND_SESSION_DONE -> appendSessionDone(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
         }
         return START_STICKY
     }
@@ -377,7 +290,7 @@ class GuardService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        running = false
+        GuardActions.running = false
         TydlLog.i(LogTag.SERVICE, "service destroyed")
         cancelKeyguardPoll("destroy")
         scope.cancel()
@@ -417,7 +330,7 @@ class GuardService : Service() {
         if (prefs.getString("last_rollover_day", "") != todayKey) {
             scope.launch(Dispatchers.IO) { ensureRollover("daily rollover") }
             prefs.edit().putString("last_rollover_day", todayKey).apply()
-            maybeFireDaySummary()
+            reminders.maybeFireDaySummary()
         }
     }
 
@@ -481,7 +394,7 @@ class GuardService : Service() {
     }
 
     private fun handle(event: GuardEvent) {
-        checkReminders()
+        reminders.checkReminders(state.session?.isBreakSession == true)
         val step = GuardEngine.reduce(state, event)
         val changed = step.state != state
         if (changed) {
@@ -558,7 +471,7 @@ class GuardService : Service() {
             notifyAlert(
                 title = "State your reason",
                 text = "Tap to tell Tydl why you unlocked.",
-                extra = EXTRA_SHOW_REASON_TIME,
+                extra = GuardActions.EXTRA_SHOW_REASON_TIME,
             )
         } else {
             val task = pendingTask
@@ -630,7 +543,7 @@ class GuardService : Service() {
         clearPrompt()
         dismissReasonTime()
         dismissTasks()
-        quickPause(this@GuardService)
+        GuardActions.quickPause(this@GuardService)
         TydlLog.i(LogTag.SESSION, "just 2 mins requested")
     }
 
@@ -687,7 +600,7 @@ class GuardService : Service() {
                 onStart = { reason, minutes, addAsTask, lockIn ->
                     overlays.dismissIf { it is OverlayScreen.ReasonTime }
                     val task = screen.task
-                    startSession(
+                    GuardActions.startSession(
                         this@GuardService,
                         reason,
                         minutes,
@@ -726,17 +639,17 @@ class GuardService : Service() {
                 onTaskFinished = { completeTask() },
                 onDone = { reflection ->
                     appendSessionDone(reflection)
-                    endAndLock(this@GuardService)
+                    GuardActions.endAndLock(this@GuardService)
                     overlays.dismissIf { it is OverlayScreen.Expiry }
                 },
                 onStartAnother = { reflection ->
                     appendSessionDone(reflection)
-                    end(this@GuardService)
-                    simulateUnlock(this@GuardService)
+                    GuardActions.end(this@GuardService)
+                    GuardActions.simulateUnlock(this@GuardService)
                     overlays.dismissIf { it is OverlayScreen.Expiry }
                 },
                 onExtend = { reason, minutes ->
-                    extend(this@GuardService, reason, minutes)
+                    GuardActions.extend(this@GuardService, reason, minutes)
                     overlays.dismissIf { it is OverlayScreen.Expiry }
                 },
             )
@@ -747,8 +660,8 @@ class GuardService : Service() {
                 onTaskFinished = { completeTask() },
                 onDone = { reflection ->
                     appendSessionDone(reflection)
-                    end(this@GuardService)
-                    simulateUnlock(this@GuardService)
+                    GuardActions.end(this@GuardService)
+                    GuardActions.simulateUnlock(this@GuardService)
                     overlays.dismissIf { it is OverlayScreen.Done }
                 },
                 showStartAnother = false,
@@ -757,93 +670,39 @@ class GuardService : Service() {
     }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
-    fun completeTask() {
-        val taskText = state.selectedTask?.raw ?: return
-        scope.launch(Dispatchers.IO) {
-            val done = noteWriteMutex.withLock { vault.completeTask(taskText) }
-            if (done && settingsStore.load().dailyStatsEnabled) {
-                dailyStatsStore.recordTaskDone(now = now())
-                dailyStatsStore.flush()
-            }
-            TydlLog.i(LogTag.TASKS, "task check-off done=$done")
-        }
-    }
+    fun completeTask() = noteWriter.completeTask(state.selectedTask?.raw)
 
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
-    fun appendReflection(reflection: String) {
-        scope.launch(Dispatchers.IO) {
-            val done = noteWriteMutex.withLock { vault.appendReflection(reflection) }
-            TydlLog.i(LogTag.REFLECTION, "reflection saved=$done")
-        }
-    }
+    fun appendReflection(reflection: String) = noteWriter.appendReflection(reflection)
 
     /** Appends the session start header `- HH:MM → reason` to today's note. */
-    private fun appendSessionStarted(startedAt: Long, reason: String) {
-        scope.launch(Dispatchers.IO) {
-            val header = Reflections.session(startedAt, reason)
-            val done = noteWriteMutex.withLock { vault.appendSessionStarted(header) }
-            TydlLog.i(LogTag.REFLECTION, "session started=$done")
-        }
-    }
+    private fun appendSessionStarted(startedAt: Long, reason: String) =
+        noteWriter.appendSessionStarted(startedAt, reason)
 
     /** Appends an extension note `\t- Nm → note` nested under its session header. */
-    private fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) {
-        scope.launch(Dispatchers.IO) {
-            val header = Reflections.session(startedAt, sessionReason)
-            val bullet = Reflections.extension(minutes, extensionNote)
-            val done = noteWriteMutex.withLock { vault.appendExtension(header, bullet) }
-            TydlLog.i(LogTag.REFLECTION, "extension saved=$done")
-        }
-    }
+    private fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) =
+        noteWriter.appendExtension(startedAt, sessionReason, minutes, extensionNote)
 
     /**
-     * Appends the end-of-session reflection. Snapshots the live (or completed) session synchronously
-     * so the start→end total and done text survive the `end`/`endAndLock` that follows. The header
-     * is rewritten in place to `- HH:MM to HH:MM → reason` and the done text is nested beneath it.
-     * Also records the actual elapsed focus minutes to daily stats.
+     * Appends the end-of-session reflection. Snapshots the live (or completed) session
+     * synchronously so the start→end total and done text survive the `end`/`endAndLock`
+     * that follows.
      */
-    private fun appendSessionDone(reflection: String) {
-        val session = state.session ?: state.completedSession ?: return
-        val endedAt = now()
-        val actualMinutes = session.elapsedMinutes(endedAt)
-        val isBreak = session.isBreakSession
-        if (settingsStore.load().dailyStatsEnabled && !isBreak) {
-            dailyStatsStore.recordSessionEnd(actualMinutes, session.startedAt, endedAt)
-            dailyStatsStore.flush()
-        }
-        scope.launch(Dispatchers.IO) {
-            val startedHeader = Reflections.session(session.startedAt, session.reason)
-            val endedHeader = Reflections.sessionTime(session.startedAt, endedAt, session.reason)
-            val paragraphs = reflection.trim().split(Regex("\\n\\s*\\n"))
-                .map { it.trim().replace(Regex("\\s+"), " ") }
-                .filter { it.isNotBlank() }
-            val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
-                .ifBlank { "\t- " }
-            val done = noteWriteMutex.withLock {
-                vault.appendSessionDone(startedHeader, endedHeader, doneBullet)
-            }
-            TydlLog.i(LogTag.REFLECTION, "session done=$done")
-        }
-    }
+    private fun appendSessionDone(reflection: String) =
+        noteWriter.appendSessionDone(reflection, state.session ?: state.completedSession, now())
 
     /**
      * Extends a live session and, when the engine accepted it, appends the extension's reason to
      * today's REFLECTION slot, naming the starting reason so the bullet stands on its own.
      */
     private fun extendSession(reason: String, minutes: Int) {
-        val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
-        val before = state.session
-        handle(GuardEvent.Extend(now(), safeMinutes, reason))
-        val applied = state.session != null &&
-            before != null &&
-            state.session!!.extensionsUsed == before.extensionsUsed + 1
-        if (applied) {
-            appendExtension(before.startedAt, before.reason, safeMinutes, reason)
-            if (settingsStore.load().dailyStatsEnabled) {
-                dailyStatsStore.recordExtension(safeMinutes)
-                dailyStatsStore.flush()
-            }
-        }
+        noteWriter.extendSession(
+            reason = reason,
+            minutes = minutes,
+            sessionBefore = state.session,
+            applyExtend = { safeMinutes -> handle(GuardEvent.Extend(now(), safeMinutes, reason)) },
+            sessionAfter = { state.session },
+        )
     }
 
     private fun showExpiry() = whenUnlocked("expiry") {
@@ -859,7 +718,7 @@ class GuardService : Service() {
             notifyAlert(
                 title = "Time's up",
                 text = "\"${session.reason}\" is past its minutes.",
-                extra = EXTRA_SHOW_EXPIRY,
+                extra = GuardActions.EXTRA_SHOW_EXPIRY,
             )
         } else {
             val task = state.selectedTask?.raw
@@ -890,7 +749,7 @@ class GuardService : Service() {
             notifyAlert(
                 title = "Session ended",
                 text = "Tap to record how it went.",
-                extra = EXTRA_SHOW_EXPIRY,
+                extra = GuardActions.EXTRA_SHOW_EXPIRY,
             )
         } else {
             overlays.show(OverlayScreen.Done(session = session, task = state.selectedTask?.raw))
@@ -959,23 +818,6 @@ class GuardService : Service() {
         else -> "none"
     }
 
-    /** Runs daily stats retention pruning. */
-    private fun pruneDailyStats() {
-        val settings = settingsStore.load()
-        if (!settings.dailyStatsEnabled || settings.dailyStatsRetentionDays == null) return
-        val toDelete = StatsRetention.datesToDelete(
-            dates = dailyStatsStore.dates(),
-            today = getTydlDay(at = now(), rolloverHour = settings.rolloverHour),
-            retentionDays = settings.dailyStatsRetentionDays,
-        )
-        if (toDelete.isEmpty()) return
-        dailyStatsStore.clearDates(toDelete)
-        TydlLog.i(
-            LogTag.SERVICE,
-            "daily stats retention (${settings.dailyStatsRetentionDays}d): deleted ${toDelete.size} day(s)",
-        )
-    }
-
     private suspend fun ensureRollover(reason: String): RolloverSnapshot {
         val started = System.currentTimeMillis()
         val snapshot = try {
@@ -989,157 +831,7 @@ class GuardService : Service() {
             "rollover ($reason): ${snapshot.result.describe()} " +
                 "(today=${snapshot.fileName ?: "none"}, ${System.currentTimeMillis() - started}ms)",
         )
-        pruneDailyStats()
+        reminders.pruneDailyStats()
         return snapshot
-    }
-
-    companion object {
-        @Volatile
-        private var running = false
-
-        /** Same process as the activity, so this is cheaper and more reliable than dumpsys. */
-        fun isRunning(): Boolean = running
-
-        private const val ACTION_START = "io.github.serabin1.tydl.action.START"
-        private const val ACTION_END = "io.github.serabin1.tydl.action.END"
-        private const val ACTION_EXTEND = "io.github.serabin1.tydl.action.EXTEND"
-        private const val ACTION_PAUSE = "io.github.serabin1.tydl.action.PAUSE"
-        private const val ACTION_RESUME = "io.github.serabin1.tydl.action.RESUME"
-        private const val ACTION_UNLOCK = "io.github.serabin1.tydl.action.UNLOCK"
-        private const val EXTRA_LOCK_IN = "lock_in"
-        private const val ACTION_COMPLETE_TASK = "io.github.serabin1.tydl.action.COMPLETE_TASK"
-        private const val ACTION_APPEND_REFLECTION = "io.github.serabin1.tydl.action.APPEND_REFLECTION"
-        private const val ACTION_APPEND_SESSION_DONE = "io.github.serabin1.tydl.action.APPEND_SESSION_DONE"
-        private const val EXTRA_REFLECTION = "reflection"
-        private const val EXTRA_REASON = "reason"
-        private const val EXTRA_MINUTES = "minutes"
-        private const val EXTRA_UNTIL = "until"
-        private const val EXTRA_PROMPT_ON_END = "prompt_on_end"
-        private const val EXTRA_TASK = "task"
-        private const val EXTRA_TASK_DISPLAY = "task_display"
-        private const val EXTRA_ADD_AS_TASK = "add_as_task"
-        const val EXTRA_SHOW_REASON_TIME = "show_prompt"
-        const val EXTRA_SHOW_EXPIRY = "show_expiry"
-        private const val UNLOCK_DEBOUNCE_MS = 1_500L
-        private const val KEYGUARD_RETRY_MS = 600L
-        private const val MAX_UNLOCK_ATTEMPTS = 3
-        private const val KEYGUARD_POLL_INTERVAL_MS = 500L
-        private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
-        /** The habit window for dead-slot analysis and the habit graph: 7 days. */
-        private const val HABIT_WINDOW_DAYS = 7
-
-        fun start(context: Context) {
-            send(context, Intent(context, GuardService::class.java))
-        }
-
-        fun startSession(
-            context: Context,
-            reason: String,
-            minutes: Int,
-            taskText: String? = null,
-            taskDisplay: String? = null,
-            addAsTask: Boolean = false,
-            lockIn: Boolean = false,
-        ) {
-            // A picked task is already in the backlog; never write its reason back as a second task.
-            val reasonAsTask = addAsTask && taskText == null
-            val resolvedTask = ObsidianNotes.sessionTask(taskText, reason, reasonAsTask)
-            send(
-                context,
-                base(context)
-                    .setAction(ACTION_START)
-                    .putExtra(EXTRA_REASON, reason)
-                    .putExtra(EXTRA_MINUTES, minutes)
-                    .putExtra(EXTRA_TASK, resolvedTask)
-                    .putExtra(EXTRA_TASK_DISPLAY, taskDisplay ?: resolvedTask)
-                    .putExtra(EXTRA_ADD_AS_TASK, reasonAsTask)
-                    .putExtra(EXTRA_LOCK_IN, lockIn),
-            )
-        }
-
-        /** Starts a session for a suggested task; the task text is remembered for completion. */
-        fun startTask(context: Context, task: Task) = startSession(
-            context,
-            ObsidianNotes.display(task),
-            Session.DEFAULT_MINUTES,
-            task.text,
-            ObsidianNotes.display(task),
-        )
-
-        fun end(context: Context) = send(context, base(context).setAction(ACTION_END))
-
-        /** Ends the session and warns if the screen could not be locked. */
-        fun endAndLock(context: Context) {
-            end(context)
-            val warning = DoneOutcome.warning(LockAdminReceiver.lockScreen(context))
-            if (warning != null) {
-                GuardNotifications.warn(context, "Couldn't lock the screen", warning)
-            }
-        }
-
-        fun extend(
-            context: Context,
-            reason: String,
-            minutes: Int = Session.EXTENSION_MINUTES,
-        ) = send(
-            context,
-            base(context)
-                .setAction(ACTION_EXTEND)
-                .putExtra(EXTRA_MINUTES, minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT))
-                .putExtra(EXTRA_REASON, reason),
-        )
-
-        fun pause(context: Context, minutes: Int) = send(
-            context,
-            base(context).setAction(ACTION_PAUSE).putExtra(
-                EXTRA_UNTIL,
-                System.currentTimeMillis() + minutes * 60_000L,
-            ),
-        )
-
-        fun resume(context: Context) = send(
-            context,
-            base(context).setAction(ACTION_RESUME),
-        )
-
-        /** The R&T escape hatch: two quiet minutes, then the prompt comes back on its own. */
-        fun quickPause(context: Context) = send(
-            context,
-            base(context)
-                .setAction(ACTION_PAUSE)
-                .putExtra(EXTRA_UNTIL, QuickPause.until(System.currentTimeMillis()))
-                .putExtra(EXTRA_PROMPT_ON_END, true),
-        )
-
-        /** Diagnostics: run the unlock path without locking the phone. */
-        fun simulateUnlock(context: Context) = send(
-            context,
-            base(context).setAction(ACTION_UNLOCK),
-        )
-
-        /** Checks the picked task off in today's note via the running service (mutex + rollover). */
-        fun completeTask(context: Context) = send(context, base(context).setAction(ACTION_COMPLETE_TASK))
-
-        /** Appends the how-it-went reflection via the running service (mutex + rollover). */
-        fun appendReflection(context: Context, reflection: String) = send(
-            context,
-            base(context).setAction(ACTION_APPEND_REFLECTION).putExtra(EXTRA_REFLECTION, reflection),
-        )
-
-        /** Appends the end-of-session reflection (start→end total + done text) via the running service. */
-        fun appendSessionDone(context: Context, reflection: String) = send(
-            context,
-            base(context).setAction(ACTION_APPEND_SESSION_DONE).putExtra(EXTRA_REFLECTION, reflection),
-        )
-
-        private fun base(context: Context) = Intent(context, GuardService::class.java)
-
-        private fun send(context: Context, intent: Intent) {
-            try {
-                ContextCompat.startForegroundService(context, intent)
-            } catch (e: Exception) {
-                TydlLog.w(LogTag.ERROR, "could not start the guard", e)
-            }
-        }
     }
 }

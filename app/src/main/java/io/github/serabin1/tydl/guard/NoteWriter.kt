@@ -1,0 +1,127 @@
+package io.github.serabin1.tydl.guard
+
+import io.github.serabin1.tydl.data.DailyStatsStore
+import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.data.TydlSettings
+import io.github.serabin1.tydl.domain.Reflections
+import io.github.serabin1.tydl.domain.Session
+import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.log.TydlLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Every read-modify-write of today's note, serialized through the one [mutex] so reflections
+ * and a reason saved as a task cannot clobber each other. Writes run on IO in [scope];
+ * [GuardService] stays responsible for deciding *when* a write happens and hands over plain
+ * snapshots (the session being ended, its end time), so nothing here reads live service state.
+ */
+class NoteWriter(
+    private val vault: ObsidianVault,
+    private val scope: CoroutineScope,
+    private val dailyStatsStore: DailyStatsStore,
+    private val settingsLoader: () -> TydlSettings,
+    private val now: () -> Long,
+) {
+    /** The single lock guarding note writes; the service's direct `addTask` write shares it. */
+    val mutex = Mutex()
+
+    /** Checks the picked task off in today's note when the user confirms the session is done. */
+    fun completeTask(taskText: String?) {
+        val task = taskText ?: return
+        scope.launch(Dispatchers.IO) {
+            val done = mutex.withLock { vault.completeTask(task) }
+            if (done && settingsLoader().dailyStatsEnabled) {
+                dailyStatsStore.recordTaskDone(now = now())
+                dailyStatsStore.flush()
+            }
+            TydlLog.i(LogTag.TASKS, "task check-off done=$done")
+        }
+    }
+
+    /** Appends the how-it-went reflection to today's note, if the vault is configured. */
+    fun appendReflection(reflection: String) {
+        scope.launch(Dispatchers.IO) {
+            val done = mutex.withLock { vault.appendReflection(reflection) }
+            TydlLog.i(LogTag.REFLECTION, "reflection saved=$done")
+        }
+    }
+
+    /** Appends the session start header `- HH:MM → reason` to today's note. */
+    fun appendSessionStarted(startedAt: Long, reason: String) {
+        scope.launch(Dispatchers.IO) {
+            val header = Reflections.session(startedAt, reason)
+            val done = mutex.withLock { vault.appendSessionStarted(header) }
+            TydlLog.i(LogTag.REFLECTION, "session started=$done")
+        }
+    }
+
+    /** Appends an extension note `\t- Nm → note` nested under its session header. */
+    fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) {
+        scope.launch(Dispatchers.IO) {
+            val header = Reflections.session(startedAt, sessionReason)
+            val bullet = Reflections.extension(minutes, extensionNote)
+            val done = mutex.withLock { vault.appendExtension(header, bullet) }
+            TydlLog.i(LogTag.REFLECTION, "extension saved=$done")
+        }
+    }
+
+    /**
+     * Appends the end-of-session reflection for the snapshotted [session]. The header is
+     * rewritten in place to `- HH:MM to HH:MM → reason` and the done text is nested beneath
+     * it, so the start→end total survives the `end`/`endAndLock` the caller issues next.
+     * Also records the actual elapsed focus minutes to daily stats.
+     */
+    fun appendSessionDone(reflection: String, session: Session?, endedAt: Long) {
+        val ended = session ?: return
+        val actualMinutes = ended.elapsedMinutes(endedAt)
+        val isBreak = ended.isBreakSession
+        if (settingsLoader().dailyStatsEnabled && !isBreak) {
+            dailyStatsStore.recordSessionEnd(actualMinutes, ended.startedAt, endedAt)
+            dailyStatsStore.flush()
+        }
+        scope.launch(Dispatchers.IO) {
+            val startedHeader = Reflections.session(ended.startedAt, ended.reason)
+            val endedHeader = Reflections.sessionTime(ended.startedAt, endedAt, ended.reason)
+            val paragraphs = reflection.trim().split(Regex("\\n\\s*\\n"))
+                .map { it.trim().replace(Regex("\\s+"), " ") }
+                .filter { it.isNotBlank() }
+            val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
+                .ifBlank { "\t- " }
+            val done = mutex.withLock {
+                vault.appendSessionDone(startedHeader, endedHeader, doneBullet)
+            }
+            TydlLog.i(LogTag.REFLECTION, "session done=$done")
+        }
+    }
+
+    /**
+     * Runs an extension through [applyExtend] (the service's engine `handle`) and, when the
+     * engine accepted it, appends the extension's reason to today's REFLECTION slot, naming
+     * the starting session so the bullet stands on its own. [sessionBefore] is the live
+     * session snapshot from before [applyExtend] ran; [sessionAfter] reads the live one after.
+     */
+    fun extendSession(
+        reason: String,
+        minutes: Int,
+        sessionBefore: Session?,
+        applyExtend: (Int) -> Unit,
+        sessionAfter: () -> Session?,
+    ) {
+        val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+        applyExtend(safeMinutes)
+        val after = sessionAfter()
+        if (after != null && sessionBefore != null &&
+            after.extensionsUsed == sessionBefore.extensionsUsed + 1
+        ) {
+            appendExtension(sessionBefore.startedAt, sessionBefore.reason, safeMinutes, reason)
+            if (settingsLoader().dailyStatsEnabled) {
+                dailyStatsStore.recordExtension(safeMinutes)
+                dailyStatsStore.flush()
+            }
+        }
+    }
+}

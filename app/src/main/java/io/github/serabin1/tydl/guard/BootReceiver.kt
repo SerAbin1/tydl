@@ -13,7 +13,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 TydlLog.i(LogTag.SERVICE, "received ${intent.action}; starting the guard")
-                GuardService.start(context)
+                GuardActions.start(context)
             }
         }
     }
