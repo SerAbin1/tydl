@@ -1,0 +1,430 @@
+package io.github.serabin1.tydl.ui
+
+import android.os.Build
+import android.provider.Settings
+import io.github.serabin1.tydl.R
+import io.github.serabin1.tydl.data.TydlSettings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.Streak
+import io.github.serabin1.tydl.ui.theme.Edge
+import io.github.serabin1.tydl.ui.theme.Foam
+import io.github.serabin1.tydl.ui.theme.Mist
+import io.github.serabin1.tydl.ui.theme.Tide
+
+/** Settings counterpart to [DaysWindowToggle]: off keeps every day, 7d/14d prune older ones. */
+@Composable
+private fun StatsRetentionToggle(
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        ToggleSegment(label = "Off", selected = selected == null, onClick = { onSelect(null) })
+        Spacer(Modifier.width(4.dp))
+        ToggleSegment(label = "7d", selected = selected == 7, onClick = { onSelect(7) })
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    settings: TydlSettings,
+    onReconcileNow: () -> Unit,
+    onDeleteOlderNotes: () -> Unit,
+    lastReconcile: String?,
+    onPickVault: () -> Unit,
+    onPickTemplate: () -> Unit,
+    onAddTile: () -> Unit,
+    onViewLogs: () -> Unit,
+    onSettingsChange: (TydlSettings) -> Unit,
+    batteryExempt: Boolean,
+    onAllowBattery: () -> Unit,
+    onTestUnlock: () -> Unit,
+    onOpenQuotes: () -> Unit,
+) {
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("SETTINGS", style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp, color = Tide)
+        Spacer(Modifier.height(24.dp))
+        ObsidianSection(settings, onPickVault, onPickTemplate, onAddTile, onSettingsChange)
+        TaskGateSection(settings, onSettingsChange)
+        BehaviourSection(settings, onSettingsChange)
+        ProductivitySection(settings, onSettingsChange, onOpenQuotes)
+        HabitInsightsSection(settings, onSettingsChange)
+        DailyStatsSection(
+            settings = settings,
+            lastReconcile = lastReconcile,
+            onDeleteOlderNotes = onDeleteOlderNotes,
+            onReconcileNow = onReconcileNow,
+            onSettingsChange = onSettingsChange,
+        )
+        DiagnosticsSection(onViewLogs, batteryExempt, onAllowBattery, onTestUnlock)
+    }
+}
+
+@Composable
+private fun ObsidianSection(
+    settings: TydlSettings,
+    onPickVault: () -> Unit,
+    onPickTemplate: () -> Unit,
+    onAddTile: () -> Unit,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    Text("OBSIDIAN", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    SetupCard(
+        title = "Daily notes folder",
+        body = settings.vaultUri ?: "Not selected",
+        action = "Choose",
+        onClick = onPickVault,
+    )
+    Spacer(Modifier.height(10.dp))
+    SetupCard(
+        title = "Template file",
+        body = settings.templateUri ?: "Not selected",
+        action = "Choose",
+        onClick = onPickTemplate,
+    )
+    Spacer(Modifier.height(16.dp))
+
+    OutlinedTextField(
+        value = settings.filenameFormat,
+        onValueChange = { onSettingsChange(settings.copy(filenameFormat = it.ifBlank { TydlSettings.DEFAULT_FILENAME_FORMAT })) },
+        label = { Text("Daily note filename format") },
+        supportingText = { Text("Example: DD-MM-YYYY") },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(12.dp))
+    OutlinedTextField(
+        value = settings.rolloverHour.toString(),
+        onValueChange = { v ->
+            val h = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 23) ?: settings.rolloverHour
+            onSettingsChange(settings.copy(rolloverHour = h))
+        },
+        label = { Text("Rollover hour (0-23)") },
+        supportingText = { Text("New day starts at this hour, e.g. 4 = 4 AM") },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(16.dp))
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        SetupCard(
+            title = "Daily note tile",
+            body = "Open today's note from Quick Settings, using Tydl's rollover hour.",
+            action = "Add tile",
+            onClick = onAddTile,
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun TaskGateSection(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    Text("TASK GATE", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    io.github.serabin1.tydl.domain.obsidian.TaskGate.entries.forEach { gate ->
+        val selected = settings.taskGate == gate
+        OutlinedButton(
+            onClick = { onSettingsChange(settings.copy(taskGate = gate)) },
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, if (selected) Tide else Edge),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        ) {
+            val label = when (gate) {
+                io.github.serabin1.tydl.domain.obsidian.TaskGate.HARD -> "Hard — routine mandatory"
+                io.github.serabin1.tydl.domain.obsidian.TaskGate.SOFT -> "Soft — backlog only"
+                io.github.serabin1.tydl.domain.obsidian.TaskGate.MIXED -> "Mixed — 1 routine, 2 backlog"
+            }
+            Text(label, color = if (selected) Tide else Mist)
+        }
+    }
+
+    Spacer(Modifier.height(8.dp))
+    SettingsToggleRow(
+        title = "Random button",
+        subtitle = "Shuffle the four tasks on the R&T screen",
+        checked = settings.randomButtonEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(randomButtonEnabled = it)) },
+    )
+}
+
+@Composable
+private fun BehaviourSection(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    var radiusText by remember { mutableStateOf(settings.radiusMeters.toString()) }
+
+    Spacer(Modifier.height(32.dp))
+    Text("BEHAVIOUR", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Away mode",
+        subtitle = "Silent when outside home radius",
+        checked = settings.awayModeEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(awayModeEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    if (settings.awayModeEnabled) {
+        SetupCard(
+            title = "Set home to current location",
+            body = "Location capture is not wired yet; it ships with Away mode. The radius below is saved.",
+            action = "Set",
+            onClick = { /* location picking handled by Away mode; stubbed for now */ },
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = radiusText,
+            onValueChange = { v ->
+                radiusText = v.filter(Char::isDigit)
+                val r = radiusText.toIntOrNull()
+                if (r != null && r in 50..5000) onSettingsChange(settings.copy(radiusMeters = r))
+            },
+            label = { Text("Away radius (meters)") },
+            supportingText = { Text("Hysteresis: ~300 m in, ~400 m out") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+
+    SettingsToggleRow(
+        title = "Daily stats",
+        subtitle = "Per-day usage record stored on device",
+        checked = settings.dailyStatsEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(dailyStatsEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Sleep tracking",
+        subtitle = "Detects sleep from screen-off gaps",
+        checked = settings.sleepTrackingEnabled,
+        enabled = settings.dailyStatsEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(sleepTrackingEnabled = it)) },
+    )
+
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun ProductivitySection(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
+    onOpenQuotes: () -> Unit,
+) {
+    Text("PRODUCTIVITY REMINDERS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+
+
+    SettingsToggleRow(
+        title = "Dead slot reminders",
+        subtitle = "Fires for hours with no task check-offs",
+        checked = settings.deadSlotsEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(deadSlotsEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Good-call recognition",
+        subtitle = "A task session started inside a dead hour",
+        checked = settings.goodCallEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(goodCallEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "End-of-day summary",
+        subtitle = "Summary on rollover: today vs yesterday",
+        checked = settings.endOfDaySummaryEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(endOfDaySummaryEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Quotes",
+        subtitle = "Sends a random quote notification when a break session starts",
+        checked = settings.quotesEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(quotesEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+    TextButton(onClick = onOpenQuotes) { Text("Manage quotes", color = Tide) }
+
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun HabitInsightsSection(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    Text("HABIT INSIGHTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Streak",
+        subtitle = "Consecutive days with tasks done",
+        checked = settings.streakEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(streakEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Habit graph",
+        subtitle = "Mini bar chart of task check-offs per hour",
+        checked = settings.habitGraphEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(habitGraphEnabled = it)) },
+    )
+}
+
+@Composable
+private fun DailyStatsSection(
+    settings: TydlSettings,
+    lastReconcile: String?,
+    onDeleteOlderNotes: () -> Unit,
+    onReconcileNow: () -> Unit,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    Spacer(Modifier.height(24.dp))
+
+    if (settings.dailyStatsEnabled) {
+        Text("DAILY STATS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+        Spacer(Modifier.height(8.dp))
+
+        Text("Auto-delete stats older than", style = MaterialTheme.typography.bodySmall, color = Mist)
+        Spacer(Modifier.height(8.dp))
+        StatsRetentionToggle(
+            selected = settings.dailyStatsRetentionDays,
+            onSelect = { days -> onSettingsChange(settings.copy(dailyStatsRetentionDays = days)) },
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onDeleteOlderNotes,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Delete Older Notes")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onReconcileNow,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Reconcile now")
+        }
+        lastReconcile?.let { reconcile ->
+            Spacer(Modifier.height(4.dp))
+            Text(reconcile, style = MaterialTheme.typography.bodySmall, color = Mist)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun DiagnosticsSection(
+    onViewLogs: () -> Unit,
+    batteryExempt: Boolean,
+    onAllowBattery: () -> Unit,
+    onTestUnlock: () -> Unit,
+) {
+    Text("DIAGNOSTICS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    SetupCard(
+        title = "View logs",
+        body = "Every decision Tydl made: unlocks, rollovers, prompts, and errors.",
+        action = "View",
+        onClick = onViewLogs,
+    )
+    Spacer(Modifier.height(10.dp))
+    if (!batteryExempt) {
+        SetupCard(
+            title = "Battery optimization",
+            body = "Your phone is allowed to freeze Tydl to save power. Exempting it keeps the " +
+                "unlock guard alive.",
+            action = "Allow",
+            onClick = onAllowBattery,
+        )
+        Spacer(Modifier.height(10.dp))
+    }
+    Spacer(Modifier.height(8.dp))
+    OutlinedButton(
+        onClick = onTestUnlock,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Test the unlock prompt")
+    }
+    Spacer(Modifier.height(40.dp))
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = onCheckedChange,
+        )
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = Foam)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Mist)
+        }
+    }
+}
