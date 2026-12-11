@@ -121,9 +121,11 @@ class GuardService : Service() {
 
     private lateinit var vault: ObsidianVault
 
-    /** Sleep tracking state: screen-off time and last recorded wake day. */
-    private var screenOffAt: Long? = null
-    private var lastSleepWakeDay: String? = null
+    // Sleep tracking state: candidate screen-off time, whether the screen was last fully
+    // unlocked, and the last wake day sleep was recorded for.
+    // TODO: in-memory only — if the process/service dies overnight this state is lost and that
+    // night's sleep is missed. Persist screenOffAt/lastSleepWakeDay later if that ever happens.
+    private var sleepState = SleepTracker.State()
 
     /** Interrupts the deadline loop when something other than the clock changes what to wait for. */
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
@@ -427,35 +429,19 @@ class GuardService : Service() {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled || !settings.sleepTrackingEnabled) return
         val at = now()
-        val rolloverHour = settings.rolloverHour
-
-        when (state) {
-            SleepTracker.ScreenState.OFF -> {
-                screenOffAt = at
-            }
-            SleepTracker.ScreenState.UNLOCKED_ON -> {
-                screenOffAt?.let { off ->
-                    val gap = at - off
-                    if (gap >= SleepTracker.MIN_SLEEP_GAP_MS) {
-                        val wakeDay = TydlDay.key(at, rolloverHour).value
-                        if (wakeDay != lastSleepWakeDay) {
-                            val startHour = java.time.Instant.ofEpochMilli(off)
-                                .atZone(java.time.ZoneId.systemDefault()).hour
-                            if (startHour >= 20 || startHour < 8) {
-                                dailyStatsStore.recordSleep(off, at)
-                                dailyStatsStore.flush()
-                                lastSleepWakeDay = wakeDay
-                                TydlLog.i(
-                                    LogTag.SLEEP,
-                                    "sleep detected: ${SleepTracker.formatDuration(gap)}",
-                                )
-                            }
-                        }
-                    }
-                }
-                screenOffAt = null
-            }
-            SleepTracker.ScreenState.LOCKED_ON -> {} // Alarm glow; ignore
+        val step = SleepTracker.reduce(
+            sleepState,
+            SleepTracker.ScreenEvent(at, state),
+            TydlDay.key(at, settings.rolloverHour).value,
+        )
+        sleepState = step.state
+        step.sleep?.let { sleep ->
+            dailyStatsStore.recordSleep(sleep.sleepStart, sleep.wakeTime)
+            dailyStatsStore.flush()
+            TydlLog.i(
+                LogTag.SLEEP,
+                "sleep detected: ${SleepTracker.formatDuration(sleep.wakeTime - sleep.sleepStart)}",
+            )
         }
     }
 

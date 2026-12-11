@@ -41,6 +41,52 @@ object SleepTracker {
     data class SleepPeriod(val sleepStart: Long, val wakeTime: Long)
 
     /**
+     * Streaming sleep-tracking state: the variables the guard holds between screen events.
+     * [screenOffAt] is when the current candidate gap opened, [wasUnlocked] whether the screen
+     * was last fully unlocked (so the next screen-off ends a genuine unlocked session), and
+     * [lastSleepWakeDay] the wake day sleep was last recorded for (one sleep per wake day).
+     */
+    data class State(
+        val screenOffAt: Long? = null,
+        val wasUnlocked: Boolean = false,
+        val lastSleepWakeDay: String? = null,
+    )
+
+    /** Outcome of one [reduce]: the next [State] and the sleep this event completed, if any. */
+    data class Step(val state: State, val sleep: SleepPeriod? = null)
+
+    /**
+     * One screen/keyguard event against [state]. [wakeDay] is the caller's Tydl day for the
+     * event (the guard passes `TydlDay.key(at, rolloverHour)`); it only matters when an
+     * unlocked screen-on closes a candidate gap, which [computeSleep] then evaluates on the
+     * off/wake pair. A wake day already recorded short-circuits before that evaluation, so
+     * repeated complete unlocks on the same wake day never recompute.
+     */
+    fun reduce(state: State, event: ScreenEvent, wakeDay: String): Step = when (event.state) {
+        ScreenState.OFF -> Step(
+            state.copy(
+                screenOffAt = if (state.wasUnlocked) event.at else state.screenOffAt,
+                wasUnlocked = false,
+            ),
+        )
+        ScreenState.LOCKED_ON -> Step(state.copy(wasUnlocked = false)) // Alarm glow; ignore.
+        ScreenState.UNLOCKED_ON -> {
+            val off = state.screenOffAt
+            val cleared = state.copy(screenOffAt = null, wasUnlocked = true)
+            val sleep = if (off != null && wakeDay != state.lastSleepWakeDay) {
+                computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event))
+            } else {
+                null
+            }
+            if (sleep != null) {
+                Step(cleared.copy(lastSleepWakeDay = wakeDay), sleep)
+            } else {
+                Step(cleared)
+            }
+        }
+    }
+
+    /**
      * Finds the longest qualifying screen-off gap among [events].
      *
      * Events are sorted by time. The first screen-off opens a candidate gap; locked screen-ons and
