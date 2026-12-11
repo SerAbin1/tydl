@@ -1,12 +1,17 @@
 package io.github.serabin1.tydl.domain.obsidian
 
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 
 class DailyNoteRolloverTest {
@@ -42,54 +47,9 @@ class DailyNoteRolloverTest {
         -
     """.trimIndent()
 
-    private class FakeVault(
-        var configured: Boolean = true,
-        var template: String? = null,
-        var todayName: String = "24-11-2026.md",
-        var format: String = "DD-MM-YYYY",
-        val files: MutableMap<String, String> = mutableMapOf(),
-        var names: List<String>? = null,
-        var failCreate: Boolean = false,
-        val unreadable: MutableSet<String> = mutableSetOf(),
-        val unwritable: MutableSet<String> = mutableSetOf(),
-        var dropNextWrite: String? = null,
-    ) : DailyNoteVault {
-
-        var createAttempts = 0
-        val writes = mutableListOf<String>()
-
-        override fun isConfigured(): Boolean = configured
-        override fun noteNameFor(now: LocalDateTime): String = todayName
-
-        override fun createFromTemplate(name: String): Boolean {
-            createAttempts++
-            if (failCreate || template == null) return false
-            if (!files.containsKey(name)) files[name] = template!!
-            return true
-        }
-
-        override fun readNote(name: String): String? =
-            if (name in unreadable) null else files[name]
-
-        override fun writeNote(name: String, content: String): Boolean {
-            if (name in unwritable) return false
-            writes += name
-            if (dropNextWrite == name) {
-                dropNextWrite = null
-                return true
-            }
-            files[name] = content
-            return true
-        }
-
-        override fun listNoteNames(): List<String> = names ?: files.keys.toList()
-        override fun filenameFormat(): String = format
-        override fun deleteNote(name: String): Boolean = files.remove(name) != null
-    }
-
     @Test
     fun `creates missing today and carries unchecked backlog`() = runBlocking {
-        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
 
         val result = DailyNoteRollover(vault).ensureToday(now)
 
@@ -102,7 +62,7 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `second call does not write again`() = runBlocking {
-        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
         val rollover = DailyNoteRollover(vault)
 
         rollover.ensureToday(now)
@@ -129,7 +89,7 @@ class DailyNoteRolloverTest {
 
             -
         """.trimIndent()
-        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to emptyBacklog))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to emptyBacklog))
         val rollover = DailyNoteRollover(vault)
 
         assertEquals(RolloverResult.NothingToCarry, rollover.ensureToday(now))
@@ -158,7 +118,7 @@ class DailyNoteRolloverTest {
 
             -
         """.trimIndent()
-        val vault = FakeVault(template = template, files = mutableMapOf("22-11-2026.md" to checkedOnly))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("22-11-2026.md" to checkedOnly))
 
         val result = DailyNoteRollover(vault).ensureToday(now)
 
@@ -169,7 +129,7 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `not configured does nothing`() = runBlocking {
-        val vault = FakeVault(configured = false, template = template)
+        val vault = FakeDailyNoteVault(configured = false, template = template)
 
         assertEquals(RolloverResult.NotConfigured, DailyNoteRollover(vault).ensureToday(now))
         assertEquals(0, vault.createAttempts)
@@ -178,7 +138,7 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `missing template fails and retries next time`() = runBlocking {
-        val vault = FakeVault(template = null)
+        val vault = FakeDailyNoteVault(template = null)
         val rollover = DailyNoteRollover(vault)
 
         assertEquals(
@@ -193,9 +153,9 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `verify failure leaves previous note untouched`() = runBlocking {
-        val vault = FakeVault(
+        val vault = FakeDailyNoteVault(
             template = template,
-            files = mutableMapOf("23-11-2026.md" to previous),
+            files = linkedMapOf("23-11-2026.md" to previous),
             dropNextWrite = "24-11-2026.md",
         )
 
@@ -208,9 +168,9 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `write failure on today leaves previous note untouched`() = runBlocking {
-        val vault = FakeVault(
+        val vault = FakeDailyNoteVault(
             template = template,
-            files = mutableMapOf("23-11-2026.md" to previous),
+            files = linkedMapOf("23-11-2026.md" to previous),
             unwritable = mutableSetOf("24-11-2026.md"),
         )
 
@@ -222,7 +182,7 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `the snapshot reports the pass result and the today's note`() = runBlocking {
-        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
 
         val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
 
@@ -234,7 +194,7 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `the snapshot for an already carried day keeps the today's note`() = runBlocking {
-        val vault = FakeVault(template = template, files = mutableMapOf("23-11-2026.md" to previous))
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
         val rollover = DailyNoteRollover(vault)
         rollover.ensureToday(now)
 
@@ -247,12 +207,131 @@ class DailyNoteRolloverTest {
 
     @Test
     fun `a not configured vault snapshots nothing`() = runBlocking {
-        val vault = FakeVault(configured = false, template = template)
+        val vault = FakeDailyNoteVault(configured = false, template = template)
 
         val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
 
         assertEquals(RolloverResult.NotConfigured, snapshot.result)
         assertNull(snapshot.fileName)
         assertNull(snapshot.content)
+    }
+
+    @Test
+    fun `an unreadable today note fails and snapshots nothing`() = runBlocking {
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("24-11-2026.md" to template, "23-11-2026.md" to previous),
+            unreadable = setOf("24-11-2026.md"),
+        )
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.Failed("cannot read 24-11-2026.md"), snapshot.result)
+        assertNull(snapshot.fileName)
+        assertNull(snapshot.content)
+    }
+
+    @Test
+    fun `an unreadable previous note fails but snapshots today's note`() = runBlocking {
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("23-11-2026.md" to previous),
+            unreadable = setOf("23-11-2026.md"),
+        )
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.Failed("cannot read 23-11-2026.md"), snapshot.result)
+        assertEquals("24-11-2026.md", snapshot.fileName)
+        assertEquals(template, snapshot.content)
+        assertEquals(previous, vault.files.getValue("23-11-2026.md"))
+    }
+
+    @Test
+    fun `failing to write previous after today leaves today carried and previous untouched`() = runBlocking {
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("23-11-2026.md" to previous),
+            unwritable = mutableSetOf("23-11-2026.md"),
+        )
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.Failed("cannot write 23-11-2026.md"), snapshot.result)
+        assertEquals(template, snapshot.content) // snapshot is the pre-write today content
+        // Today was already written with the carried tasks...
+        val today = ObsidianNotes.parse(vault.files.getValue("24-11-2026.md"))
+        assertEquals(listOf("Unfinished A", "Unfinished C"), today.carryOverTasks.map { it.text })
+        // ...but previous still holds them.
+        assertEquals(previous, vault.files.getValue("23-11-2026.md"))
+    }
+
+    @Ignore("BUG: after today is written but the previous-note write fails, a retry short-circuits on AlreadyCarried and never cleans previous, so the same tasks carry again on later days. Awaiting approval to fix DailyNoteRollover.")
+    @Test
+    fun `BUG retry after a failed previous-note write still cleans previous`() = runBlocking {
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("23-11-2026.md" to previous),
+            unwritable = mutableSetOf("23-11-2026.md"),
+        )
+        val rollover = DailyNoteRollover(vault)
+        rollover.ensureToday(now)
+
+        vault.unwritable.remove("23-11-2026.md")
+        rollover.ensureToday(now)
+
+        val yesterday = ObsidianNotes.parse(vault.files.getValue("23-11-2026.md"))
+        assertEquals(listOf("Done B"), yesterday.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `a checked-only backlog in today's template counts as already carried`() = runBlocking {
+        // Current behaviour: parse() includes checked tasks in carryOverTasks,
+        // so a template whose backlog slot holds only a checked task blocks
+        // the carry from yesterday entirely.
+        val checkedToday = """
+            Today
+
+            - [ ] Routine
+
+            ---
+
+            - [x] Already done
+
+            ---
+
+            -
+        """.trimIndent()
+        val vault = FakeDailyNoteVault(
+            template = checkedToday,
+            files = linkedMapOf("23-11-2026.md" to previous),
+        )
+
+        val result = DailyNoteRollover(vault).ensureToday(now)
+
+        assertEquals(RolloverResult.AlreadyCarried(1), result)
+        assertTrue(vault.writes.isEmpty())
+        assertEquals(previous, vault.files.getValue("23-11-2026.md"))
+    }
+
+    @Test
+    fun `concurrent rollover calls carry exactly once`() = runBlocking {
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("23-11-2026.md" to previous),
+        )
+        val rollover = DailyNoteRollover(vault)
+
+        val results = coroutineScope {
+            (1..5).map { async(Dispatchers.Default) { rollover.ensureToday(now) } }.awaitAll()
+        }
+
+        assertEquals(1, results.count { it is RolloverResult.Carried })
+        assertEquals(4, results.count { it is RolloverResult.AlreadyCarried })
+        assertEquals(2, vault.writes.size) // today + previous, written once
+        val today = ObsidianNotes.parse(vault.files.getValue("24-11-2026.md"))
+        assertEquals(listOf("Unfinished A", "Unfinished C"), today.carryOverTasks.map { it.text })
+        val yesterday = ObsidianNotes.parse(vault.files.getValue("23-11-2026.md"))
+        assertEquals(listOf("Done B"), yesterday.carryOverTasks.map { it.text })
     }
 }

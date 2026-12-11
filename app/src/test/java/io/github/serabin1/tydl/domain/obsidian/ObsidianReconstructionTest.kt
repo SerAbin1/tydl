@@ -44,6 +44,7 @@ class ObsidianReconstructionTest {
         assertEquals(7, stats.tasksDone)
         assertEquals(11, stats.sessionsCompleted)
         assertEquals(4, stats.extensionsCount)
+        assertEquals(65, stats.extensionsMinutes) // 30m + 15m + 15m + 5m nested bullets
         // start or end hour counts, non-break sessions only
         assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
     }
@@ -116,6 +117,99 @@ class ObsidianReconstructionTest {
     // ---------------------------------------------------------------------
     // 4. Aggregate habit insights (actual reconstructed stats)
     // ---------------------------------------------------------------------
+
+    @Test
+    fun `a session crossing midnight counts its minutes across the wrap`() {
+        val content = """
+            
+            - [x] Night task
+
+            ---
+
+            -
+
+            ---
+
+            - 23:45 to 00:15 → Night task
+            	- 10m → more
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(30, stats.totalMinutes)
+        assertEquals(1, stats.extensionsCount)
+        assertEquals(10, stats.extensionsMinutes)
+        assertEquals(mapOf(23 to 1, 0 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `an unindented minutes bullet is not an extension`() {
+        val content = """
+            
+            - [x] Task
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:30 → Task
+            - 45m → stray bullet at top level
+            	- 10m → real extension
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(1, stats.extensionsCount)
+        assertEquals(10, stats.extensionsMinutes)
+    }
+
+    @Test
+    fun `a session-shaped line outside the reflection section is ignored`() {
+        val content = """
+            
+            - [x] Task
+            - 09:00 to 09:30 → Task
+
+            ---
+
+            -
+
+            ---
+
+            -
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(0, stats.sessionsCompleted)
+        assertEquals(1, stats.tasksDone)
+    }
+
+    @Test
+    fun `hours above 23 currently wrap modulo 24`() {
+        // Current behaviour: the regex accepts any 1-2 digit hour and the
+        // hour computation wraps with % 24 instead of rejecting the line.
+        val content = """
+            
+            - [x] Odd
+
+            ---
+
+            -
+
+            ---
+
+            - 25:00 to 26:00 → Odd
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(1, stats.sessionsCompleted)
+        assertEquals(60, stats.totalMinutes)
+        assertEquals(mapOf(1 to 1, 2 to 1), stats.taskDoneByHour)
+    }
 
     @Test
     fun `break sessions are excluded from total focus minutes`() {

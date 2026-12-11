@@ -69,4 +69,33 @@ class TydlDayTest {
             ),
         )
     }
+
+    @Test
+    fun `rollover hours outside 0 to 23 are clamped`() {
+        // -1 clamps to 0: the calendar day always applies.
+        assertEquals(DayKey.parse("2026-11-27"), TydlDay.key(at(3, 59), rolloverHour = -1, zone = utc))
+        // 24 clamps to 23: only the 23:00 hour stays on the same Tydl day.
+        assertEquals(DayKey.parse("2026-11-27"), TydlDay.key(at(23, 30), rolloverHour = 24, zone = utc))
+        assertEquals(DayKey.parse("2026-11-26"), TydlDay.key(at(22, 0), rolloverHour = 24, zone = utc))
+    }
+
+    @Test
+    fun `previous key crosses a month boundary`() {
+        val nov1Noon = LocalDateTime.of(2026, 11, 1, 12, 0).atZone(utc).toInstant().toEpochMilli()
+
+        assertEquals(DayKey.parse("2026-10-31"), TydlDay.previousKey(nov1Noon, rolloverHour = 4, zone = utc))
+    }
+
+    @Test
+    fun `the rollover hour still applies across a DST spring-forward`() {
+        val newYork = ZoneId.of("America/New_York")
+        // 2026-03-08: clocks jump 02:00 EST -> 03:00 EDT.
+        // 06:30Z = 01:30 EST (before the jump) -> still the previous Tydl day.
+        val beforeJump = java.time.Instant.parse("2026-03-08T06:30:00Z").toEpochMilli()
+        // 08:30Z = 04:30 EDT (after the jump) -> the new Tydl day.
+        val afterJump = java.time.Instant.parse("2026-03-08T08:30:00Z").toEpochMilli()
+
+        assertEquals(DayKey.parse("2026-03-07"), TydlDay.key(beforeJump, rolloverHour = 4, zone = newYork))
+        assertEquals(DayKey.parse("2026-03-08"), TydlDay.key(afterJump, rolloverHour = 4, zone = newYork))
+    }
 }

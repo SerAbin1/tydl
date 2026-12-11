@@ -56,17 +56,100 @@ class SleepTrackerTest {
         )))
     }
 
+    // Literal 3h (not MIN_SLEEP_GAP_MS): the spec is three hours, so the
+    // oracle must not move if the constant ever changes.
+    private val threeHoursMs = 3L * 60 * 60 * 1000
+
     @Test
     fun `three-hour screen-off gap is sleep`() {
         val sleep = SleepTracker.computeSleep(listOf(
             off(bedtime),
-            unlockedOn(bedtime + SleepTracker.MIN_SLEEP_GAP_MS),
+            unlockedOn(bedtime + threeHoursMs),
         ))
 
         assertEquals(
-            SleepTracker.SleepPeriod(bedtime, bedtime + SleepTracker.MIN_SLEEP_GAP_MS),
+            SleepTracker.SleepPeriod(bedtime, bedtime + threeHoursMs),
             sleep,
         )
+    }
+
+    @Test
+    fun `a gap one millisecond short of three hours is not sleep`() {
+        assertNull(SleepTracker.computeSleep(listOf(
+            off(bedtime),
+            unlockedOn(bedtime + threeHoursMs - 1),
+        )))
+    }
+
+    @Test
+    fun `a gap starting at exactly 2000 is inside the night window`() {
+        val start = at(20, 0)
+        val sleep = SleepTracker.computeSleep(listOf(
+            off(start),
+            unlockedOn(start + threeHoursMs + hour), // 00:00 next day
+        ))
+
+        assertEquals(SleepTracker.SleepPeriod(start, start + threeHoursMs + hour), sleep)
+    }
+
+    @Test
+    fun `a gap starting at 1959 is outside the night window`() {
+        assertNull(SleepTracker.computeSleep(listOf(
+            off(at(19, 59)),
+            unlockedOn(at(19, 59) + 4 * hour),
+        )))
+    }
+
+    @Test
+    fun `a gap starting at 0759 is inside the night window`() {
+        val start = at(7, 59)
+        val sleep = SleepTracker.computeSleep(listOf(
+            off(start),
+            unlockedOn(start + 3 * hour),
+        ))
+
+        assertEquals(SleepTracker.SleepPeriod(start, start + 3 * hour), sleep)
+    }
+
+    @Test
+    fun `a gap starting at exactly 0800 is outside the night window`() {
+        assertNull(SleepTracker.computeSleep(listOf(
+            off(at(8, 0)),
+            unlockedOn(at(8, 0) + 4 * hour),
+        )))
+    }
+
+    @Test
+    fun `when two gaps tie for longest the first one wins`() {
+        val sleep = SleepTracker.computeSleep(listOf(
+            off(bedtime),
+            unlockedOn(bedtime + 4 * hour),
+            off(bedtime + 5 * hour),
+            unlockedOn(bedtime + 9 * hour),
+        ))
+
+        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 4 * hour), sleep)
+    }
+
+    @Test
+    fun `reducer - a second sleep on the same wake day is not reported again`() {
+        // Thread manually (simulate() only returns the last sleep): the
+        // lastSleepWakeDay dedupe must suppress the second night's report
+        // when the caller passes the same wake day again.
+        val wakeDay = "2026-01-02"
+        var state = SleepTracker.State()
+        fun step(event: SleepTracker.ScreenEvent): SleepTracker.Step =
+            SleepTracker.reduce(state, event, wakeDay).also { state = it.state }
+
+        step(unlockedOn(bedtime - hour))
+        step(off(bedtime))
+        val first = step(unlockedOn(bedtime + 8 * hour))
+        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 8 * hour), first.sleep)
+        assertEquals(wakeDay, state.lastSleepWakeDay)
+
+        step(off(bedtime + 24 * hour))
+        val second = step(unlockedOn(bedtime + 32 * hour))
+        assertNull(second.sleep)
     }
 
     @Test
@@ -172,11 +255,11 @@ class SleepTrackerTest {
         val sleep = simulate(
             unlockedOn(bedtime - hour),
             off(bedtime),
-            unlockedOn(bedtime + SleepTracker.MIN_SLEEP_GAP_MS),
+            unlockedOn(bedtime + threeHoursMs),
         )
 
         assertEquals(
-            SleepTracker.SleepPeriod(bedtime, bedtime + SleepTracker.MIN_SLEEP_GAP_MS),
+            SleepTracker.SleepPeriod(bedtime, bedtime + threeHoursMs),
             sleep,
         )
     }
@@ -247,6 +330,11 @@ class SleepTrackerTest {
     @Test
     fun `duration is shown in hours and minutes`() {
         assertEquals("7h 5m", SleepTracker.formatDuration(7 * hour + 5 * minute))
+    }
+
+    @Test
+    fun `negative durations clamp to zero minutes`() {
+        assertEquals("0m", SleepTracker.formatDuration(-5 * minute))
     }
 
     @Test

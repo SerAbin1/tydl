@@ -40,6 +40,31 @@ class ReflectionsTest {
     }
 
     @Test
+    fun `extension with a blank note still writes its minutes`() {
+        assertEquals("\t- 45m →", Reflections.extension(45, "   "))
+    }
+
+    @Test
+    fun `extension minutes are clamped at the low end too`() {
+        assertEquals("\t- 1m → a bit more time", Reflections.extension(0, "a bit more time"))
+    }
+
+    @Test
+    fun `pause minutes are clamped to the supported range`() {
+        assertEquals("Pause (180 min): stretch", Reflections.pause(999, "stretch"))
+        assertEquals("Pause (1 min): stretch", Reflections.pause(0, "stretch"))
+    }
+
+    @Test
+    fun `session time across midnight shows the wrapped end clock`() {
+        val start = java.time.LocalDateTime.of(2026, 11, 24, 23, 50).atZone(zone).toInstant().toEpochMilli()
+        val end = java.time.LocalDateTime.of(2026, 11, 25, 0, 10).atZone(zone).toInstant().toEpochMilli()
+
+        assertEquals("- 23:50 to 00:10 → finish the design doc",
+            Reflections.sessionTime(start, end, "finish the design doc", zone))
+    }
+
+    @Test
     fun `extension splits paragraphs into separate bullets`() {
         assertEquals("\t- 45m → first paragraph.\n\t- second paragraph.",
             Reflections.extension(45, "first paragraph.\n\nsecond paragraph."))

@@ -5,6 +5,7 @@ import io.github.serabin1.tydl.data.FakeContext
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.HabitInsights
+import io.github.serabin1.tydl.domain.StatsRetention
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,7 +45,7 @@ class ObsidianStatsReconciliationTest {
         return FakeDailyNoteVault(
             configured = true,
             format = format,
-            notes = linkedMapOf(*entries),
+            files = linkedMapOf(*entries),
         )
     }
 
@@ -99,6 +100,9 @@ class ObsidianStatsReconciliationTest {
         )
 
         assertTrue(result.isSuccess)
+        val summary = result.getOrThrow()
+        assertEquals(listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03")), summary.reconciledDates)
+        assertEquals(3, summary.replaced)
         assertEquals(listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03")), dailyStatsStore.dates())
 
         assertDay(
@@ -144,6 +148,8 @@ class ObsidianStatsReconciliationTest {
 
         val first = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
         assertTrue(first.isSuccess)
+        assertEquals(listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03")), first.getOrThrow().reconciledDates)
+        assertEquals(3, first.getOrThrow().replaced)
 
         val afterFirst = snapshot(dailyStatsStore, "2026-12-01", "2026-12-02", "2026-12-03")
         assertDay(afterFirst[0], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
@@ -233,6 +239,11 @@ class ObsidianStatsReconciliationTest {
         assertTrue(result.isSuccess)
         assertEquals(
             listOf(day("2026-11-01"), day("2026-12-03"), day("2026-12-04")),
+            result.getOrThrow().reconciledDates,
+        )
+        assertEquals(3, result.getOrThrow().replaced)
+        assertEquals(
+            listOf(day("2026-11-01"), day("2026-12-03"), day("2026-12-04")),
             dailyStatsStore.dates(),
         )
     }
@@ -250,6 +261,8 @@ class ObsidianStatsReconciliationTest {
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 7)
 
         assertTrue(result.isSuccess)
+        assertEquals(listOf(day("2026-11-28"), day("2026-12-04")), result.getOrThrow().reconciledDates)
+        assertEquals(2, result.getOrThrow().replaced)
         assertEquals(listOf(day("2026-11-28"), day("2026-12-04")), dailyStatsStore.dates())
         // excluded day must not be created/replaced
         assertEquals(0, dailyStatsStore.load(day("2026-11-27")).tasksDone)
@@ -269,6 +282,8 @@ class ObsidianStatsReconciliationTest {
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
         assertTrue(result.isSuccess)
+        assertEquals(listOf(day("2026-11-21"), day("2026-12-04")), result.getOrThrow().reconciledDates)
+        assertEquals(2, result.getOrThrow().replaced)
         assertEquals(listOf(day("2026-11-21"), day("2026-12-04")), dailyStatsStore.dates())
         assertEquals(0, dailyStatsStore.load(day("2026-11-20")).tasksDone)
     }
@@ -283,8 +298,12 @@ class ObsidianStatsReconciliationTest {
 
         val seven = store()
         val fourteen = store()
-        assertTrue(reconcile(vault, seven, today = localDate("2026-12-04"), windowDays = 7).isSuccess)
-        assertTrue(reconcile(vault, fourteen, today = localDate("2026-12-04"), windowDays = 14).isSuccess)
+        val sevenResult = reconcile(vault, seven, today = localDate("2026-12-04"), windowDays = 7)
+        val fourteenResult = reconcile(vault, fourteen, today = localDate("2026-12-04"), windowDays = 14)
+        assertTrue(sevenResult.isSuccess)
+        assertTrue(fourteenResult.isSuccess)
+        assertEquals(3, sevenResult.getOrThrow().replaced)
+        assertEquals(3, fourteenResult.getOrThrow().replaced)
 
         val expected = listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03"))
         assertEquals(expected, seven.dates())
@@ -309,6 +328,8 @@ class ObsidianStatsReconciliationTest {
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
         assertTrue(result.isSuccess)
+        assertEquals(listOf(day("2026-12-01")), result.getOrThrow().reconciledDates)
+        assertEquals(1, result.getOrThrow().replaced)
         assertEquals(listOf(day("2026-12-01")), dailyStatsStore.dates())
     }
 
@@ -322,6 +343,8 @@ class ObsidianStatsReconciliationTest {
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 7)
 
         assertTrue(result.isSuccess)
+        assertEquals(emptyList<DayKey>(), result.getOrThrow().reconciledDates)
+        assertEquals(0, result.getOrThrow().replaced)
         assertTrue(dailyStatsStore.dates().isEmpty())
     }
 
@@ -343,16 +366,18 @@ class ObsidianStatsReconciliationTest {
         val vault = FakeDailyNoteVault(
             configured = true,
             format = format,
-            notes = linkedMapOf(
+            files = linkedMapOf(
                 "01-12-2026.md" to note01,
                 "02-12-2026.md" to note02,
             ),
             unreadable = setOf("02-12-2026.md"),
+            unreadableThrows = true,
         )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
         assertTrue(result.isFailure)
+        assertEquals("Unreadable daily note: 02-12-2026.md", result.exceptionOrNull()?.message)
         // No partial rebuild: existing record remains exactly as before.
         val unchanged = dailyStatsStore.load(day("2026-12-01"))
         assertEquals(99, unchanged.tasksDone)
@@ -370,8 +395,9 @@ class ObsidianStatsReconciliationTest {
         val unreadableVault = FakeDailyNoteVault(
             configured = true,
             format = format,
-            notes = linkedMapOf("01-12-2026.md" to note01, "02-12-2026.md" to note02),
+            files = linkedMapOf("01-12-2026.md" to note01, "02-12-2026.md" to note02),
             unreadable = setOf("02-12-2026.md"),
+            unreadableThrows = true,
         )
 
         val missingStore = store()
@@ -394,6 +420,11 @@ class ObsidianStatsReconciliationTest {
         val result = reconcile(vault, store(), today = localDate("2026-12-04"), windowDays = null)
 
         assertTrue(result.isSuccess)
+        assertEquals(
+            listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03"), day("2026-12-04")),
+            result.getOrThrow().reconciledDates,
+        )
+        assertEquals(4, result.getOrThrow().replaced)
         assertTrue("writeNote called: ${vault.writtenNotes}", vault.writtenNotes.isEmpty())
         assertTrue("createFromTemplate called: ${vault.createdTemplates}", vault.createdTemplates.isEmpty())
         // source notes unchanged
@@ -459,8 +490,11 @@ class ObsidianStatsReconciliationTest {
         val rec = ObsidianStatsReconciliation(v, store)
         val res = rec.deleteOlderNotes(today, null)
         assertTrue(res.isSuccess)
-        assertEquals(10, v.notes.size)
-        assertEquals(10, store.dates().size)
+        assertEquals(emptyList<DayKey>(), res.getOrThrow().deletedDates)
+        assertEquals(0, res.getOrThrow().deletedNotes)
+        val allTen = (1..10).map { day("2026-12-%02d".format(it)) }
+        assertEquals(allTen, store.dates())
+        assertEquals(allTen.map { "${it.value.substring(8, 10)}-${it.value.substring(5, 7)}-2026.md" }.toSet(), v.notes.keys)
     }
 
     @Test
@@ -479,61 +513,31 @@ class ObsidianStatsReconciliationTest {
         val rec = ObsidianStatsReconciliation(v, store)
         val res = rec.deleteOlderNotes(today, 7)
         assertTrue(res.isSuccess)
-        assertEquals(7, v.notes.size)
-        assertEquals(7, store.dates().size)
+        // 7-day window ending 12-10 keeps 12-04..12-10 and deletes 12-01..12-03.
+        assertEquals(
+            listOf(day("2026-12-01"), day("2026-12-02"), day("2026-12-03")),
+            res.getOrThrow().deletedDates,
+        )
+        assertEquals(3, res.getOrThrow().deletedNotes)
+        assertEquals((4..10).map { day("2026-12-%02d".format(it)) }, store.dates())
+        assertEquals(
+            setOf("04-12-2026.md", "05-12-2026.md", "06-12-2026.md", "07-12-2026.md", "08-12-2026.md", "09-12-2026.md", "10-12-2026.md"),
+            v.notes.keys,
+        )
     }
 
     @Test
     fun `rollover-aware today yields same prune set`() {
-        val t1 = io.github.serabin1.tydl.domain.TydlDay.of(
-            java.time.LocalDateTime.of(2026,12,11,3,40), 4)
-        val t2 = io.github.serabin1.tydl.domain.TydlDay.of(
-            java.time.LocalDateTime.of(2026,12,10,23,0), 4)
-        assertEquals(t1, t2)
-    }
+        // 03:40 before a 04:00 rollover is still Tydl day 12-10, so retention
+        // pruning must delete exactly what it deletes at 23:00 that same day.
+        val dates = listOf("2026-12-03", "2026-12-04", "2026-12-10").map(DayKey::parse)
+        val beforeRollover = io.github.serabin1.tydl.domain.TydlDay.of(
+            java.time.LocalDateTime.of(2026, 12, 11, 3, 40), 4)
+        val afterRollover = io.github.serabin1.tydl.domain.TydlDay.of(
+            java.time.LocalDateTime.of(2026, 12, 10, 23, 0), 4)
+        val expected = listOf(day("2026-12-03")) // 7-day window keeps 12-04..12-10
 
-    /**
-     * In-memory vault fake. Records writes; can simulate unreadable notes.
-     *
-     * Unreadable means the name exists in [notes] / [listNoteNames] but reading fails.
-     * Missing means the name is not present at all.
-     */
-    private class FakeDailyNoteVault(
-        private val configured: Boolean,
-        private val format: String,
-        val notes: LinkedHashMap<String, String>,
-        private val unreadable: Set<String> = emptySet(),
-    ) : DailyNoteVault {
-        val writtenNotes: MutableList<Pair<String, String>> = mutableListOf()
-        val createdTemplates: MutableList<String> = mutableListOf()
-
-        override fun isConfigured(): Boolean = configured
-
-        override fun noteNameFor(now: LocalDateTime): String = throw UnsupportedOperationException("not needed in reconciliation tests")
-
-        override fun createFromTemplate(name: String): Boolean {
-            createdTemplates.add(name)
-            notes.putIfAbsent(name, "")
-            return true
-        }
-
-        override fun readNote(name: String): String? {
-            if (name in unreadable) throw java.io.IOException("simulated unreadable: $name")
-            return notes[name]
-        }
-
-        override fun writeNote(name: String, content: String): Boolean {
-            writtenNotes.add(name to content)
-            notes[name] = content
-            return true
-        }
-
-        override fun deleteNote(name: String): Boolean {
-            return notes.remove(name) != null
-        }
-
-        override fun listNoteNames(): List<String> = notes.keys.toList()
-
-        override fun filenameFormat(): String = format
+        assertEquals(expected, StatsRetention.datesToDelete(dates, beforeRollover, 7))
+        assertEquals(expected, StatsRetention.datesToDelete(dates, afterRollover, 7))
     }
 }

@@ -1,5 +1,6 @@
 package io.github.serabin1.tydl.domain.obsidian
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -106,5 +107,23 @@ class ReflectionNotesTest {
         assertTrue(updated.contains("\t- 45m → Implementation underway."))
         assertTrue(updated.contains("- Pause (10 min): stretch"))
         assertTrue(updated.indexOf("\t- 45m") < updated.indexOf("- Pause"))
+    }
+
+    @Test
+    fun `a blank reflection leaves no reflection text`() {
+        val updated = ReflectionNotes.withReflection(noteContent, "   ")
+
+        assertNull(ObsidianNotes.parse(updated).reflection)
+        assertTrue(updated.contains("> [!quote] Consistency Before Greatness"))
+    }
+
+    @Test
+    fun `a multi-paragraph reflection becomes one bullet per paragraph`() {
+        val updated = ReflectionNotes.withReflection(noteContent, "first part\n\nsecond part")
+
+        assertTrue(updated.contains("- first part"))
+        assertTrue(updated.contains("- second part"))
+        assertTrue(updated.indexOf("- first part") < updated.indexOf("- second part"))
+        assertTrue(updated.indexOf("- second part") < updated.indexOf("> [!quote]"))
     }
 }

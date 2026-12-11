@@ -5,7 +5,9 @@ import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 
 public class FakeContext extends ContextWrapper {
-    private final CountingSharedPreferences prefs = new CountingSharedPreferences();
+    // Real Android keeps a separate file per prefs name; mirror that so stores
+    // under test (daily stats, settings, guard) cannot leak into each other.
+    private final java.util.Map<String, CountingSharedPreferences> byName = new java.util.HashMap<>();
 
     public FakeContext() {
         super(null);
@@ -18,10 +20,15 @@ public class FakeContext extends ContextWrapper {
 
     @Override
     public SharedPreferences getSharedPreferences(String name, int mode) {
-        return prefs;
+        return getPrefs(name);
     }
 
+    /** The daily-stats prefs, kept for existing tests that count its writes. */
     public CountingSharedPreferences getPrefs() {
-        return prefs;
+        return getPrefs("tydl_daily_stats");
+    }
+
+    public CountingSharedPreferences getPrefs(String name) {
+        return byName.computeIfAbsent(name, n -> new CountingSharedPreferences());
     }
 }

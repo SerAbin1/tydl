@@ -123,4 +123,55 @@ class SessionTest {
         assertEquals("59:59", Session.formatClock(59 * 60 + 59))
         assertEquals("60:00", Session.formatClock(60 * 60))
     }
+
+    @Test
+    fun `a break session is recognised by its prefix case-insensitively`() {
+        assertEquals(true, Session.start("Break: rest", 5, t0).isBreakSession)
+        assertEquals(true, Session.start("break: rest", 5, t0).isBreakSession)
+        assertEquals(false, Session.start("Breakfast prep", 5, t0).isBreakSession)
+        assertEquals(false, Session.start("Email", 5, t0).isBreakSession)
+    }
+
+    @Test
+    fun `remaining minutes floor to whole minutes and clamp at zero`() {
+        val session = Session.start("Email", 5, t0)
+
+        assertEquals(5, session.remainingMinutes(t0))
+        assertEquals(4, session.remainingMinutes(t0 + 30_000)) // 4.5 min left floors to 4
+        assertEquals(0, session.remainingMinutes(session.endsAt))
+        assertEquals(0, session.remainingMinutes(session.endsAt + minute))
+    }
+
+    @Test
+    fun `elapsed minutes floor and never go negative before the start`() {
+        val session = Session.start("Email", 5, t0)
+
+        assertEquals(0, session.elapsedMinutes(t0))
+        assertEquals(1, session.elapsedMinutes(t0 + 90_000))
+        assertEquals(0, session.elapsedMinutes(t0 - minute))
+    }
+
+    @Test
+    fun `extend honours custom minutes and clamps them into the grant range`() {
+        val session = Session.start("Email", 5, t0)
+
+        assertEquals(t0 + 35 * minute, session.extend(t0, minutes = 30).endsAt)
+        assertEquals(t0 + 65 * minute, session.extend(t0, minutes = 999).endsAt) // clamped to 60
+        assertEquals(t0 + 6 * minute, session.extend(t0, minutes = 0).endsAt) // clamped to 1
+    }
+
+    @Test
+    fun `promptMinutes rejects surrounding whitespace overflow and negatives`() {
+        // toIntOrNull does not trim: padded input is rejected as typed.
+        assertNull(Session.promptMinutes(" 30"))
+        assertNull(Session.promptMinutes("30 "))
+        assertNull(Session.promptMinutes("-5"))
+        assertNull(Session.promptMinutes("999999999999")) // int overflow -> null
+        assertEquals(30, Session.promptMinutes("+30"))
+    }
+
+    @Test
+    fun `formatClock clamps negative seconds to zero`() {
+        assertEquals("00:00", Session.formatClock(-90))
+    }
 }

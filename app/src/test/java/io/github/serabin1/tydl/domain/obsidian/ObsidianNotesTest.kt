@@ -3,6 +3,7 @@ package io.github.serabin1.tydl.domain.obsidian
 import io.github.serabin1.tydl.domain.TydlDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObsidianNotesTest {
@@ -221,5 +222,70 @@ class ObsidianNotesTest {
             """.trimIndent()
 
         assertEquals(3, ObsidianNotes.checkedTaskCount(content))
+    }
+
+    @Test
+    fun `uppercase X and star bullets parse as tasks`() {
+        val note = ObsidianNotes.parse("- [X] Done upper\n* [ ] Star pending\n* [x] Star done", "x.md")
+
+        assertEquals(listOf("Done upper", "Star pending", "Star done"), note.routineTasks.map { it.text })
+        assertEquals(listOf(true, false, true), note.routineTasks.map { it.checked })
+    }
+
+    @Test
+    fun `an indented task keeps its indent and writes back indented`() {
+        val note = ObsidianNotes.parse("  - [ ] Indented task", "x.md")
+        val task = note.routineTasks.single()
+
+        assertEquals(2, task.indent)
+        assertEquals("  - [ ] Indented task", task.line(checked = false))
+        assertEquals("  - [x] Indented task", task.line(checked = true))
+    }
+
+    @Test
+    fun `a note with no separators is all routine`() {
+        val note = ObsidianNotes.parse("- [ ] One\n- [x] Two", "x.md")
+
+        assertEquals(listOf("One", "Two"), note.routineTasks.map { it.text })
+        assertTrue(note.carryOverTasks.isEmpty())
+        assertNull(note.reflection)
+    }
+
+    @Test
+    fun `a note with one separator has no reflection`() {
+        val content = "- [ ] Routine\n\n---\n\n- [ ] Backlog\n- went well"
+        val note = ObsidianNotes.parse(content, "x.md")
+
+        assertEquals(listOf("Backlog"), note.carryOverTasks.map { it.text })
+        assertNull(note.reflection)
+    }
+
+    @Test
+    fun `a checkbox line in the reflection section is not a task`() {
+        val content = "- [ ] Routine\n\n---\n\n- [ ] Backlog\n\n---\n\n- [x] Sneaky checked in reflection\n- a real reflection"
+
+        val note = ObsidianNotes.parse(content, "x.md")
+
+        assertEquals(0, ObsidianNotes.checkedTaskCount(content))
+        assertEquals("- a real reflection", note.reflection) // task line excluded from reflection text too
+    }
+
+    @Test
+    fun `CRLF line endings parse like LF`() {
+        val content = "- [ ] One\r\n\r\n---\r\n\r\n- [x] Two\r\n\r\n---\r\n\r\n- note"
+        val note = ObsidianNotes.parse(content, "x.md")
+
+        assertEquals(listOf("One"), note.routineTasks.map { it.text })
+        assertEquals(listOf("Two"), note.carryOverTasks.map { it.text })
+        assertEquals("- note", note.reflection)
+    }
+
+    @Test
+    fun `an empty note parses to nothing`() {
+        val note = ObsidianNotes.parse("", "x.md")
+
+        assertTrue(note.routineTasks.isEmpty())
+        assertTrue(note.carryOverTasks.isEmpty())
+        assertNull(note.reflection)
     }
 }

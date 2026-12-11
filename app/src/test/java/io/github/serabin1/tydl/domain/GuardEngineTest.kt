@@ -3,6 +3,7 @@ package io.github.serabin1.tydl.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Ignore
 import org.junit.Test
 
 class GuardEngineTest {
@@ -372,5 +373,148 @@ class GuardEngineTest {
 
         assertEquals(t0 + 15 * minute, wake(paused, t0 + minute))
         assertNull(wake(paused, t0 + 15 * minute))
+    }
+
+    @Test
+    fun `ending early with no session does nothing`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.EndEarly)
+
+        assertEquals(GuardState(), step.state)
+        assertEquals(GuardEffect.None, step.effect)
+    }
+
+    @Test
+    fun `extending with no session does nothing`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.Extend(t0, reason = "one more lap right now"))
+
+        assertEquals(GuardState(), step.state)
+        assertEquals(GuardEffect.None, step.effect)
+    }
+
+    @Test
+    fun `screen off during a live session leaves it running`() {
+        val state = started()
+        val step = GuardEngine.reduce(state, GuardEvent.ScreenOff(t0 + minute))
+
+        assertEquals(state, step.state)
+        assertEquals(GuardEffect.None, step.effect)
+    }
+
+    @Test
+    fun `screen off with no session does nothing`() {
+        val step = GuardEngine.reduce(GuardState(), GuardEvent.ScreenOff(t0))
+
+        assertEquals(GuardState(), step.state)
+        assertEquals(GuardEffect.None, step.effect)
+    }
+
+    @Test
+    fun `screen off after expiry still completes the session while paused`() {
+        // onScreenOff does not consult the pause: an overrun session is
+        // completed even though the guard is paused.
+        val pausedExpired = started().copy(pausedUntil = t0 + 30 * minute)
+        val step = GuardEngine.reduce(pausedExpired, GuardEvent.ScreenOff(t0 + 6 * minute))
+
+        assertNull(step.state.session)
+        assertEquals(pausedExpired.session, step.state.completedSession)
+    }
+
+    @Test
+    fun `a deadline arriving before a quick pause ends keeps the pending prompt`() {
+        val paused = quickPaused()
+
+        val step = deadline(paused, QuickPause.until(t0) - 1)
+
+        assertEquals(GuardEffect.None, step.effect)
+        assertEquals(true, step.state.promptOnPauseEnd)
+    }
+
+    @Test
+    fun `a pause schedules its wake ahead of a live session end`() {
+        val state = started(minutes = 5).copy(pausedUntil = t0 + 2 * minute)
+
+        assertEquals(t0 + 2 * minute, wake(state, t0))
+    }
+
+    @Test
+    fun `an expired pause over an overrun session schedules no wake`() {
+        val state = started().copy(pausedUntil = t0 + minute)
+
+        assertNull(wake(state, t0 + 6 * minute))
+    }
+
+    @Test
+    fun `extending with custom minutes honours the requested length`() {
+        val step = GuardEngine.reduce(started(), GuardEvent.Extend(t0, minutes = 30, reason = "one more lap right now"))
+
+        assertEquals(t0 + 5 * minute + 30 * minute, step.state.session!!.endsAt)
+        assertEquals(1, step.state.session!!.extensionsUsed)
+    }
+
+    @Test
+    fun `extending with an out-of-range minute count is clamped`() {
+        val huge = GuardEngine.reduce(started(), GuardEvent.Extend(t0, minutes = 999, reason = "one more lap right now"))
+        assertEquals(t0 + 5 * minute + 60 * minute, huge.state.session!!.endsAt)
+
+        val tiny = GuardEngine.reduce(started(), GuardEvent.Extend(t0, minutes = 0, reason = "one more lap right now"))
+        assertEquals(t0 + 5 * minute + 1 * minute, tiny.state.session!!.endsAt)
+    }
+
+    @Test
+    fun `extending while paused still extends the session and stays paused`() {
+        val paused = started().copy(pausedUntil = t0 + 30 * minute)
+
+        val step = GuardEngine.reduce(paused, GuardEvent.Extend(t0 + minute, reason = "one more lap right now"))
+
+        assertEquals(t0 + 5 * minute + 5 * minute, step.state.session!!.endsAt)
+        assertEquals(t0 + 30 * minute, step.state.pausedUntil)
+    }
+
+    @Test
+    fun `starting a session keeps an active pause in place`() {
+        val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(t0 + 15 * minute)).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.Start("Email", 5, t0))
+
+        assertEquals(t0 + 15 * minute, step.state.pausedUntil)
+        assertEquals(t0 + 15 * minute, wake(step.state, t0))
+    }
+
+    @Test
+    fun `an expired quick-prompt beats a completed session once, then done shows`() {
+        // onUnlocked checks the pending prompt before completedSession.
+        val state = GuardState(
+            completedSession = Session.start("old", 5, t0),
+            pausedUntil = QuickPause.until(t0),
+            promptOnPauseEnd = true,
+        )
+
+        val first = unlocked(state, QuickPause.until(t0))
+        assertEquals(GuardEffect.ShowReasonTime, first.effect)
+        assertEquals(false, first.state.promptOnPauseEnd)
+
+        val second = unlocked(first.state, QuickPause.until(t0) + minute)
+        assertEquals(GuardEffect.ShowDone, second.effect)
+    }
+
+    @Test
+    fun `ending clears a completed session with no live session`() {
+        val state = GuardState(completedSession = Session.start("old", 5, t0))
+
+        val step = GuardEngine.reduce(state, GuardEvent.End)
+
+        assertEquals(GuardState(), step.state)
+        assertEquals(GuardEffect.None, step.effect)
+    }
+
+    @Ignore("BUG confirmed: Start does not clear completedSession, and onUnlocked checks it before the live session, so unlocking during the new session wrongly shows the done flow. Awaiting approval to fix GuardEngine.")
+    @Test
+    fun `BUG starting a session clears any completed session`() {
+        val withCompleted = GuardState(completedSession = Session.start("old", 5, t0))
+
+        val started = GuardEngine.reduce(withCompleted, GuardEvent.Start("new", 5, t0)).state
+        val unlock = unlocked(started, t0 + minute)
+
+        assertEquals(GuardEffect.None, unlock.effect)
     }
 }

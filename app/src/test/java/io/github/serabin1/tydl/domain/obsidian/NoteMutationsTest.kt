@@ -294,4 +294,71 @@ class NoteMutationsTest {
         """.trimIndent()
         assertNull(NoteMutations.planRollover(today, previous))
     }
+
+    @Test
+    fun `taskText strips wikilink paths and aliases`() {
+        assertEquals("BullMQ", NoteMutations.taskText("[[System_Design/LLD/BullMQ|BullMQ]]"))
+        assertEquals("BullMQ", NoteMutations.taskText("[[System_Design/LLD/BullMQ]]"))
+        assertEquals("Tydl: ship it", NoteMutations.taskText("[[Tydl]]: ship it"))
+        assertEquals("Buy milk today", NoteMutations.taskText("  Buy   milk\ttoday  "))
+    }
+
+    @Test
+    fun `taskText keeps a heading when there is no alias`() {
+        // Unlike TaskDisplay, taskText does not render #heading specially.
+        assertEquals("note#Heading", NoteMutations.taskText("[[note#Heading]]"))
+        assertEquals("Heading", NoteMutations.taskText("[[note#Heading|Heading]]"))
+    }
+
+    @Test
+    fun `a picked task session reason gets no Break prefix`() {
+        assertEquals(
+            "Write the design doc",
+            NoteMutations.sessionReason(picked = "[[Tydl]]: Write the design doc", reason = "Write the design doc", addAsTask = false),
+        )
+    }
+
+    @Test
+    fun `an already Break-prefixed reason is not prefixed twice`() {
+        assertEquals(
+            "Break: rest",
+            NoteMutations.sessionReason(picked = null, reason = "Break: rest", addAsTask = false),
+        )
+        assertEquals(
+            "break: rest",
+            NoteMutations.sessionReason(picked = null, reason = "break: rest", addAsTask = false),
+        )
+    }
+
+    @Test
+    fun `checking an already checked task leaves the note alone`() {
+        val content = noteContent.replace("- [ ] Write the design doc", "- [x] Write the design doc")
+
+        assertEquals(content, NoteMutations.withTaskChecked(content, "Write the design doc"))
+    }
+
+    @Test
+    fun `checking flips the first unchecked duplicate, not a checked one above it`() {
+        val content = noteContent.replace("- [ ] Buy groceries", "- [x] Buy groceries")
+        val withDuplicate = content.replace("> [!quote]", "- [ ] Buy groceries\n\n> [!quote]")
+
+        val updated = NoteMutations.withTaskChecked(withDuplicate, "Buy groceries")
+
+        assertEquals(2, updated.lines().count { it.contains("Buy groceries") })
+        assertTrue(updated.contains("- [x] Buy groceries\n\n> [!quote]")) // the later duplicate flipped
+        assertTrue(updated.contains("- [x] Buy groceries\n\n---")) // checked original untouched in backlog
+    }
+
+    @Test
+    fun `removing a task removes the first matching line even if it is checked`() {
+        // Current behaviour: first match wins regardless of checked state.
+        // (Rollover removes carried unchecked texts; if a checked duplicate
+        // with the same text appears earlier, that line is removed instead.)
+        val content = noteContent.replace("- [ ] Buy groceries", "- [x] Buy groceries\n- [ ] Buy groceries")
+
+        val updated = NoteMutations.withTaskRemoved(content, "Buy groceries")
+
+        assertTrue(!updated.contains("- [x] Buy groceries"))
+        assertTrue(updated.contains("- [ ] Buy groceries"))
+    }
 }

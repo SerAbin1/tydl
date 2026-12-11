@@ -273,14 +273,6 @@ private fun ProductivitySection(
     Spacer(Modifier.height(8.dp))
 
     SettingsToggleRow(
-        title = "Good-call recognition",
-        subtitle = "A task session started inside a dead hour",
-        checked = settings.goodCallEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(goodCallEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
         title = "End-of-day summary",
         subtitle = "Summary on rollover: today vs yesterday",
         checked = settings.endOfDaySummaryEnabled,

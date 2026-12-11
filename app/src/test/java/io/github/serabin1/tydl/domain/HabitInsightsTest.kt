@@ -95,6 +95,8 @@ class HabitInsightsTest {
         assertEquals("14:00", bars.peakLabel)
         assertEquals("0-8, 10-13, 15-23", bars.deadLabel)
         assertEquals(true, bars.hasCheckOffs)
+        assertEquals("Most tasks completed (4) during 14:00 across 2 days.", bars.peakReason)
+        assertEquals("No task check-offs during 0-8, 10-13, 15-23 across 2 days.", bars.deadReason)
     }
 
     @Test
@@ -118,5 +120,44 @@ class HabitInsightsTest {
         val bars = HabitInsights.habitGraphBars(listOf(day("2026-11-20", (0..23).associate { it to 1 })))
 
         assertEquals("None", bars.deadLabel)
+        assertNull(bars.deadReason)
+    }
+
+    @Test
+    fun `two bars with no check-offs have no peak reason`() {
+        val bars = HabitInsights.habitGraphBars(listOf(DailyStats.forDate(DayKey.parse("2026-11-20"))))
+
+        assertNull(bars.peakReason)
+        assertEquals("No task check-offs during 0-23 across 1 days.", bars.deadReason)
+    }
+
+    @Test
+    fun `two bars for an empty window are all-dead with no peak`() {
+        val bars = HabitInsights.habitGraphBars(emptyList())
+
+        assertEquals("No check-offs yet", bars.peakLabel)
+        assertEquals("0-23", bars.deadLabel)
+        assertEquals(false, bars.hasCheckOffs)
+        assertNull(bars.peakReason)
+        assertEquals("No task check-offs during 0-23 across 0 days.", bars.deadReason)
+    }
+
+    @Test
+    fun `peak hour tie currently resolves to the earliest tied hour`() {
+        // Current behaviour: maxByOrNull over the totals map happens to
+        // visit 9 before 14 here, but no tie-break is specified in prod.
+        val days = listOf(day("2026-11-20", mapOf(9 to 2, 14 to 2)))
+
+        assertEquals(9, HabitInsights.peakHour(days))
+    }
+
+    @Test
+    fun `an out-of-range check-off hour can become the peak`() {
+        // Current behaviour: hour keys are trusted as-is; the store only
+        // ever writes 0..23 (wall-clock hour), so 24 is unreachable there.
+        val days = listOf(day("2026-11-20", mapOf(24 to 3)))
+
+        assertEquals(24, HabitInsights.peakHour(days))
+        assertEquals("24:00", HabitInsights.habitGraphBars(days).peakLabel)
     }
 }

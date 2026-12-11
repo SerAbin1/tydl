@@ -43,6 +43,22 @@ class ReasonsTest {
     }
 
     @Test
+    fun `a typed reason collapses tabs and newlines into single spaces`() {
+        assertEquals("one two three four", Reasons.typed("one\ttwo\nthree   four"))
+    }
+
+    @Test
+    fun `a three-word typed reason is still rejected`() {
+        assertNull(Reasons.typed("call mom now"))
+    }
+
+    @Test
+    fun `a blank pre-filled reason is rejected even though pre-filling waives length`() {
+        assertNull(Reasons.accepted("   ", preFilled = true))
+        assertNull(Reasons.accepted("", preFilled = true))
+    }
+
+    @Test
     fun `only a reason typed from scratch can be saved as a task`() {
         assertEquals(false, Reasons.canAddAsTask(preFilled = true))
         assertEquals(true, Reasons.canAddAsTask(preFilled = false))

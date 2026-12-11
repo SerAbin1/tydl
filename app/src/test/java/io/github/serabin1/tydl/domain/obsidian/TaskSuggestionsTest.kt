@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.domain.obsidian
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Test
 
 class TaskSuggestionsTest {
@@ -477,6 +478,77 @@ class TaskSuggestionsTest {
             listOf("Same task", "Backlog 1"),
             TaskSuggestions.randomCandidates(note).map { it.text },
         )
+    }
+
+    @Test
+    fun `suggestions honour a custom limit`() {
+        val note = ObsidianNotes.parse(
+            """
+            Today
+
+            - [ ] Routine 1
+
+            ---
+
+            - [ ] Backlog 1
+            - [ ] Backlog 2
+            - [ ] Backlog 3
+        """.trimIndent()
+        )
+
+        assertEquals(
+            listOf("Backlog 1", "Backlog 2"),
+            TaskSuggestions.suggestions(note, TaskGate.SOFT, limit = 2).map { it.text },
+        )
+    }
+
+    @Test
+    fun `random tasks honour a custom limit`() {
+        val note = ObsidianNotes.parse(
+            """
+            Today
+
+            - [ ] Routine 1
+
+            ---
+
+            - [ ] Backlog 1
+            - [ ] Backlog 2
+            - [ ] Backlog 3
+            - [ ] Backlog 4
+        """.trimIndent()
+        )
+        val candidates = TaskSuggestions.randomCandidates(note)
+
+        val picked = TaskSuggestions.randomTasks(candidates, limit = 2, seed = 7L)
+
+        assertEquals(2, picked.size)
+        assertTrue(picked.all { it in candidates })
+    }
+
+    @Ignore("BUG confirmed: negative randomCandidateIndex crashes with IndexOutOfBoundsException (-1 % size stays negative in Kotlin). The shell currently only supplies non-negative indexes, so this is latent. Awaiting approval to fix TaskSuggestions.")
+    @Test
+    fun `BUG a negative random candidate index wraps instead of crashing`() {
+        val note = ObsidianNotes.parse(
+            """
+            Today
+
+            - [ ] Routine 1
+
+            ---
+
+            - [ ] Backlog 1
+            - [ ] Backlog 2
+            - [ ] Backlog 3
+        """.trimIndent()
+        )
+
+        // HARD shows the routine task; the three backlog tasks are the unseen
+        // candidates. Index -1 should wrap (floorMod) to the last candidate.
+        val result = TaskSuggestions.suggestionsWithRandom(note, TaskGate.HARD, randomCandidateIndex = -1)
+            .map { it.text }
+
+        assertEquals(listOf("Routine 1", "Backlog 3"), result)
     }
 
     @Test
