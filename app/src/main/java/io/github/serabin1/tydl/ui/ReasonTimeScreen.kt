@@ -34,15 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,9 +47,6 @@ import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Ink
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
-
-fun promptMinutes(text: String): Int? =
-    text.toIntOrNull()?.takeIf { it in Session.MIN_MINUTES..Session.MAX_MINUTES_PER_GRANT }
 
 @Composable
 fun ReasonTimeScreen(
@@ -72,7 +62,7 @@ fun ReasonTimeScreen(
     val preFilled = initialReason.isNotBlank()
     val reason = Reasons.accepted(reasonText, preFilled = preFilled)
     val canAddAsTask = Reasons.canAddAsTask(preFilled = preFilled)
-    val minutes = promptMinutes(minutesText)
+    val minutes = Session.promptMinutes(minutesText)
 
     Column(
         modifier = Modifier
@@ -223,62 +213,5 @@ fun ReasonTimeScreen(
             color = Mist,
         )
         Spacer(Modifier.height(32.dp))
-    }
-}
-
-/**
- * A bare padlock: locked and Tide-coloured when lock-in is on, open and Mist-coloured when off.
- * Sits directly above Start because it changes how the session starts, not something about the
- * reason itself.
- */
-@Composable
-private fun LockInToggle(lockedIn: Boolean, onToggle: () -> Unit) {
-    IconButton(
-        onClick = onToggle,
-        modifier = Modifier
-            .size(48.dp)
-            .semantics {
-                contentDescription = "Lock-in mode"
-                stateDescription = if (lockedIn) "On" else "Off"
-            },
-    ) {
-        val color = if (lockedIn) Tide else Mist
-        Canvas(Modifier.size(28.dp)) {
-            val s = size.minDimension
-            val stroke = s * 0.09f
-            val bodyWidth = s * 0.56f
-            val bodyTop = s * 0.52f
-            val bodyHeight = s * 0.40f
-            drawRoundRect(
-                color = color,
-                topLeft = Offset((s - bodyWidth) / 2f, bodyTop),
-                size = Size(bodyWidth, bodyHeight),
-                cornerRadius = CornerRadius(s * 0.09f),
-                style = if (lockedIn) Fill else Stroke(width = stroke),
-            )
-            if (lockedIn) {
-                // Closed shackle: a half circle whose legs meet the body.
-                drawArc(
-                    color = color,
-                    startAngle = 180f,
-                    sweepAngle = 180f,
-                    useCenter = false,
-                    topLeft = Offset(s * 0.28f, s * 0.28f),
-                    size = Size(s * 0.44f, s * 0.48f),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
-                )
-            } else {
-                // Open shackle: lifted and swung to the right, off the body.
-                drawArc(
-                    color = color,
-                    startAngle = 180f,
-                    sweepAngle = 140f,
-                    useCenter = false,
-                    topLeft = Offset(s * 0.40f, s * 0.28f),
-                    size = Size(s * 0.44f, s * 0.48f),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
     }
 }

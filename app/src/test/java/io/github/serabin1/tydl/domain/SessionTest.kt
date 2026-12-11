@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -98,6 +99,21 @@ class SessionTest {
         assertEquals(270L, session.remainingSeconds(t0 + 30_000))
         assertEquals(0L, session.remainingSeconds(session.endsAt))
         assertEquals(0L, session.remainingSeconds(session.endsAt + 60_000))
+    }
+
+    @Test
+    fun `promptMinutes accepts minutes inside the grant range`() {
+        assertEquals(Session.MIN_MINUTES, Session.promptMinutes(Session.MIN_MINUTES.toString()))
+        assertEquals(30, Session.promptMinutes("30"))
+        assertEquals(Session.MAX_MINUTES_PER_GRANT, Session.promptMinutes(Session.MAX_MINUTES_PER_GRANT.toString()))
+    }
+
+    @Test
+    fun `promptMinutes rejects blank, non-numeric, and out-of-range minutes`() {
+        assertNull(Session.promptMinutes(""))
+        assertNull(Session.promptMinutes("abc"))
+        assertNull(Session.promptMinutes("0"))
+        assertNull(Session.promptMinutes((Session.MAX_MINUTES_PER_GRANT + 1).toString()))
     }
 
     @Test

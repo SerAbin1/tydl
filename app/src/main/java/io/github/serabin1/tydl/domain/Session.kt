@@ -66,6 +66,13 @@ data class Session(
             )
         }
 
+        /**
+         * Parses minutes typed on a prompt screen, or null when the text is not a whole
+         * number inside the grant range ([MIN_MINUTES]..[MAX_MINUTES_PER_GRANT]).
+         */
+        fun promptMinutes(text: String): Int? =
+            text.toIntOrNull()?.takeIf { it in MIN_MINUTES..MAX_MINUTES_PER_GRANT }
+
         /** `MM:SS` countdown text for a duration in whole seconds: 3600 -> "60:00", 59 -> "00:59". */
         fun formatClock(seconds: Long): String {
             val clamped = seconds.coerceAtLeast(0L)

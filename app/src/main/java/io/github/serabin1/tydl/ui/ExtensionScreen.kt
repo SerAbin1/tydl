@@ -55,7 +55,7 @@ fun ExtensionScreen(
     var minutesText by remember { mutableStateOf("") }
 
     val reason = Reasons.accepted(reasonText, preFilled = initialReason.isNotBlank())
-    val minutes = promptMinutes(minutesText)
+    val minutes = Session.promptMinutes(minutesText)
 
     Column(
         modifier = Modifier
