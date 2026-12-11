@@ -30,115 +30,8 @@ class ObsidianStatsReconciliationTest {
     // Fixtures (inline)
     // ---------------------------------------------------------------------
 
-    private val note01 = """
-        
-        - [x] Study Rust
-        - [x] Read the documentation
-        - [ ] Practice LeetCode
-
-        ---
-
-        - [x] Buy groceries
-        - [ ] Clean the desk
-
-        ---
-
-        - 08:30 to 09:15 → Study Rust
-            - Finished the parser implementation.
-        - 13:10 to 14:05 → Read the documentation
-            - Read the relevant documentation.
-        - 16:00 to 16:30 → Clean the desk
-            - Cleaned the workspace.
-    """.trimIndent()
-
-    private val note02 = """
-        
-        - [x] Implement the parser
-        - [ ] Write integration tests
-
-        ---
-
-        - [ ] Review the pull request
-
-        ---
-
-        - 10:20 to 11:05 → Implement the parser
-            - Parser implementation completed.
-    """.trimIndent()
-
-    private val note03 = """
-        
-        - [x] Study distributed systems
-        - [x] Read about consensus
-
-        ---
-
-        - [x] Implement the Redis prototype
-        - [ ] Write the blog post
-
-        ---
-
-        - 08:10 to 09:00 → Study distributed systems
-            - Studied consensus algorithms.
-        - 09:30 to 10:20 → Read about consensus
-            - Read the original paper.
-        - 16:15 to 17:45 → Implement the Redis prototype
-            - Implemented the RESP parser.
-    """.trimIndent()
-
     // Fixture 4: anchor. Non-break session texts match checked task texts.
     // 7 checked tasks total; 4 match non-break sessions; 3 checked with no session note.
-    private val note04 = """
-        [On Writing as Thinking](https://muratbuffalo.blogspot.com/2026/11/writing-as-thinking-tool.html)
-        [[Learning]]
-
-        >[!quote]
-        > Consistency Before Greatness.
-        > Journey Before Destination.
-
-        - [ ] [[redis-rs]]
-        - [ ] [LeetCode](https://leetcode.com) [Spiral 50](https://ntree.ai/studies/spiral-50/)
-        - [ ] [Watch](https://youtube.com/playlist?list=PLui3EUkuMTPgZcV0QhQrOcwMPcBCcd_Q1): Backend From First Principles
-        - [ ] [BugCrowd](https://bugcrowd.com/engagements) [YesWeHack](https://yeswehack.com/programs)
-        ---
-        - [x] Pumato: bunch of fixes on rides
-        - [x] Heydu: fe a human so mistakes
-        - [x] Shit, back gesture doesn't work in R&T
-        - [x] Really need to get back button working. Don't remove a working thing until the new is confirmed working you dufus
-        - [x] [[Pumato]]: admin can craft and send custom notifications opencode -s ses_dcddc564fffet28F9kx5Pw4Nj7
-        - [x] [[Tydl]]: remove the explicit "back" from settings, gesture is enough; back gesture doesn't work in R&T, fix that, first understand and explain why 9fb131 failed to make it work
-        - [x] Tydl: make back gesture finally work in overlay -> i give up
-        ---
-        - 12:52 to 13:24 → Break: Mess: eating and reading
-        	- Didn't read, saw yt
-        - 13:24 to 14:57 → Break: Seeing yt, maybe I'll play bgmi or see dune 2
-        	- 30m → Taking a shit, RSA not broken
-        	- 15m → Playing bgmi man leave me aloen
-        	- Good enough
-        - 14:57 to 15:57 → Break: I want to play that's it
-        	- Play done
-        - 15:58 to 16:30 → Heydu: fe a human so mistakes
-        	- 15m → Heydu: Delete confusing system roles
-        	- 5m → Deploying delete endpoint for system roles
-        	- Testing remains
-        - 16:31 to 17:04 → Break: Tea: reading and walking
-        	- Not yet done
-        - 17:04 to 17:35 → Break: Tea: reading and drinking
-        	- Didn't read
-        - 17:41 to 18:00 → Break: Resting till 6o clock
-        	- Good
-        - 19:27 to 19:48 → Shit, back gesture doesn't work in R&T
-        	- Well
-        - 19:50 to 20:22 → Break: Mess: eating and reading
-        	- Didn't read
-        - 20:23 to 20:50 → Pumato: bunch of fixes on rides
-        	- It was already done, just not deployed. Cancel still has permission issue. Fixing it
-        - 20:51 to 21:02 → Really need to get back button working. Don't remove a working thing until the new is confirmed working you dufus
-        	- Working on it
-        >[!quote] Abraham Lincoln
-        >"Give me six hours to chop down a tree and I will spend the first four sharpening the axe."
-    """.trimIndent()
-
     private val format = "DD-MM-YYYY"
 
     private fun day(date: String): DayKey = DayKey.parse(date)
@@ -164,117 +57,6 @@ class ObsidianStatsReconciliationTest {
 
     // ---------------------------------------------------------------------
     // 2/3. Per-day reconstruction (pure parsing)
-    // ---------------------------------------------------------------------
-
-    @Test
-    fun `fixture 01 reconstructs Obsidian-owned stats`() {
-        val stats = ObsidianNotes.reconstructDayStats(note01)
-
-        assertEquals(3, stats.tasksDone) // includes checked task with no session note (Buy groceries)
-        assertEquals(3, stats.sessionsCompleted)
-        assertEquals(0, stats.extensionsCount)
-        // start or end hour counts (non-break/task sessions; Clean the desk session does not count because task is unchecked)
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `fixture 02 reconstructs Obsidian-owned stats`() {
-        val stats = ObsidianNotes.reconstructDayStats(note02)
-
-        assertEquals(1, stats.tasksDone)
-        assertEquals(1, stats.sessionsCompleted)
-        assertEquals(0, stats.extensionsCount)
-        assertEquals(mapOf(10 to 1, 11 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `fixture 03 reconstructs Obsidian-owned stats`() {
-        val stats = ObsidianNotes.reconstructDayStats(note03)
-
-        assertEquals(3, stats.tasksDone)
-        assertEquals(3, stats.sessionsCompleted)
-        assertEquals(0, stats.extensionsCount)
-        assertEquals(mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `fixture 04 reconstructs Obsidian-owned stats`() {
-        val stats = ObsidianNotes.reconstructDayStats(note04)
-
-        assertEquals(7, stats.tasksDone)
-        assertEquals(11, stats.sessionsCompleted)
-        assertEquals(4, stats.extensionsCount)
-        // start or end hour counts, non-break sessions only
-        assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `ordinary markdown bullets and frontmatter-like content are ignored`() {
-        val stats = ObsidianNotes.reconstructDayStats(note04)
-
-        // No bullet/link/count pollution from top-of-note content.
-        assertEquals(7, stats.tasksDone)
-        assertEquals(11, stats.sessionsCompleted)
-    }
-
-    @Test
-    fun `a checked task is counted once even if multiple sessions match it`() {
-        val content = """
-            
-            - [x] Same task
-
-            ---
-
-            -
-
-            ---
-
-            - 09:00 to 09:30 → Same task
-            - 10:00 to 10:15 → Same task
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(1, stats.tasksDone)
-        // Both matching non-break sessions contribute their start/end hours.
-        assertEquals(mapOf(9 to 1, 10 to 1), stats.taskDoneByHour)
-    }
-
-    @Test
-    fun `multiple tasks completed in the same hour accumulate correctly`() {
-        val content = """
-            
-            - [x] Task A
-            - [x] Task B
-
-            ---
-
-            -
-
-            ---
-
-            - 09:00 to 09:30 → Task A
-            - 09:10 to 09:40 → Task B
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(2, stats.tasksDone)
-        assertEquals(2, stats.taskDoneByHour[9])
-    }
-
-    @Test
-    fun `empty note produces zero completed tasks and an empty hour map`() {
-        val stats = ObsidianNotes.reconstructDayStats("")
-
-        assertEquals(0, stats.tasksDone)
-        assertEquals(0, stats.sessionsCompleted)
-        assertEquals(0, stats.extensionsCount)
-        assertTrue(stats.taskDoneByHour.isEmpty())
-    }
-
-    // ---------------------------------------------------------------------
-    // 4. Aggregate habit insights (actual reconstructed stats)
     // ---------------------------------------------------------------------
 
     @Test
@@ -635,7 +417,7 @@ class ObsidianStatsReconciliationTest {
     }
 
     private fun dayStats(date: String, content: String): DailyStats {
-        val r = ObsidianNotes.reconstructDayStats(content)
+        val r = ObsidianReconstruction.reconstructDayStats(content)
         return DailyStats.forDate(day(date)).copy(
             tasksDone = r.tasksDone,
             sessions = r.sessionsCompleted,
@@ -754,26 +536,4 @@ class ObsidianStatsReconciliationTest {
 
         override fun filenameFormat(): String = format
     }
-    @Test
-    fun `break sessions are excluded from total focus minutes`() {
-        val content = """
-            
-            - [x] Study Rust
-
-            ---
-
-            -
-
-            ---
-
-            - 10:00 to 10:30 → Break: Rest
-            - 11:00 to 11:15 → Study Rust
-        """.trimIndent()
-
-        val stats = ObsidianNotes.reconstructDayStats(content)
-
-        assertEquals(15, stats.totalMinutes)
-        assertEquals(2, stats.sessionsCompleted)
-    }
-
 }

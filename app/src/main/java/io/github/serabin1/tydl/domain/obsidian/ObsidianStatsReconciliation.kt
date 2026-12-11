@@ -39,7 +39,7 @@ class ObsidianStatsReconciliation(
         }
 
         val inWindow = names.mapNotNull { name ->
-            val date = ObsidianNotes.parseDailyNoteDate(name, format) ?: return@mapNotNull null
+            val date = DailyNoteNames.parseDailyNoteDate(name, format) ?: return@mapNotNull null
             name to date
         }.filter { (_, date) ->
             windowDays == null || windowDays <= 0 || !date.isBefore(today.minusDays(windowDays.toLong() - 1))
@@ -47,14 +47,14 @@ class ObsidianStatsReconciliation(
 
         // Read phase: fail before any writes. A note name came from the vault listing, so a
         // null/missing read or thrown read is unreadable and must not become an empty note.
-        val reconstructed = ArrayList<Pair<DayKey, ObsidianNotes.ReconstructedDayStats>>()
+        val reconstructed = ArrayList<Pair<DayKey, ObsidianReconstruction.ReconstructedDayStats>>()
         for ((name, date) in inWindow) {
             val content = try {
                 vault.readNote(name)
             } catch (e: Exception) {
                 return Result.failure(IllegalStateException("Unreadable daily note: $name", e))
             } ?: return Result.failure(IllegalStateException("Unreadable daily note: $name"))
-            reconstructed.add(DayKey.of(date) to ObsidianNotes.reconstructDayStats(content))
+            reconstructed.add(DayKey.of(date) to ObsidianReconstruction.reconstructDayStats(content))
         }
 
         // Write phase: only Obsidian-owned fields replaced.
@@ -82,7 +82,7 @@ class ObsidianStatsReconciliation(
 
         var deletedNotes = 0
         for (name in vault.listNoteNames()) {
-            val date = ObsidianNotes.parseDailyNoteDate(name, format) ?: continue
+            val date = DailyNoteNames.parseDailyNoteDate(name, format) ?: continue
             if (DayKey.of(date) in toDeleteSet) {
                 if (vault.deleteNote(name)) deletedNotes++
             }

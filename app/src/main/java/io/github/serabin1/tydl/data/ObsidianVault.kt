@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteVault
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
+import io.github.serabin1.tydl.domain.obsidian.ReflectionNotes
+import io.github.serabin1.tydl.domain.obsidian.NoteMutations
+import io.github.serabin1.tydl.domain.obsidian.DailyNoteNames
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 import java.time.LocalDateTime
@@ -108,7 +110,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         val tree = DocumentFile.fromTreeUri(context, Uri.parse(vaultUri)) ?: return null
         val files = tree.listFiles().toList().filter { !it.isDirectory }
         val format = settings.filenameFormat
-        val latestName = ObsidianNotes.latestEarlierDailyNote(
+        val latestName = DailyNoteNames.latestEarlierDailyNote(
             files.mapNotNull { it.name },
             beforeName,
             format,
@@ -126,7 +128,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     fun completeTask(taskText: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        val updated = ObsidianNotes.withTaskChecked(content, taskText)
+        val updated = NoteMutations.withTaskChecked(content, taskText)
         if (updated == content) return false
         return writeToday(updated)
     }
@@ -135,7 +137,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     fun addTask(text: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        val updated = ObsidianNotes.withTaskAdded(content, text)
+        val updated = NoteMutations.withTaskAdded(content, text)
         if (updated == content) return false
         return writeToday(updated)
     }
@@ -144,33 +146,33 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     fun appendReflection(note: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        return writeToday(ObsidianNotes.withReflection(content, note))
+        return writeToday(ReflectionNotes.withReflection(content, note))
     }
 
     /** Appends the session start header `- HH:MM → reason` to today's REFLECTION slot. */
     fun appendSessionStarted(header: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        return writeToday(ObsidianNotes.withSessionStarted(content, header))
+        return writeToday(ReflectionNotes.withSessionStarted(content, header))
     }
 
     /** Nests an extension bullet under its session header in today's REFLECTION slot. */
     fun appendExtension(header: String, bullet: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        return writeToday(ObsidianNotes.withExtension(content, header, bullet))
+        return writeToday(ReflectionNotes.withExtension(content, header, bullet))
     }
 
     /** Rewrites a session's start header to its start→end total and nests the done text beneath it. */
     fun appendSessionDone(startedHeader: String, endedHeader: String, doneBullet: String): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        return writeToday(ObsidianNotes.withSessionDone(content, startedHeader, endedHeader, doneBullet))
+        return writeToday(ReflectionNotes.withSessionDone(content, startedHeader, endedHeader, doneBullet))
     }
 
     fun todayFileName(now: LocalDateTime = LocalDateTime.now()): String {
         val current = settings
-        return ObsidianNotes.dailyNoteName(
+        return DailyNoteNames.dailyNoteName(
             current.filenameFormat,
             TydlDay.of(now, current.rolloverHour),
         )

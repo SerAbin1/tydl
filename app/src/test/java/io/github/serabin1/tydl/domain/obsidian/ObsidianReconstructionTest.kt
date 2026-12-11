@@ -1,0 +1,141 @@
+package io.github.serabin1.tydl.domain.obsidian
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ObsidianReconstructionTest {
+
+    @Test
+    fun `fixture 01 reconstructs Obsidian-owned stats`() {
+        val stats = ObsidianReconstruction.reconstructDayStats(note01)
+
+        assertEquals(3, stats.tasksDone) // includes checked task with no session note (Buy groceries)
+        assertEquals(3, stats.sessionsCompleted)
+        assertEquals(0, stats.extensionsCount)
+        // start or end hour counts (non-break/task sessions; Clean the desk session does not count because task is unchecked)
+        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `fixture 02 reconstructs Obsidian-owned stats`() {
+        val stats = ObsidianReconstruction.reconstructDayStats(note02)
+
+        assertEquals(1, stats.tasksDone)
+        assertEquals(1, stats.sessionsCompleted)
+        assertEquals(0, stats.extensionsCount)
+        assertEquals(mapOf(10 to 1, 11 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `fixture 03 reconstructs Obsidian-owned stats`() {
+        val stats = ObsidianReconstruction.reconstructDayStats(note03)
+
+        assertEquals(3, stats.tasksDone)
+        assertEquals(3, stats.sessionsCompleted)
+        assertEquals(0, stats.extensionsCount)
+        assertEquals(mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `fixture 04 reconstructs Obsidian-owned stats`() {
+        val stats = ObsidianReconstruction.reconstructDayStats(note04)
+
+        assertEquals(7, stats.tasksDone)
+        assertEquals(11, stats.sessionsCompleted)
+        assertEquals(4, stats.extensionsCount)
+        // start or end hour counts, non-break sessions only
+        assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `ordinary markdown bullets and frontmatter-like content are ignored`() {
+        val stats = ObsidianReconstruction.reconstructDayStats(note04)
+
+        // No bullet/link/count pollution from top-of-note content.
+        assertEquals(7, stats.tasksDone)
+        assertEquals(11, stats.sessionsCompleted)
+    }
+
+    @Test
+    fun `a checked task is counted once even if multiple sessions match it`() {
+        val content = """
+            
+            - [x] Same task
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:30 → Same task
+            - 10:00 to 10:15 → Same task
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(1, stats.tasksDone)
+        // Both matching non-break sessions contribute their start/end hours.
+        assertEquals(mapOf(9 to 1, 10 to 1), stats.taskDoneByHour)
+    }
+
+    @Test
+    fun `multiple tasks completed in the same hour accumulate correctly`() {
+        val content = """
+            
+            - [x] Task A
+            - [x] Task B
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:30 → Task A
+            - 09:10 to 09:40 → Task B
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(2, stats.tasksDone)
+        assertEquals(2, stats.taskDoneByHour[9])
+    }
+
+    @Test
+    fun `empty note produces zero completed tasks and an empty hour map`() {
+        val stats = ObsidianReconstruction.reconstructDayStats("")
+
+        assertEquals(0, stats.tasksDone)
+        assertEquals(0, stats.sessionsCompleted)
+        assertEquals(0, stats.extensionsCount)
+        assertTrue(stats.taskDoneByHour.isEmpty())
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. Aggregate habit insights (actual reconstructed stats)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `break sessions are excluded from total focus minutes`() {
+        val content = """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 10:00 to 10:30 → Break: Rest
+            - 11:00 to 11:15 → Study Rust
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(15, stats.totalMinutes)
+        assertEquals(2, stats.sessionsCompleted)
+    }
+}

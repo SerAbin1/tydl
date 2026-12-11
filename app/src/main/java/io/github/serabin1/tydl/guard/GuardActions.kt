@@ -6,7 +6,8 @@ import androidx.core.content.ContextCompat
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Session
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
+import io.github.serabin1.tydl.domain.obsidian.NoteMutations
+import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
@@ -59,7 +60,7 @@ object GuardActions {
     ) {
         // A picked task is already in the backlog; never write its reason back as a second task.
         val reasonAsTask = addAsTask && taskText == null
-        val resolvedTask = ObsidianNotes.sessionTask(taskText, reason, reasonAsTask)
+        val resolvedTask = NoteMutations.sessionTask(taskText, reason, reasonAsTask)
         send(
             context,
             base(context)
@@ -76,10 +77,10 @@ object GuardActions {
     /** Starts a session for a suggested task; the task text is remembered for completion. */
     fun startTask(context: Context, task: Task) = startSession(
         context,
-        ObsidianNotes.display(task),
+        TaskDisplay.display(task),
         Session.DEFAULT_MINUTES,
         task.text,
-        ObsidianNotes.display(task),
+        TaskDisplay.display(task),
     )
 
     fun end(context: Context) = send(context, base(context).setAction(ACTION_END))

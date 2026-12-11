@@ -18,7 +18,7 @@ class ObsidianUrisTest {
     @Test
     fun `open note uri carries the rollover effective filename`() {
         val at = java.time.LocalDateTime.of(2026, 11, 24, 3, 59)
-        val name = ObsidianNotes.dailyNoteName(
+        val name = DailyNoteNames.dailyNoteName(
             "DD-MM-YYYY",
             TydlDay.of(at, rolloverHour = 4),
         )

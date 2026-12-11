@@ -30,6 +30,9 @@ import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
+import io.github.serabin1.tydl.domain.obsidian.NoteMutations
+import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
+import io.github.serabin1.tydl.domain.obsidian.TaskSuggestions
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
@@ -239,7 +242,7 @@ class GuardService : Service() {
                 // remembers so it can be checked off when done.
                 val addAsTask = command.getBooleanExtra(GuardActions.EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
-                val sessionReason = ObsidianNotes.sessionReason(taskText, enteredReason, addAsTask)
+                val sessionReason = NoteMutations.sessionReason(taskText, enteredReason, addAsTask)
                     .ifBlank { "Break: Unspecified" }
                 handle(
                     GuardEvent.Start(
@@ -478,7 +481,7 @@ class GuardService : Service() {
             val showBack = task != null || suggestedTasks.isNotEmpty()
             overlays.show(
                 OverlayScreen.ReasonTime(
-                    initialReason = task?.let { ObsidianNotes.display(it) } ?: "",
+                    initialReason = task?.let { TaskDisplay.display(it) } ?: "",
                     task = task,
                     showBack = showBack,
                 )
@@ -497,13 +500,13 @@ class GuardService : Service() {
         val note = ObsidianNotes.parse(content, today)
         val settings = settingsStore.load()
         // The random pool only matters when the Random button is on; build it then.
-        randomPool = if (settings.randomButtonEnabled) ObsidianNotes.randomCandidates(note) else emptyList()
+        randomPool = if (settings.randomButtonEnabled) TaskSuggestions.randomCandidates(note) else emptyList()
         val gate = vault.taskGate()
-        val base = ObsidianNotes.suggestions(note, gate)
+        val base = TaskSuggestions.suggestions(note, gate)
         val shown = base.map { it.text }.toSet()
         val candidates = note.carryOverTasks.filter { !it.checked && it.text !in shown }
         val randomIndex = if (candidates.isNotEmpty()) java.util.Random().nextInt(candidates.size) else null
-        val suggestions = ObsidianNotes.suggestionsWithRandom(
+        val suggestions = TaskSuggestions.suggestionsWithRandom(
             note,
             gate,
             randomCandidateIndex = randomIndex,
@@ -584,7 +587,7 @@ class GuardService : Service() {
                 tasks = screen.tasks,
                 onRandom = if (screen.randomEnabled) {
                     {
-                        ObsidianNotes.randomTasks(
+                        TaskSuggestions.randomTasks(
                             randomPool,
                             seed = java.util.Random().nextLong(),
                         )
@@ -605,7 +608,7 @@ class GuardService : Service() {
                         reason,
                         minutes,
                         task?.text,
-                        task?.let { ObsidianNotes.display(it) },
+                        task?.let { TaskDisplay.display(it) },
                         addAsTask,
                         lockIn,
                     )

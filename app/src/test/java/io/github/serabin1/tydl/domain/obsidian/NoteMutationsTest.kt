@@ -1,0 +1,297 @@
+package io.github.serabin1.tydl.domain.obsidian
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NoteMutationsTest {
+
+    @Test
+    fun `flipping a task checks it off in place`() {
+        val updated = NoteMutations.withTaskChecked(noteContent, "Write the design doc")
+
+        assertTrue(updated.contains("- [x] Write the design doc"))
+        assertTrue(!updated.contains("- [ ] Write the design doc"))
+        assertTrue(updated.contains("- [ ] Polish the settings screen"))
+    }
+
+    @Test
+    fun `flipping an unknown task leaves the note alone`() {
+        assertEquals(noteContent, NoteMutations.withTaskChecked(noteContent, "Nope"))
+    }
+
+    @Test
+    fun `task removal deletes the task line`() {
+        val updated = NoteMutations.withTaskRemoved(noteContent, "Write the design doc")
+
+        assertTrue(!updated.contains("Write the design doc"))
+        assertTrue(updated.contains("- [ ] Polish the settings screen"))
+    }
+
+    @Test
+    fun `task removal of an unknown task is a no-op`() {
+        assertEquals(noteContent, NoteMutations.withTaskRemoved(noteContent, "Nope"))
+    }
+
+    @Test
+    fun `insert into carry over puts tasks between first and second separator`() {
+        val content = """
+            Today, 22-11-2026
+
+            - [ ] Write the design doc
+
+            ---
+
+            -
+
+            ---
+
+            -
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
+        val carried = listOf(Task("Buy groceries", checked = false))
+
+        val updated = NoteMutations.insertIntoCarryOver(content, carried)
+
+        val note = ObsidianNotes.parse(updated, "22-11-2026.md")
+        assertEquals(listOf("Buy groceries"), note.carryOverTasks.map { it.text })
+        assertEquals(listOf("Write the design doc"), note.routineTasks.map { it.text })
+        assertNull(note.reflection)
+    }
+
+    @Test
+    fun `rollover plan moves unchecked carry over from previous to today`() {
+        val today = """
+            Today, 23-11-2026
+
+            - [ ] Routine
+
+            ---
+
+            -
+
+            ---
+
+            -
+            > [!quote] Q
+            """.trimIndent()
+        val previous = """
+            Today, 22-11-2026
+
+            - [ ] Routine
+
+            ---
+
+            - [ ] Unfinished
+            - [x] Done
+
+            ---
+
+            -
+            > [!quote] Q
+            """.trimIndent()
+
+        val plan = NoteMutations.planRollover(today, previous)!!
+
+        assertEquals(listOf("Unfinished"), ObsidianNotes.parse(plan.updatedToday).carryOverTasks.map { it.text })
+        assertTrue(!plan.updatedPrevious.contains("- [ ] Unfinished"))
+        assertTrue(plan.updatedPrevious.contains("- [x] Done"))
+    }
+
+    @Test
+    fun `adding a reason as a task puts an unchecked line in the backlog slot`() {
+        val updated = NoteMutations.withTaskAdded(noteContent, "Call the dentist tomorrow")
+
+        val note = ObsidianNotes.parse(updated, "22-11-2026.md")
+        assertEquals(listOf("Call the dentist tomorrow", "Buy groceries"), note.carryOverTasks.map { it.text })
+        assertEquals(false, note.carryOverTasks.first().checked)
+        assertEquals(listOf("Write the design doc", "Polish the settings screen"), note.routineTasks.map { it.text })
+        assertNull(note.reflection)
+        assertTrue(updated.contains("> [!quote] Consistency Before Greatness"))
+    }
+
+    @Test
+    fun `adding a task below last checked when checked tasks exist`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [x] Done first
+            - [ ] Pending backlog
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = NoteMutations.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("Done first", "New task", "Pending backlog"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `adding a task below last checked when non-consecutive checked tasks exist`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [x] Done first
+            - [ ] Pending backlog
+            - [x] another done
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = NoteMutations.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("Done first", "Pending backlog", "another done", "New task"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `adding a task at top when no checked tasks`() {
+        val content = """
+            
+            - [ ] Pending task
+
+            ---
+
+            - [ ] Pending backlog
+
+            ---
+
+            -
+        """.trimIndent()
+        val updated = NoteMutations.withTaskAdded(content, "New task")
+        val note = ObsidianNotes.parse(updated, "x.md")
+        assertEquals(listOf("New task", "Pending backlog"), note.carryOverTasks.map { it.text })
+    }
+
+    @Test
+    fun `adding a task trims the reason text`() {
+        val updated = NoteMutations.withTaskAdded(noteContent, "  Call the dentist  ")
+
+        assertTrue(updated.contains("- [ ] Call the dentist\n"))
+    }
+
+    @Test
+    fun `adding a multiline reason writes one task line`() {
+        val updated = NoteMutations.withTaskAdded(noteContent, "Call the dentist\ntomorrow  morning")
+
+        assertTrue(updated.contains("- [ ] Call the dentist tomorrow morning\n"))
+        assertEquals(2, ObsidianNotes.parse(updated).carryOverTasks.size)
+    }
+
+    @Test
+    fun `a reason saved as a task becomes the session task in stored form`() {
+        val reason = "  Call the dentist\n tomorrow  morning "
+
+        assertEquals(
+            "Call the dentist tomorrow morning",
+            NoteMutations.sessionTask(null, reason, addAsTask = true),
+        )
+    }
+
+    @Test
+    fun `a picked task stays the session task even with the add flag`() {
+        val picked = "[[Tydl]]: Write the design doc"
+
+        assertEquals(
+            picked,
+            NoteMutations.sessionTask(picked, "Write the design doc", addAsTask = true),
+        )
+    }
+
+    @Test
+    fun `a plain or blank reason has no session task`() {
+        assertNull(NoteMutations.sessionTask(null, "Call the dentist", addAsTask = false))
+        assertNull(NoteMutations.sessionTask(null, "   ", addAsTask = true))
+    }
+
+    @Test
+    fun `a reason saved as a task can be checked off with its session task text`() {
+        val reason = "Call the dentist\ntomorrow  morning"
+        val withNewTask = NoteMutations.withTaskAdded(noteContent, reason)
+        val sessionTask = NoteMutations.sessionTask(null, reason, addAsTask = true)!!
+
+        val checked = NoteMutations.withTaskChecked(withNewTask, sessionTask)
+
+        assertTrue(checked.contains("- [x] Call the dentist tomorrow morning\n"))
+    }
+
+    @Test
+    fun `a taskless typed reason is formatted as a break for reflections`() {
+        assertEquals(
+            "Break: Call the dentist tomorrow morning",
+            NoteMutations.sessionReason(
+                picked = null,
+                reason = "  Call the dentist\n tomorrow  morning ",
+                addAsTask = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `adding an already pending task is a no-op`() {
+        assertEquals(noteContent, NoteMutations.withTaskAdded(noteContent, "Buy groceries"))
+    }
+
+    @Test
+    fun `adding a completed task again creates a new pending task`() {
+        val content = noteContent.replace("- [ ] Buy groceries", "- [x] Buy groceries")
+
+        val updated = NoteMutations.withTaskAdded(content, "Buy groceries")
+
+        val lines = updated.lines().filter { it.contains("Buy groceries") }.map { it.trim() }
+        assertEquals(2, lines.size)
+        assertTrue("- [ ] Buy groceries" in lines)
+        assertTrue("- [x] Buy groceries" in lines)
+    }
+
+    @Test
+    fun `adding a blank task leaves the note alone`() {
+        assertEquals(noteContent, NoteMutations.withTaskAdded(noteContent, "   "))
+    }
+
+    @Test
+    fun `adding a task to a note without a backlog anchor leaves it alone`() {
+        val content = "Today\n\n- [ ] Routine\n"
+
+        assertEquals(content, NoteMutations.withTaskAdded(content, "Call the dentist"))
+    }
+
+    @Test
+    fun `rollover plan is null when today carry over is not empty`() {
+        val today = """
+            Today
+
+            - [ ] Routine
+
+            ---
+
+            - [ ] Already here
+
+            ---
+
+            -
+        """.trimIndent()
+        val previous = """
+            Yesterday
+
+            - [ ] R
+
+            ---
+
+            - [ ] Unfinished
+
+            ---
+
+            -
+        """.trimIndent()
+        assertNull(NoteMutations.planRollover(today, previous))
+    }
+}

@@ -28,8 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.obsidian.Task
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
-import io.github.serabin1.tydl.ui.theme.Mist
+import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.ui.theme.Tide
 
 @Composable
@@ -71,7 +70,7 @@ fun TasksScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 ) {
                     Text(
-                        text = ObsidianNotes.display(task),
+                        text = TaskDisplay.display(task),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Tide,
@@ -111,4 +110,3 @@ fun TasksScreen(
         }
     }
 }
-

@@ -79,7 +79,7 @@ class DailyNoteRollover(private val vault: DailyNoteVault) {
                 )
             }
 
-            val previousName = ObsidianNotes.latestEarlierDailyNote(
+            val previousName = DailyNoteNames.latestEarlierDailyNote(
                 vault.listNoteNames(),
                 todayName,
                 vault.filenameFormat(),
@@ -90,7 +90,7 @@ class DailyNoteRollover(private val vault: DailyNoteVault) {
                     todayName,
                     todayContent,
                 )
-            val plan = ObsidianNotes.planRollover(todayContent, previousContent)
+            val plan = NoteMutations.planRollover(todayContent, previousContent)
                 ?: return@withLock RolloverSnapshot(RolloverResult.NothingToCarry, todayName, todayContent)
 
             if (!vault.writeNote(todayName, plan.updatedToday)) {
