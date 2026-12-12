@@ -73,14 +73,19 @@ class NoteWriter(
      * Appends the end-of-session reflection for the snapshotted [session]. The header is
      * rewritten in place to `- HH:MM to HH:MM → reason` and the done text is nested beneath
      * it, so the start→end total survives the `end`/`endAndLock` the caller issues next.
-     * Also records the actual elapsed focus minutes to daily stats.
+     * Also records the actual elapsed minutes to daily stats: lazy minutes for a break
+     * session, productive minutes otherwise.
      */
     fun appendSessionDone(reflection: String, session: Session?, endedAt: Long) {
         val ended = session ?: return
         val actualMinutes = ended.elapsedMinutes(endedAt)
-        val isBreak = ended.isBreakSession
-        if (settingsLoader().dailyStatsEnabled && !isBreak) {
-            dailyStatsStore.recordSessionEnd(actualMinutes, ended.startedAt, endedAt)
+        if (settingsLoader().dailyStatsEnabled) {
+            dailyStatsStore.recordSessionEnd(
+                actualMinutes,
+                ended.startedAt,
+                lazy = ended.isBreakSession,
+                now = endedAt,
+            )
             dailyStatsStore.flush()
         }
         scope.launch(Dispatchers.IO) {
