@@ -45,6 +45,9 @@ class ObsidianReconstructionTest {
         assertEquals(11, stats.sessionsCompleted)
         assertEquals(4, stats.extensionsCount)
         assertEquals(65, stats.extensionsMinutes) // 30m + 15m + 15m + 5m nested bullets
+        // Non-break: 32 + 21 + 27 + 11. Break: 32 + 93 + 60 + 33 + 31 + 19 + 32.
+        assertEquals(91, stats.totalMinutes)
+        assertEquals(300, stats.lazyMinutes)
         // start or end hour counts, non-break sessions only
         assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
     }
@@ -230,6 +233,78 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(15, stats.totalMinutes)
+        assertEquals(30, stats.lazyMinutes)
         assertEquals(2, stats.sessionsCompleted)
+    }
+
+    @Test
+    fun `mixed day splits totalMinutes and lazyMinutes`() {
+        val content = """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:30 → Study Rust
+            - 09:30 to 09:45 → Break: Rest
+            - 10:00 to 10:20 → Study Rust
+            - 10:20 to 11:05 → Break: Scrolling
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(50, stats.totalMinutes)
+        assertEquals(60, stats.lazyMinutes)
+        assertEquals(4, stats.sessionsCompleted)
+    }
+
+    @Test
+    fun `break-only day has zero totalMinutes and counts breaks as sessions`() {
+        val content = """
+            
+            - [ ] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:45 → Break: Rest
+            - 23:45 to 00:15 → Break: Late scroll
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(0, stats.totalMinutes)
+        assertEquals(75, stats.lazyMinutes) // 45 + 30 across midnight wrap
+        assertEquals(2, stats.sessionsCompleted)
+        assertTrue(stats.taskDoneByHour.isEmpty())
+    }
+
+    @Test
+    fun `task-only day has zero lazyMinutes`() {
+        val content = """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:30 → Study Rust
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(30, stats.totalMinutes)
+        assertEquals(0, stats.lazyMinutes)
+        assertEquals(1, stats.sessionsCompleted)
     }
 }

@@ -10,7 +10,7 @@ import java.time.LocalDate
  * Reconciles Obsidian-owned daily stats from daily notes.
  *
  * Obsidian is authoritative for: tasksDone, sessions, extensionsCount, extensionsMinutes,
- * totalMinutes, taskDoneByHour. Tydl-owned fields (unlocks, sleepStart, wakeTime) are preserved.
+ * totalMinutes, lazyMinutes, taskDoneByHour. Tydl-owned fields (unlocks, sleepStart, wakeTime) are preserved.
  * Read-only with respect to Obsidian.
  */
 class ObsidianStatsReconciliation(
@@ -66,6 +66,7 @@ class ObsidianStatsReconciliation(
                 totalMinutes = stats.totalMinutes,
                 extensionsCount = stats.extensionsCount,
                 extensionsMinutes = stats.extensionsMinutes,
+                lazyMinutes = stats.lazyMinutes,
                 taskDoneByHour = stats.taskDoneByHour,
             )
         }

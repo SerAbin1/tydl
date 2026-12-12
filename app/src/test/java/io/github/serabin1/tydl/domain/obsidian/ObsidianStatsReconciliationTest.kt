@@ -136,9 +136,9 @@ class ObsidianStatsReconciliationTest {
     fun `reconciliation replaces incorrect Obsidian-owned data and is idempotent`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(tasksDone = 8, taskDoneByHour = mapOf(9 to 8), sessions = 99, extensionsCount = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(tasksDone = 7, taskDoneByHour = mapOf(14 to 7), sessions = 99, extensionsCount = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-03")).copy(tasksDone = 12, taskDoneByHour = mapOf(17 to 12), sessions = 99, extensionsCount = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(tasksDone = 8, taskDoneByHour = mapOf(9 to 8), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(tasksDone = 7, taskDoneByHour = mapOf(14 to 7), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-03")).copy(tasksDone = 12, taskDoneByHour = mapOf(17 to 12), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
 
         val vault = vault(
             "01-12-2026.md" to note01,
@@ -176,6 +176,8 @@ class ObsidianStatsReconciliationTest {
                 extensionsCount = 99,
                 taskDoneByHour = mapOf(0 to 99),
                 unlocks = 12,
+                lazyMinutes = 99,
+                totalMinutes = 99,
                 sleepStart = 1_700_000_000_000,
                 wakeTime = 1_700_028_800_000,
             ),
@@ -205,6 +207,9 @@ class ObsidianStatsReconciliationTest {
         assertEquals(3, updated.sessions)
         assertEquals(0, updated.extensionsCount)
         assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), updated.taskDoneByHour)
+        // Obsidian-owned lazy/total are rebuilt from the note (task-only => lazy 0), not preserved.
+        assertEquals(0, updated.lazyMinutes)
+        assertEquals(130, updated.totalMinutes) // 45 + 55 + 30
         // Tydl-owned fields preserved.
         assertEquals(12, updated.unlocks)
         assertEquals(1_700_000_000_000, updated.sleepStart)
@@ -218,6 +223,75 @@ class ObsidianStatsReconciliationTest {
         assertEquals(100L, untouched.sleepStart)
         assertEquals(200L, untouched.wakeTime)
         assertEquals(mapOf(6 to 1), untouched.taskDoneByHour)
+    }
+
+    // ---------------------------------------------------------------------
+    // 7b. Lazy / productive split rebuilt from notes
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `reconciliation rebuilds lazyMinutes for a mixed day from fixture 04`() {
+        val ctx = FakeContext()
+        val dailyStatsStore = store(ctx)
+        dailyStatsStore.save(
+            DailyStats.forDate(day("2026-12-04")).copy(lazyMinutes = 999, totalMinutes = 999),
+        )
+
+        val result = reconcile(
+            vault = vault("04-12-2026.md" to note04),
+            store = dailyStatsStore,
+            today = localDate("2026-12-04"),
+            windowDays = 7,
+        )
+
+        assertTrue(result.isSuccess)
+        val updated = dailyStatsStore.load(day("2026-12-04"))
+        assertEquals(91, updated.totalMinutes)
+        assertEquals(300, updated.lazyMinutes)
+        assertEquals(11, updated.sessions)
+        assertEquals(7, updated.tasksDone)
+    }
+
+    @Test
+    fun `reconciliation rebuilds lazyMinutes for break-only and task-only days`() {
+        val breakOnly = """
+            
+            - [ ] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 to 09:45 → Break: Rest
+            - 23:50 to 00:20 → Break: Late scroll
+        """.trimIndent()
+        val ctx = FakeContext()
+        val dailyStatsStore = store(ctx)
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(lazyMinutes = 999, totalMinutes = 999))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(lazyMinutes = 999, totalMinutes = 999))
+
+        val result = reconcile(
+            vault = vault(
+                "01-12-2026.md" to breakOnly,
+                "02-12-2026.md" to note02,
+            ),
+            store = dailyStatsStore,
+            today = localDate("2026-12-04"),
+            windowDays = 14,
+        )
+
+        assertTrue(result.isSuccess)
+        val breakDay = dailyStatsStore.load(day("2026-12-01"))
+        assertEquals(0, breakDay.totalMinutes)
+        assertEquals(75, breakDay.lazyMinutes) // 45 + 30 across midnight wrap
+        assertEquals(2, breakDay.sessions)
+
+        val taskDay = dailyStatsStore.load(day("2026-12-02"))
+        assertEquals(45, taskDay.totalMinutes) // 10:20 to 11:05
+        assertEquals(0, taskDay.lazyMinutes)
+        assertEquals(1, taskDay.sessions)
     }
 
     // ---------------------------------------------------------------------
@@ -452,7 +526,9 @@ class ObsidianStatsReconciliationTest {
         return DailyStats.forDate(day(date)).copy(
             tasksDone = r.tasksDone,
             sessions = r.sessionsCompleted,
+            totalMinutes = r.totalMinutes,
             extensionsCount = r.extensionsCount,
+            lazyMinutes = r.lazyMinutes,
             taskDoneByHour = r.taskDoneByHour,
         )
     }
@@ -463,11 +539,15 @@ class ObsidianStatsReconciliationTest {
         sessions: Int,
         extensionsCount: Int,
         byHour: Map<Int, Int>,
+        lazyMinutes: Int = 0,
+        totalMinutes: Int? = null,
     ) {
         assertEquals(tasksDone, actual.tasksDone)
         assertEquals(sessions, actual.sessions)
         assertEquals(extensionsCount, actual.extensionsCount)
         assertEquals(byHour, actual.taskDoneByHour)
+        assertEquals(lazyMinutes, actual.lazyMinutes)
+        if (totalMinutes != null) assertEquals(totalMinutes, actual.totalMinutes)
     }
 
     private fun snapshot(store: DailyStatsStore, vararg dates: String): List<DailyStats> =
