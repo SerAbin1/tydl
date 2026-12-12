@@ -10,6 +10,7 @@
 local.properties
 .freebuff
 plans/
+PLAN.md
 
 # Release signing material (kept outside the repo in ~/.secrets/tydl)
 *.jks
