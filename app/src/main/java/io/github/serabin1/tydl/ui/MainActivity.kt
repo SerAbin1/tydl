@@ -430,8 +430,18 @@ class MainActivity : ComponentActivity() {
             store = dailyStatsStore,
         ).deleteOlderNotes(today = today, retentionDays = settings.dailyStatsRetentionDays)
         return result.fold(
-            onSuccess = { summary -> "Deleted ${summary.deletedNotes} note(s), ${summary.deletedDates.size} stat(s)" },
-            onFailure = { e -> "Delete failed: ${e.message ?: "unknown"}" },
+            onSuccess = { summary ->
+                TydlLog.i(
+                    LogTag.SETTINGS,
+                    "delete older notes: retention=${settings.dailyStatsRetentionDays ?: "off"} " +
+                        "today=$today deletedNotes=${summary.deletedNotes} deletedStats=${summary.deletedDates.size}",
+                )
+                "Deleted ${summary.deletedNotes} note(s), ${summary.deletedDates.size} stat(s)"
+            },
+            onFailure = { e ->
+                TydlLog.w(LogTag.SETTINGS, "delete older notes failed", e)
+                "Delete failed: ${e.message ?: "unknown"}"
+            },
         )
     }
 

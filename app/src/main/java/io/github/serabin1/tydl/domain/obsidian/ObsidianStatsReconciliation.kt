@@ -74,22 +74,28 @@ class ObsidianStatsReconciliation(
     }
 
     fun deleteOlderNotes(today: LocalDate, retentionDays: Int?): Result<DeleteSummary> {
-        if (!vault.isConfigured()) return Result.success(DeleteSummary(emptyList(), 0))
+        if (!vault.isConfigured()) return Result.failure(IllegalStateException("Vault not configured"))
 
-        val toDelete = StatsRetention.datesToDelete(store.dates(), today, retentionDays)
-        val toDeleteSet = toDelete.toSet()
+        // Notes and stats age out independently: the rollover prune may already have cleared
+        // a day's stats while its note remains, so old notes are derived from the vault
+        // listing dates alone, and old stats from the store dates alone.
         val format = vault.filenameFormat()
-
-        var deletedNotes = 0
-        for (name in vault.listNoteNames()) {
-            val date = DailyNoteNames.parseDailyNoteDate(name, format) ?: continue
-            if (DayKey.of(date) in toDeleteSet) {
-                if (vault.deleteNote(name)) deletedNotes++
-            }
+        val parsedNotes = vault.listNoteNames().mapNotNull { name ->
+            DailyNoteNames.parseDailyNoteDate(name, format)?.let { name to DayKey.of(it) }
         }
+        val oldNoteDates = StatsRetention.datesToDelete(
+            dates = parsedNotes.map { it.second },
+            today = today,
+            retentionDays = retentionDays,
+        ).toSet()
+        val oldStatDates = StatsRetention.datesToDelete(store.dates(), today, retentionDays)
 
-        store.clearDates(toDelete)
-        return Result.success(DeleteSummary(deletedDates = toDelete, deletedNotes = deletedNotes))
+        val deletedNotes = parsedNotes
+            .filter { it.second in oldNoteDates }
+            .count { vault.deleteNote(it.first) }
+
+        store.clearDates(oldStatDates)
+        return Result.success(DeleteSummary(deletedDates = oldStatDates, deletedNotes = deletedNotes))
     }
 
 }

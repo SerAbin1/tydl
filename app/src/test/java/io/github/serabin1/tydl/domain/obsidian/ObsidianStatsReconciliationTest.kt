@@ -553,6 +553,67 @@ class ObsidianStatsReconciliationTest {
     }
 
     @Test
+    fun `deleteOlderNotes 7d deletes old stats even with no matching note`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        store.save(DailyStats(date = day("2026-12-01")))
+        val notes = linkedMapOf("10-12-2026.md" to "note", "README.md" to "note")
+        val v = FakeDailyNoteVault(true, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, 7)
+        assertTrue(res.isSuccess)
+        // The old stat is cleared on its own; the recent note is untouched.
+        assertEquals(listOf(day("2026-12-01")), res.getOrThrow().deletedDates)
+        assertEquals(0, res.getOrThrow().deletedNotes)
+        assertEquals(emptyList<DayKey>(), store.dates())
+        assertEquals(setOf("10-12-2026.md", "README.md"), v.notes.keys)
+    }
+
+    @Test
+    fun `deleteOlderNotes off deletes nothing with asymmetric seeds and ignores non-daily files`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        val notes = linkedMapOf<String,String>()
+        for (i in 0..9) {
+            val d = today.minusDays(i.toLong())
+            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            notes[name] = "note"
+        }
+        notes["README.md"] = "note"
+        notes["notes.md"] = "note"
+        // Stats only for the recent 7 days; the 3 oldest notes have no stat.
+        for (i in 0..6) {
+            store.save(DailyStats(date = DayKey.of(today.minusDays(i.toLong()))))
+        }
+        val v = FakeDailyNoteVault(true, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, null)
+        assertTrue(res.isSuccess)
+        assertEquals(emptyList<DayKey>(), res.getOrThrow().deletedDates)
+        assertEquals(0, res.getOrThrow().deletedNotes)
+        assertEquals((4..10).map { day("2026-12-%02d".format(it)) }, store.dates())
+        assertEquals(12, v.notes.size)
+    }
+
+    @Test
+    fun `deleteOlderNotes fails when vault is not configured`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        store.save(DailyStats(date = day("2026-12-01")))
+        val notes = linkedMapOf("01-12-2026.md" to "note", "10-12-2026.md" to "note")
+        val v = FakeDailyNoteVault(false, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, 7)
+        // Distinct from "nothing old": the caller must not report a silent 0/0 success.
+        assertTrue(res.isFailure)
+        assertEquals(listOf(day("2026-12-01")), store.dates())
+        assertEquals(setOf("01-12-2026.md", "10-12-2026.md"), v.notes.keys)
+    }
+
+    @Test
     fun `rollover-aware today yields same prune set`() {
         // 03:40 before a 04:00 rollover is still Tydl day 12-10, so retention
         // pruning must delete exactly what it deletes at 23:00 that same day.
