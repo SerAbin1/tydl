@@ -343,6 +343,8 @@ class MainActivity : ComponentActivity() {
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
+            lazyTimeEnabled = obsidianSettings.lazyTimeEnabled,
+            lazyTimeRatioPercent = obsidianSettings.lazyTimeRatioPercent,
             onPause = { minutes, reason ->
                 GuardActions.pause(this, minutes)
                 GuardActions.appendReflection(this, Reflections.pause(minutes, reason))

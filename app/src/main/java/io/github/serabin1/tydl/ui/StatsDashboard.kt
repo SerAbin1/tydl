@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.DailyStats
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
 import io.github.serabin1.tydl.domain.StatsHistory
@@ -43,6 +44,8 @@ internal fun StatsDashboard(
     history: List<DailyStats>,
     daysWindow: Int,
     onDaysWindowChange: (Int) -> Unit,
+    lazyTimeEnabled: Boolean,
+    lazyTimeRatioPercent: Int,
 ) {
     val today = history.last()
     val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
@@ -52,6 +55,14 @@ internal fun StatsDashboard(
     val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
+    val lazyBalance = if (lazyTimeEnabled) LazyTime.balance(today, lazyTimeRatioPercent) else null
+    val lazyRemaining = if (lazyTimeEnabled) {
+        StatsHistory.metricSummary(history) {
+            LazyTime.remainingMinutes(it.totalMinutes, it.lazyMinutes, lazyTimeRatioPercent).toDouble()
+        }
+    } else {
+        null
+    }
 
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
@@ -75,6 +86,16 @@ internal fun StatsDashboard(
         StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
         StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
     }
+    if (lazyTimeEnabled && lazyBalance != null && lazyRemaining != null) {
+        Spacer(Modifier.height(10.dp))
+        StatCard(
+            "Lazy left",
+            formatMinutes(lazyBalance.remainingMinutes),
+            trendLabel(lazyRemaining),
+            trendColor(lazyRemaining.trend),
+            Modifier.fillMaxWidth(),
+        )
+    }
 
     Spacer(Modifier.height(20.dp))
     Text("${daysWindow}-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
@@ -96,7 +117,7 @@ internal fun StatsDashboard(
     Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     history.asReversed().forEach { day ->
-        DayRow(day)
+        DayRow(day, lazyTimeEnabled = lazyTimeEnabled)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -197,7 +218,7 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
 }
 
 @Composable
-private fun DayRow(day: DailyStats) {
+private fun DayRow(day: DailyStats, lazyTimeEnabled: Boolean) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -209,7 +230,8 @@ private fun DayRow(day: DailyStats) {
                 Text(day.date.value, style = MaterialTheme.typography.bodyMedium, color = Foam, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${day.tasksDone} tasks • ${formatMinutes(day.totalMinutes)} • ${day.sessions} sessions",
+                    "${day.tasksDone} tasks • ${formatMinutes(day.totalMinutes)} • ${day.sessions} sessions" +
+                        if (lazyTimeEnabled) " • ${formatMinutes(day.lazyMinutes)} lazy" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )
