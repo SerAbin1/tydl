@@ -527,6 +527,32 @@ class ObsidianStatsReconciliationTest {
     }
 
     @Test
+    fun `deleteOlderNotes 7d deletes old notes even with no stats`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        val notes = linkedMapOf<String,String>()
+        for (i in 0..9) {
+            val d = today.minusDays(i.toLong())
+            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            notes[name] = "note"
+        }
+        val v = FakeDailyNoteVault(true, format, notes)
+        val rec = ObsidianStatsReconciliation(v, store)
+        val res = rec.deleteOlderNotes(today, 7)
+        assertTrue(res.isSuccess)
+        // 7-day window ending 12-10 keeps 12-04..12-10 and deletes 12-01..12-03,
+        // based on the note filenames alone, even though no stats exist for any day.
+        assertEquals(emptyList<DayKey>(), res.getOrThrow().deletedDates)
+        assertEquals(3, res.getOrThrow().deletedNotes)
+        assertEquals(emptyList<DayKey>(), store.dates())
+        assertEquals(
+            setOf("04-12-2026.md", "05-12-2026.md", "06-12-2026.md", "07-12-2026.md", "08-12-2026.md", "09-12-2026.md", "10-12-2026.md"),
+            v.notes.keys,
+        )
+    }
+
+    @Test
     fun `rollover-aware today yields same prune set`() {
         // 03:40 before a 04:00 rollover is still Tydl day 12-10, so retention
         // pruning must delete exactly what it deletes at 23:00 that same day.
