@@ -32,15 +32,32 @@ class DailyStatsStore(
     /** Records that a session ended, adding the actual elapsed minutes to the day the session started.
      *
      * The minutes are attributed to the Tydl day containing [sessionStartedAt], so a session that
-     * crosses the rollover boundary counts toward the day it began. */
+     * crosses the rollover boundary counts toward the day it began. The session counts as
+     * productive (minutes go to [DailyStats.totalMinutes]) unless [lazy] is set, in which case the
+     * minutes go to [DailyStats.lazyMinutes] instead.
+     */
+    fun recordSessionEnd(
+        actualMinutes: Int,
+        sessionStartedAt: Long,
+        lazy: Boolean,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val date = TydlDay.key(sessionStartedAt, rolloverHour())
+        val stats = pendingStats ?: load(date)
+        pendingStats = if (lazy) {
+            stats.withLazySessionEnded(actualMinutes)
+        } else {
+            stats.withSessionStarted(actualMinutes)
+        }
+    }
+
+    /** Records a productive session end; see [recordSessionEnd] with [lazy] = false. */
     fun recordSessionEnd(
         actualMinutes: Int,
         sessionStartedAt: Long,
         now: Long = System.currentTimeMillis(),
     ) {
-        val date = TydlDay.key(sessionStartedAt, rolloverHour())
-        val stats = pendingStats ?: load(date)
-        pendingStats = stats.withSessionStarted(actualMinutes)
+        recordSessionEnd(actualMinutes, sessionStartedAt, lazy = false, now = now)
     }
 
     /** Records that an extension was applied today. */
@@ -68,6 +85,32 @@ class DailyStatsStore(
         extensionsMinutes: Int,
         taskDoneByHour: Map<Int, Int>,
     ) {
+        replaceObsidianStats(
+            date = date,
+            tasksDone = tasksDone,
+            sessions = sessions,
+            totalMinutes = totalMinutes,
+            extensionsCount = extensionsCount,
+            extensionsMinutes = extensionsMinutes,
+            lazyMinutes = 0,
+            taskDoneByHour = taskDoneByHour,
+        )
+    }
+
+    /**
+     * Replaces Obsidian-owned stats for [date], preserving Tydl-owned fields (unlocks, sleep),
+     * including [DailyStats.lazyMinutes].
+     */
+    fun replaceObsidianStats(
+        date: DayKey,
+        tasksDone: Int,
+        sessions: Int,
+        totalMinutes: Int,
+        extensionsCount: Int,
+        extensionsMinutes: Int,
+        lazyMinutes: Int,
+        taskDoneByHour: Map<Int, Int>,
+    ) {
         save(
             load(date).copy(
                 tasksDone = tasksDone,
@@ -75,6 +118,7 @@ class DailyStatsStore(
                 totalMinutes = totalMinutes,
                 extensionsCount = extensionsCount,
                 extensionsMinutes = extensionsMinutes,
+                lazyMinutes = lazyMinutes,
                 taskDoneByHour = taskDoneByHour,
             ),
         )
@@ -168,8 +212,10 @@ class DailyStatsStore(
             stats.unlocks.toString(),
             stats.sleepStart?.toString() ?: "-",
             stats.wakeTime?.toString() ?: "-",
+            "-", // taskless slot removed; placeholder keeps pipe indices stable
             stats.taskDoneByHour.entries.sortedBy { it.key }
                 .joinToString(";") { "${it.key}=${it.value}" },
+            stats.lazyMinutes.toString(),
         ).joinToString("|")
     }
 
@@ -189,6 +235,7 @@ class DailyStatsStore(
                 taskDoneByHour = decodeTaskDoneByHour(parts.getOrNull(9) ?: parts.getOrNull(8)),
                 sleepStart = parts.getOrNull(6)?.takeIf { it != "-" }?.toLong(),
                 wakeTime = parts.getOrNull(7)?.takeIf { it != "-" }?.toLong(),
+                lazyMinutes = parts.getOrNull(10)?.toInt() ?: 0,
             )
         } catch (e: Exception) {
             null

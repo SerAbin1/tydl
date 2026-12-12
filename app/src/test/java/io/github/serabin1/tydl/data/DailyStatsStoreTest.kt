@@ -84,6 +84,73 @@ class DailyStatsStoreTest {
     }
 
     @Test
+    fun `a record with lazyMinutes round-trips through save and load`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        val stats = DailyStats(
+            date = day("2026-11-25"),
+            tasksDone = 1,
+            sessions = 2,
+            totalMinutes = 45,
+            extensionsCount = 1,
+            extensionsMinutes = 5,
+            unlocks = 7,
+            taskDoneByHour = mapOf(14 to 2, 9 to 1),
+            lazyMinutes = 12,
+        )
+
+        store.save(stats)
+
+        assertEquals(stats, store.load(day("2026-11-25")))
+    }
+
+    @Test
+    fun `encode writes taskDoneByHour at pipe index 9 and lazyMinutes at pipe index 10`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        val stats = DailyStats(
+            date = day("2026-11-25"),
+            tasksDone = 3,
+            sessions = 2,
+            totalMinutes = 45,
+            extensionsCount = 1,
+            extensionsMinutes = 5,
+            unlocks = 7,
+            taskDoneByHour = mapOf(14 to 1),
+            lazyMinutes = 9,
+        )
+
+        store.save(stats)
+
+        val raw = prefs(ctx).getString("stats_2026-11-25", null)
+        assertEquals("3|2|45|1|5|7|-|-|-|14=1|9", raw)
+    }
+
+    @Test
+    fun `a legacy record without index 10 decodes lazyMinutes as 0`() {
+        val ctx = FakeContext()
+        raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|0|9=2;14=1")
+        val store = DailyStatsStore(ctx) { 4 }
+
+        val loaded = store.load(day("2026-11-25"))
+
+        assertEquals(0, loaded.lazyMinutes)
+        assertEquals(mapOf(9 to 2, 14 to 1), loaded.taskDoneByHour)
+    }
+
+    @Test
+    fun `a legacy record with taskDoneByHour at index 8 still decodes`() {
+        val ctx = FakeContext()
+        raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|14=1")
+        val store = DailyStatsStore(ctx) { 4 }
+
+        val loaded = store.load(day("2026-11-25"))
+
+        assertEquals(mapOf(14 to 1), loaded.taskDoneByHour)
+        assertEquals(0, loaded.lazyMinutes)
+    }
+
+    @Test
     fun `dates lists stored dates sorted and ignores unrelated keys`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
@@ -176,6 +243,88 @@ class DailyStatsStoreTest {
         assertEquals(1, started.sessions)
         assertEquals(10, started.totalMinutes)
         assertEquals(DailyStats.forDate(day("2026-11-26")), store.load(day("2026-11-26")))
+    }
+
+    @Test
+    fun `lazy recordSessionEnd with lazy=true increments sessions and lazyMinutes only, batched like today`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+
+        // Started 25th 23:00, recorded 26th noon (next Tydl day); lazy=true.
+        store.recordSessionEnd(20, at(25, 23), lazy = true, now = at(26, 12))
+        assertEquals(0, prefs(ctx).applyCount) // batched, not yet written
+
+        store.flush()
+
+        val started = store.load(day("2026-11-25"))
+        assertEquals(1, started.sessions)
+        assertEquals(20, started.lazyMinutes)
+        assertEquals(0, started.totalMinutes)
+        assertEquals(0, started.extensionsCount)
+        assertEquals(0, started.unlocks)
+        assertEquals(DailyStats.forDate(day("2026-11-26")), store.load(day("2026-11-26")))
+    }
+
+    @Test
+    fun `recordSessionEnd without lazy keeps productive semantics`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.recordSessionEnd(15, at(25, 10), now = at(25, 12))
+        store.flush()
+
+        val loaded = store.load(day("2026-11-25"))
+        assertEquals(1, loaded.sessions)
+        assertEquals(15, loaded.totalMinutes)
+        assertEquals(0, loaded.lazyMinutes)
+    }
+
+    @Test
+    fun `replaceObsidianStats new overload sets lazyMinutes and preserves unlocks and sleep`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        val date = day("2026-11-25")
+        val existing = DailyStats.forDate(date)
+            .withUnlock()
+            .withSleep(1_000_000L, 1_000_000L + 8 * 60 * 60 * 1000L)
+        store.save(existing)
+
+        store.replaceObsidianStats(
+            date = date,
+            tasksDone = 2,
+            sessions = 1,
+            totalMinutes = 40,
+            extensionsCount = 1,
+            extensionsMinutes = 5,
+            lazyMinutes = 9,
+            taskDoneByHour = mapOf(14 to 1),
+        )
+
+        val loaded = store.load(date)
+        assertEquals(9, loaded.lazyMinutes)
+        assertEquals(2, loaded.tasksDone)
+        assertEquals(1, loaded.sessions)
+        assertEquals(40, loaded.totalMinutes)
+        assertEquals(mapOf(14 to 1), loaded.taskDoneByHour)
+        assertEquals(1, loaded.unlocks)
+        assertEquals(1_000_000L, loaded.sleepStart)
+        assertEquals(1_000_000L + 8 * 60 * 60 * 1000L, loaded.wakeTime)
+    }
+
+    @Test
+    fun `replaceObsidianStats old overload defaults lazyMinutes to 0`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        val date = day("2026-11-25")
+        store.replaceObsidianStats(
+            date = date,
+            tasksDone = 1,
+            sessions = 1,
+            totalMinutes = 10,
+            extensionsCount = 0,
+            extensionsMinutes = 0,
+            taskDoneByHour = emptyMap(),
+        )
+        assertEquals(0, store.load(date).lazyMinutes)
     }
 
     @Test
