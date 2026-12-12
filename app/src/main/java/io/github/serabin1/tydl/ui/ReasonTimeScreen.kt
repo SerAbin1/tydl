@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +47,12 @@ import io.github.serabin1.tydl.ui.theme.Ink
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
 
+/**
+ * Reason + time form. [onStart] receives the accepted reason, the chosen minutes, a legacy
+ * add-as-task slot that is always `false` (the UI no longer lets a reason become a task), and
+ * the lock-in flag. The Boolean slot is kept only because callers outside this file still use
+ * the four-argument lambda; T12 removes it together with those call sites.
+ */
 @Composable
 fun ReasonTimeScreen(
     initialReason: String = "",
@@ -56,12 +61,10 @@ fun ReasonTimeScreen(
 ) {
     var reasonText by remember(initialReason) { mutableStateOf(initialReason) }
     var minutesText by remember { mutableStateOf("") }
-    var addAsTask by remember { mutableStateOf(false) }
     var lockIn by remember { mutableStateOf(false) }
 
     val preFilled = initialReason.isNotBlank()
     val reason = Reasons.accepted(reasonText, preFilled = preFilled)
-    val canAddAsTask = Reasons.canAddAsTask(preFilled = preFilled)
     val minutes = Session.promptMinutes(minutesText)
 
     Column(
@@ -138,30 +141,6 @@ fun ReasonTimeScreen(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (canAddAsTask) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = addAsTask,
-                    onCheckedChange = { addAsTask = it },
-                )
-                Column {
-                    Text(
-                        text = "Also add this reason as a task",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Foam,
-                    )
-                    Text(
-                        text = "Saves it as an unchecked task in today's backlog.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Mist,
-                    )
-                }
-            }
-        }
         Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = minutesText,
@@ -188,7 +167,8 @@ fun ReasonTimeScreen(
             onClick = {
                 val chosenReason = reason ?: return@Button
                 val chosenMinutes = minutes ?: return@Button
-                onStart(chosenReason, chosenMinutes, canAddAsTask && addAsTask, lockIn)
+                // Third argument is the temporary add-as-task slot: always false now.
+                onStart(chosenReason, chosenMinutes, false, lockIn)
             },
             enabled = reason != null && minutes != null,
             shape = RoundedCornerShape(18.dp),

@@ -12,6 +12,37 @@ import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 
+/** The fields that describe a session start, resolved without touching Android types. */
+internal data class SessionStartFields(
+    val task: String?,
+    val taskDisplay: String?,
+    val lockIn: Boolean,
+    val lazyExempt: Boolean,
+)
+
+/**
+ * Pure core of [GuardActions.startSession]. A null [taskText] means no picked task: the session
+ * is taskless (lazy/Break) and GuardService classifies it from the reason. A picked task is
+ * remembered verbatim for the done screen. [addAsTask] is retained only so old callers compile
+ * and is deliberately ignored — a typed reason is never written back as a task.
+ */
+internal fun resolveSessionStartFields(
+    taskText: String?,
+    taskDisplay: String?,
+    addAsTask: Boolean = false,
+    lockIn: Boolean = false,
+    lazyExempt: Boolean = false,
+): SessionStartFields {
+    // addAsTask is intentionally unused: add-as-task was removed (Q7).
+    val task = NoteMutations.sessionTask(taskText)
+    return SessionStartFields(
+        task = task,
+        taskDisplay = taskDisplay ?: task,
+        lockIn = lockIn,
+        lazyExempt = lazyExempt,
+    )
+}
+
 /**
  * The intent command surface for [GuardService]: what other components (the
  * activity, the boot receiver, and the service's own overlay content) call. Keeping it here,
@@ -41,7 +72,11 @@ object GuardActions {
     internal const val EXTRA_PROMPT_ON_END = "prompt_on_end"
     internal const val EXTRA_TASK = "task"
     internal const val EXTRA_TASK_DISPLAY = "task_display"
+    // No longer written by startSession; kept only because GuardService still reads it with a
+    // default of false. The integration task owns removing that read and this constant.
     internal const val EXTRA_ADD_AS_TASK = "add_as_task"
+    // Q13: set only for the no-tasks direct form so the future gate can skip it.
+    internal const val EXTRA_LAZY_EXEMPT = "lazy_exempt"
     const val EXTRA_SHOW_REASON_TIME = "show_prompt"
     const val EXTRA_SHOW_EXPIRY = "show_expiry"
 
@@ -49,28 +84,42 @@ object GuardActions {
         send(context, Intent(context, GuardService::class.java))
     }
 
+    /**
+     * Starts a session. A null [taskText] is a taskless session: with no picked task there is
+     * nothing productive, so GuardService records it as a lazy/Break session. A picked task
+     * keeps its reason plain.
+     *
+     * [addAsTask] is deprecated and ignored (add-as-task was removed; callers outside this file
+     * still pass it). [lazyExempt] marks the Q13 no-tasks direct form for the future gate.
+     */
     fun startSession(
         context: Context,
         reason: String,
         minutes: Int,
         taskText: String? = null,
         taskDisplay: String? = null,
+        // Kotlin here does not allow @Deprecated on a value parameter; see the KDoc above.
         addAsTask: Boolean = false,
         lockIn: Boolean = false,
+        lazyExempt: Boolean = false,
     ) {
-        // A picked task is already in the backlog; never write its reason back as a second task.
-        val reasonAsTask = addAsTask && taskText == null
-        val resolvedTask = NoteMutations.sessionTask(taskText, reason, reasonAsTask)
+        val start = resolveSessionStartFields(
+            taskText = taskText,
+            taskDisplay = taskDisplay,
+            addAsTask = addAsTask,
+            lockIn = lockIn,
+            lazyExempt = lazyExempt,
+        )
         send(
             context,
             base(context)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_REASON, reason)
                 .putExtra(EXTRA_MINUTES, minutes)
-                .putExtra(EXTRA_TASK, resolvedTask)
-                .putExtra(EXTRA_TASK_DISPLAY, taskDisplay ?: resolvedTask)
-                .putExtra(EXTRA_ADD_AS_TASK, reasonAsTask)
-                .putExtra(EXTRA_LOCK_IN, lockIn),
+                .putExtra(EXTRA_TASK, start.task)
+                .putExtra(EXTRA_TASK_DISPLAY, start.taskDisplay)
+                .putExtra(EXTRA_LOCK_IN, start.lockIn)
+                .putExtra(EXTRA_LAZY_EXEMPT, start.lazyExempt),
         )
     }
 

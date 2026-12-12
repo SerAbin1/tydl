@@ -14,13 +14,6 @@ object Reasons {
 
     fun picked(text: String): String? = normalize(text).ifBlank { null }
 
-    /**
-     * Deprecated stub: add-as-task is removed (Q7), so this always returns false.
-     * `ReasonTimeScreen` still calls it until T8 removes it with its callers.
-     */
-    @Deprecated("add-as-task is removed: a typed reason with no picked task is always a Break session")
-    fun canAddAsTask(preFilled: Boolean): Boolean = false
-
     fun accepted(text: String, preFilled: Boolean): String? =
         typed(text) ?: if (preFilled) picked(text) else null
 

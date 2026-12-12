@@ -57,11 +57,4 @@ class ReasonsTest {
         assertNull(Reasons.accepted("   ", preFilled = true))
         assertNull(Reasons.accepted("", preFilled = true))
     }
-
-    @Test
-    fun `canAddAsTask is removed and always false`() {
-        // Temporary stub: ReasonTimeScreen still calls it; T8 deletes it with its callers.
-        assertEquals(false, Reasons.canAddAsTask(preFilled = true))
-        assertEquals(false, Reasons.canAddAsTask(preFilled = false))
-    }
 }
