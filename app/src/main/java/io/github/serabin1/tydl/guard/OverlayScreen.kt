@@ -1,5 +1,6 @@
 package io.github.serabin1.tydl.guard
 
+import io.github.serabin1.tydl.domain.PromptAction
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.obsidian.Task
 
@@ -12,8 +13,8 @@ import io.github.serabin1.tydl.domain.obsidian.Task
 sealed interface OverlayScreen {
 
     data class Tasks(
-        val tasks: List<Task>,
-        val randomEnabled: Boolean,
+        val actions: List<PromptAction>,
+        val lazyRemainingMinutes: Int,
     ) : OverlayScreen
 
     data class ReasonTime(

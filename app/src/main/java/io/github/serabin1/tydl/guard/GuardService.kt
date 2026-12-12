@@ -17,7 +17,10 @@ import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.PickedTask
+import io.github.serabin1.tydl.domain.PromptAction
+import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.PromptPlanner
 import io.github.serabin1.tydl.domain.PromptScreen
 import io.github.serabin1.tydl.domain.GuardEffect
@@ -536,12 +539,6 @@ class GuardService : Service() {
         showReasonTimeForm()
     }
 
-    /** User clicked "Other": the form with no task, with the suggestions kept for Back. */
-    private fun otherReason() {
-        pendingTask = null
-        showReasonTimeForm()
-    }
-
     private fun justTwoMinutes() {
         clearPrompt()
         dismissReasonTime()
@@ -559,10 +556,23 @@ class GuardService : Service() {
 
     private fun showTasks(tasks: List<Task>) {
         val settings = settingsStore.load()
+        suggestedTasks = tasks
+        val actions = PromptActions.build(
+            tasks = tasks,
+            randomEnabled = settings.randomButtonEnabled,
+            lazyEnabled = settings.lazyTimeEnabled,
+            seed = kotlin.random.Random.nextLong(),
+        )
+        val lazyRemaining = if (settings.lazyTimeEnabled) {
+            LazyTime.balance(dailyStatsStore.loadToday(), settings.lazyTimeRatioPercent)
+                .remainingMinutes
+        } else {
+            0
+        }
         overlays.show(
             OverlayScreen.Tasks(
-                tasks = tasks,
-                randomEnabled = settings.randomButtonEnabled,
+                actions = actions,
+                lazyRemainingMinutes = lazyRemaining,
             )
         )
     }
@@ -584,17 +594,29 @@ class GuardService : Service() {
     private fun OverlayContent(screen: OverlayScreen) {
         when (screen) {
             is OverlayScreen.Tasks -> TasksScreen(
-                tasks = screen.tasks,
-                onRandom = if (screen.randomEnabled) {
+                actions = screen.actions,
+                lazyRemainingMinutes = screen.lazyRemainingMinutes,
+                onRandom = if (screen.actions.any { it is PromptAction.RandomAction }) {
                     {
-                        TaskSuggestions.randomTasks(
+                        suggestedTasks = TaskSuggestions.randomTasks(
                             randomPool,
                             seed = java.util.Random().nextLong(),
                         )
+                        showTasks(suggestedTasks)
                     }
                 } else null,
                 onTask = ::pickTask,
-                onOther = ::otherReason,
+                onLazy = { minutes, reason ->
+                    overlays.dismissIf { it is OverlayScreen.Tasks }
+                    GuardActions.startSession(
+                        this@GuardService,
+                        reason,
+                        minutes,
+                        taskText = null,
+                        lazyExempt = false,
+                    )
+                    clearPrompt()
+                },
                 onJustTwoMinutes = ::justTwoMinutes,
             )
 
@@ -611,6 +633,7 @@ class GuardService : Service() {
                         task?.let { TaskDisplay.display(it) },
                         addAsTask,
                         lockIn,
+                        lazyExempt = screen.task == null && !screen.showBack,
                     )
                     pendingTask = null
                 },

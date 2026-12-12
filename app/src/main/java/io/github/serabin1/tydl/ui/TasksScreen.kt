@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,31 +28,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.PromptAction
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
+import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
 
+/**
+ * The unlock prompt: one continuous, already-shuffled list of [actions]. Tasks, Random, Lazy
+ * and Just 2 mins sit together in the order the shell built them — there is no fixed bottom
+ * section, so Just 2 mins has no memorisable position. The Lazy popup state lives here.
+ */
 @Composable
 fun TasksScreen(
-    tasks: List<Task>,
+    actions: List<PromptAction>,
+    lazyRemainingMinutes: Int,
     onTask: (Task) -> Unit,
-    onRandom: (() -> List<Task>)? = null,
-    onOther: () -> Unit,
+    onRandom: (() -> Unit)?,
+    onLazy: (minutes: Int, reason: String) -> Unit,
     onJustTwoMinutes: () -> Unit,
 ) {
-    // The Random button swaps the list in place; a new suggestion list resets it.
-    var shownTasks by remember(tasks) { mutableStateOf(tasks) }
-    Column(
+    var showLazy by remember { mutableStateOf(false) }
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding(),
     ) {
-        // Scrolls on its own so the bottom actions stay pinned while long task lists scroll.
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp),
         ) {
@@ -63,50 +70,63 @@ fun TasksScreen(
                 color = Tide,
             )
             Spacer(Modifier.height(24.dp))
-            shownTasks.forEach { task ->
-                OutlinedButton(
-                    onClick = { onTask(task) },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                ) {
-                    Text(
-                        text = TaskDisplay.display(task),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Tide,
-                    )
+            actions.forEach { action ->
+                when (action) {
+                    is PromptAction.TaskAction -> PromptActionButton(onClick = { onTask(action.task) }) {
+                        Text(
+                            text = TaskDisplay.display(action.task),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Tide,
+                        )
+                    }
+
+                    PromptAction.RandomAction -> PromptActionButton(onClick = { onRandom?.invoke() }) {
+                        Text("Random", style = MaterialTheme.typography.titleSmall, color = Tide)
+                    }
+
+                    PromptAction.LazyAction -> PromptActionButton(onClick = { showLazy = true }) {
+                        // Always tappable: at 0 the popup opens with Start disabled.
+                        val lazyColor = if (lazyRemainingMinutes == 0) Mist else Tide
+                        Text(
+                            text = "Lazy · ${formatMinutes(lazyRemainingMinutes)} left",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = lazyColor,
+                        )
+                    }
+
+                    PromptAction.JustTwoMinutesAction ->
+                        PromptActionButton(onClick = onJustTwoMinutes) {
+                            Text(
+                                "Just 2 mins",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Tide,
+                            )
+                        }
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            if (onRandom != null) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { shownTasks = onRandom() },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                ) {
-                    Text("Random", style = MaterialTheme.typography.titleSmall, color = Tide)
-                }
-                Spacer(Modifier.height(8.dp))
-            }
+            Spacer(Modifier.height(32.dp))
         }
-        Column(modifier = Modifier.padding(horizontal = 28.dp)) {
-            OutlinedButton(
-                onClick = onOther,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-            ) {
-                Text("Other", style = MaterialTheme.typography.titleSmall, color = Tide)
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onJustTwoMinutes,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-            ) {
-                Text("Just 2 mins", style = MaterialTheme.typography.titleSmall, color = Tide)
-            }
-            Spacer(Modifier.height(40.dp))
-        }
+        LazyTimeEntry(
+            open = showLazy,
+            remainingMinutes = lazyRemainingMinutes,
+            onDismiss = { showLazy = false },
+            onStart = onLazy,
+        )
+    }
+}
+
+@Composable
+private fun PromptActionButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+    ) {
+        content()
     }
 }
