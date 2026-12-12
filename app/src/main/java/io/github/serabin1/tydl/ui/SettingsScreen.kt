@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
@@ -263,6 +264,29 @@ private fun ProductivitySection(
     Text("PRODUCTIVITY REMINDERS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
 
+    SettingsToggleRow(
+        title = "Lazy time",
+        subtitle = "Earn break minutes from productive task time",
+        checked = settings.lazyTimeEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(lazyTimeEnabled = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    if (settings.lazyTimeEnabled) {
+        OutlinedTextField(
+            value = settings.lazyTimeRatioPercent.toString(),
+            onValueChange = { v ->
+                val ratio = LazyTime.parseRatioPercent(v.filter(Char::isDigit))
+                if (ratio != null) onSettingsChange(settings.copy(lazyTimeRatioPercent = ratio))
+            },
+            label = { Text("Lazy earn rate (%)") },
+            supportingText = { Text("Percent of productive minutes earned as lazy time (0-200, default 27)") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+    }
 
     SettingsToggleRow(
         title = "Dead slot reminders",
