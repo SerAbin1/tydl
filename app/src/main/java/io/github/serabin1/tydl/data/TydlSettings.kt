@@ -31,6 +31,10 @@ data class TydlSettings(
     val streakEnabled: Boolean = DEFAULT_STREAK,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
     val quotesEnabled: Boolean = DEFAULT_QUOTES,
+    // v7 lazy time: the enabled toggle is the real opt-out; ratio is percent of
+    // productive time (27 == 0.27) and is clamped/validated by LazyTime later.
+    val lazyTimeEnabled: Boolean = DEFAULT_LAZY_TIME,
+    val lazyTimeRatioPercent: Int = DEFAULT_LAZY_TIME_RATIO_PERCENT,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -50,6 +54,9 @@ data class TydlSettings(
         const val DEFAULT_STREAK = true
         const val DEFAULT_HABIT_GRAPH = true
         const val DEFAULT_QUOTES = true
+
+        const val DEFAULT_LAZY_TIME = true
+        const val DEFAULT_LAZY_TIME_RATIO_PERCENT = 27
 
         fun defaults() = TydlSettings()
     }
@@ -90,6 +97,8 @@ class TydlSettingsStore(context: Context) {
         streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
         habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
         quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
+        lazyTimeEnabled = prefs.getBoolean(KEY_LAZY_TIME_ENABLED, TydlSettings.DEFAULT_LAZY_TIME),
+        lazyTimeRatioPercent = prefs.getInt(KEY_LAZY_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LAZY_TIME_RATIO_PERCENT),
     )
 
     fun save(settings: TydlSettings) {
@@ -113,6 +122,8 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_STREAK, settings.streakEnabled)
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
+            putBoolean(KEY_LAZY_TIME_ENABLED, settings.lazyTimeEnabled)
+            putInt(KEY_LAZY_TIME_RATIO_PERCENT, settings.lazyTimeRatioPercent)
         }.apply()
     }
 
@@ -137,5 +148,7 @@ class TydlSettingsStore(context: Context) {
         const val KEY_STREAK = "streak"
         const val KEY_HABIT_GRAPH = "habit_graph"
         const val KEY_QUOTES = "quotes"
+        const val KEY_LAZY_TIME_ENABLED = "lazy_time_enabled"
+        const val KEY_LAZY_TIME_RATIO_PERCENT = "lazy_time_ratio_percent"
     }
 }
