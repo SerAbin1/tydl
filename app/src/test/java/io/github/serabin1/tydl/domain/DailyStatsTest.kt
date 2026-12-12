@@ -14,6 +14,7 @@ class DailyStatsTest {
         assertEquals(0, stats.tasksDone)
         assertEquals(0, stats.sessions)
         assertEquals(0, stats.totalMinutes)
+        assertEquals(0, stats.lazyMinutes)
         assertEquals(0, stats.extensionsCount)
         assertEquals(0, stats.extensionsMinutes)
         assertEquals(0, stats.unlocks)

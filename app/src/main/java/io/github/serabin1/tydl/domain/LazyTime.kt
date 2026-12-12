@@ -1,0 +1,69 @@
+package io.github.serabin1.tydl.domain
+
+/**
+ * The "earn your lazy time" policy: taskless (lazy) minutes are earned at a configurable
+ * percentage of the day's productive (task-session) minutes. Pure arithmetic over a day's
+ * [DailyStats]; no Android, no settings-store types — callers pass the percent in.
+ *
+ * Earned is computed from the day's *total* productive minutes, so fractions carry within
+ * the day (3 min earns 0, but the next 7 reach 2) and a mid-day ratio change applies to
+ * the whole day retroactively. Remaining never goes negative when displayed: overrun lazy
+ * minutes are still recorded as spent, so the excess must be out-earned before new lazy
+ * time unlocks that day.
+ */
+object LazyTime {
+
+    /** Default earn rate: 27 lazy minutes per 100 productive minutes (×0.27). */
+    const val DEFAULT_RATIO_PERCENT = 27
+
+    const val MIN_RATIO_PERCENT = 0
+    const val MAX_RATIO_PERCENT = 200
+
+    /** One day's lazy-time position. [remainingMinutes] floors at 0. */
+    data class Balance(
+        val earnedMinutes: Int,
+        val spentMinutes: Int,
+        val remainingMinutes: Int,
+    )
+
+    fun earnedMinutes(productiveMinutes: Int, ratioPercent: Int): Int {
+        val productive = productiveMinutes.coerceAtLeast(0)
+        val percent = ratioPercent.coerceIn(MIN_RATIO_PERCENT, MAX_RATIO_PERCENT)
+        return (productive.toLong() * percent / 100L).toInt()
+    }
+
+    fun remainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
+        (earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0))
+            .coerceAtLeast(0)
+
+    fun balance(stats: DailyStats, ratioPercent: Int): Balance = Balance(
+        earnedMinutes = earnedMinutes(stats.totalMinutes, ratioPercent),
+        spentMinutes = stats.lazyMinutes.coerceAtLeast(0),
+        remainingMinutes = remainingMinutes(stats.totalMinutes, stats.lazyMinutes, ratioPercent),
+    )
+
+    /** A new lazy session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */
+    fun canAfford(remainingMinutes: Int, requestedMinutes: Int): Boolean =
+        requestedMinutes > 0 && requestedMinutes <= remainingMinutes
+
+    /**
+     * Whether a running lazy session may extend by [extensionMinutes], given the day's
+     * totals and how much of the running session has already elapsed (not yet recorded
+     * as spent). Elapsed time is reserved against the remaining balance.
+     */
+    fun canAffordExtension(
+        productiveMinutes: Int,
+        lazyMinutes: Int,
+        ratioPercent: Int,
+        elapsedMinutes: Int,
+        extensionMinutes: Int,
+    ): Boolean {
+        val available = remainingMinutes(productiveMinutes, lazyMinutes, ratioPercent) -
+            elapsedMinutes.coerceAtLeast(0)
+        return canAfford(available.coerceAtLeast(0), extensionMinutes)
+    }
+
+    /** Parses a Settings percent field, or null when the text is not an in-range integer. */
+    fun parseRatioPercent(text: String): Int? =
+        text.trim().toIntOrNull()?.takeIf { it in MIN_RATIO_PERCENT..MAX_RATIO_PERCENT }
+}

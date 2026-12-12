@@ -1,0 +1,94 @@
+package io.github.serabin1.tydl.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LazyTimeTest {
+
+    @Test
+    fun `earned is productive times percent, floored`() {
+        assertEquals(27, LazyTime.earnedMinutes(100, 27))
+        assertEquals(2, LazyTime.earnedMinutes(10, 27)) // 2.7 floors to 2
+        assertEquals(0, LazyTime.earnedMinutes(3, 27)) // 0.81 floors to 0
+        assertEquals(0, LazyTime.earnedMinutes(100, 0))
+        assertEquals(0, LazyTime.earnedMinutes(0, 27))
+        assertEquals(200, LazyTime.earnedMinutes(100, 200))
+    }
+
+    @Test
+    fun `earned clamps out-of-range inputs`() {
+        assertEquals(0, LazyTime.earnedMinutes(-50, 27))
+        assertEquals(200, LazyTime.earnedMinutes(100, 999))
+        assertEquals(0, LazyTime.earnedMinutes(100, -5))
+    }
+
+    @Test
+    fun `remaining is earned minus spent and never negative`() {
+        assertEquals(17, LazyTime.remainingMinutes(100, 10, 27))
+        assertEquals(27, LazyTime.remainingMinutes(100, 0, 27))
+        assertEquals(0, LazyTime.remainingMinutes(100, 27, 27))
+        assertEquals(0, LazyTime.remainingMinutes(100, 40, 27)) // overrun debt floors display at 0
+        assertEquals(0, LazyTime.remainingMinutes(0, 5, 27))
+    }
+
+    @Test
+    fun `balance bundles earned spent and remaining for a day`() {
+        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
+            .withSessionStarted(100)
+            .withLazySessionEnded(10)
+
+        val balance = LazyTime.balance(stats, 27)
+
+        assertEquals(27, balance.earnedMinutes)
+        assertEquals(10, balance.spentMinutes)
+        assertEquals(17, balance.remainingMinutes)
+    }
+
+    @Test
+    fun `canAfford requires a positive request within remaining`() {
+        assertTrue(LazyTime.canAfford(12, 12))
+        assertTrue(LazyTime.canAfford(12, 1))
+        assertFalse(LazyTime.canAfford(12, 13))
+        assertFalse(LazyTime.canAfford(0, 1))
+        assertFalse(LazyTime.canAfford(12, 0))
+    }
+
+    @Test
+    fun `extension affordability subtracts elapsed so far`() {
+        // 100 productive -> 27 earned, 0 spent: 20 elapsed leaves 7, a 5m extension fits, 8m does not.
+        assertTrue(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 20, extensionMinutes = 5))
+        assertFalse(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 20, extensionMinutes = 8))
+        // Elapsed beyond earned leaves nothing.
+        assertFalse(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 30, extensionMinutes = 1))
+        // Already spent lazy time counts too: 27 earned, 20 spent, 0 elapsed -> 7 left.
+        assertTrue(LazyTime.canAffordExtension(100, 20, 27, elapsedMinutes = 0, extensionMinutes = 7))
+        assertFalse(LazyTime.canAffordExtension(100, 20, 27, elapsedMinutes = 0, extensionMinutes = 8))
+    }
+
+    @Test
+    fun `parseRatioPercent accepts in-range integers only`() {
+        assertEquals(27, LazyTime.parseRatioPercent("27"))
+        assertEquals(27, LazyTime.parseRatioPercent(" 27 "))
+        assertEquals(0, LazyTime.parseRatioPercent("0"))
+        assertEquals(200, LazyTime.parseRatioPercent("200"))
+        assertNull(LazyTime.parseRatioPercent("201"))
+        assertNull(LazyTime.parseRatioPercent("-1"))
+        assertNull(LazyTime.parseRatioPercent(""))
+        assertNull(LazyTime.parseRatioPercent("abc"))
+        assertNull(LazyTime.parseRatioPercent("27.5"))
+    }
+
+    @Test
+    fun `withLazySessionEnded increments sessions and lazy minutes only`() {
+        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
+            .withLazySessionEnded(5)
+            .withLazySessionEnded(10)
+
+        assertEquals(2, stats.sessions)
+        assertEquals(15, stats.lazyMinutes)
+        assertEquals(0, stats.totalMinutes)
+    }
+}

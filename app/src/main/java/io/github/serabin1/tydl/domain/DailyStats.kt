@@ -18,10 +18,17 @@ data class DailyStats(
     val taskDoneByHour: Map<Int, Int> = emptyMap(),
     val sleepStart: Long? = null,
     val wakeTime: Long? = null,
+    /** Taskless (lazy/Break) session minutes today; productive time is [totalMinutes]. */
+    val lazyMinutes: Int = 0,
 ) {
     fun withSessionStarted(minutes: Int) = copy(
         sessions = sessions + 1,
         totalMinutes = totalMinutes + minutes,
+    )
+
+    fun withLazySessionEnded(minutes: Int) = copy(
+        sessions = sessions + 1,
+        lazyMinutes = lazyMinutes + minutes,
     )
 
     fun withExtensionAdded(minutes: Int) = copy(
