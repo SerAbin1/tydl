@@ -59,8 +59,9 @@ class ReasonsTest {
     }
 
     @Test
-    fun `only a reason typed from scratch can be saved as a task`() {
+    fun `canAddAsTask is removed and always false`() {
+        // Temporary stub: ReasonTimeScreen still calls it; T8 deletes it with its callers.
         assertEquals(false, Reasons.canAddAsTask(preFilled = true))
-        assertEquals(true, Reasons.canAddAsTask(preFilled = false))
+        assertEquals(false, Reasons.canAddAsTask(preFilled = false))
     }
 }

@@ -187,19 +187,21 @@ class NoteMutationsTest {
     }
 
     @Test
-    fun `a reason saved as a task becomes the session task in stored form`() {
+    fun `a typed reason with no picked task has no session task`() {
         val reason = "  Call the dentist\n tomorrow  morning "
 
-        assertEquals(
-            "Call the dentist tomorrow morning",
-            NoteMutations.sessionTask(null, reason, addAsTask = true),
-        )
+        assertNull(NoteMutations.sessionTask(null))
+        assertNull(NoteMutations.sessionTask(null, reason, addAsTask = true))
     }
 
     @Test
-    fun `a picked task stays the session task even with the add flag`() {
+    fun `a picked task is the session task`() {
         val picked = "[[Tydl]]: Write the design doc"
 
+        assertEquals(
+            picked,
+            NoteMutations.sessionTask(picked),
+        )
         assertEquals(
             picked,
             NoteMutations.sessionTask(picked, "Write the design doc", addAsTask = true),
@@ -208,19 +210,18 @@ class NoteMutationsTest {
 
     @Test
     fun `a plain or blank reason has no session task`() {
-        assertNull(NoteMutations.sessionTask(null, "Call the dentist", addAsTask = false))
+        assertNull(NoteMutations.sessionTask(null))
+        assertNull(NoteMutations.sessionTask(null, "Call the dentist", addAsTask = true))
         assertNull(NoteMutations.sessionTask(null, "   ", addAsTask = true))
     }
 
     @Test
-    fun `a reason saved as a task can be checked off with its session task text`() {
-        val reason = "Call the dentist\ntomorrow  morning"
-        val withNewTask = NoteMutations.withTaskAdded(noteContent, reason)
-        val sessionTask = NoteMutations.sessionTask(null, reason, addAsTask = true)!!
+    fun `a picked task session task can be checked off`() {
+        val sessionTask = NoteMutations.sessionTask("Write the design doc")!!
 
-        val checked = NoteMutations.withTaskChecked(withNewTask, sessionTask)
+        val checked = NoteMutations.withTaskChecked(noteContent, sessionTask)
 
-        assertTrue(checked.contains("- [x] Call the dentist tomorrow morning\n"))
+        assertTrue(checked.contains("- [x] Write the design doc\n"))
     }
 
     @Test
@@ -230,7 +231,15 @@ class NoteMutationsTest {
             NoteMutations.sessionReason(
                 picked = null,
                 reason = "  Call the dentist\n tomorrow  morning ",
-                addAsTask = false,
+            ),
+        )
+        // addAsTask is ignored: a typed reason with no picked task is always a break.
+        assertEquals(
+            "Break: Call the dentist tomorrow morning",
+            NoteMutations.sessionReason(
+                picked = null,
+                reason = "  Call the dentist\n tomorrow  morning ",
+                addAsTask = true,
             ),
         )
     }
@@ -314,7 +323,16 @@ class NoteMutationsTest {
     fun `a picked task session reason gets no Break prefix`() {
         assertEquals(
             "Write the design doc",
-            NoteMutations.sessionReason(picked = "[[Tydl]]: Write the design doc", reason = "Write the design doc", addAsTask = false),
+            NoteMutations.sessionReason(picked = "[[Tydl]]: Write the design doc", reason = "Write the design doc"),
+        )
+        // addAsTask is ignored: a picked task keeps the plain reason.
+        assertEquals(
+            "Write the design doc",
+            NoteMutations.sessionReason(
+                picked = "[[Tydl]]: Write the design doc",
+                reason = "Write the design doc",
+                addAsTask = true,
+            ),
         )
     }
 
@@ -322,11 +340,15 @@ class NoteMutationsTest {
     fun `an already Break-prefixed reason is not prefixed twice`() {
         assertEquals(
             "Break: rest",
-            NoteMutations.sessionReason(picked = null, reason = "Break: rest", addAsTask = false),
+            NoteMutations.sessionReason(picked = null, reason = "Break: rest"),
         )
         assertEquals(
             "break: rest",
-            NoteMutations.sessionReason(picked = null, reason = "break: rest", addAsTask = false),
+            NoteMutations.sessionReason(picked = null, reason = "break: rest"),
+        )
+        assertEquals(
+            "Break: rest",
+            NoteMutations.sessionReason(picked = null, reason = "Break: rest", addAsTask = true),
         )
     }
 

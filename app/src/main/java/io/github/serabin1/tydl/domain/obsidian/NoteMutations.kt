@@ -1,6 +1,6 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-/** How a session's reason becomes a task, and how task lines are added, carried over, checked off, and removed in a note. */
+/** How a session's reason is recorded (a picked task keeps the plain reason; no picked task is a Break session), and how task lines are added, carried over, checked off, and removed in a note. */
 object NoteMutations {
 
 /** The exact form a reason takes when it is written as a task line, used for later matching. Wiki-link brackets are stripped so a checked task written as `[[Pumato]]: ...` matches a session reason written as `Pumato: ...`. */
@@ -14,27 +14,39 @@ fun taskText(text: String): String = text.trim()
 
 /**
  * The task a session remembers so its done screen can offer to check it off. A task picked
- * from the backlog wins, even if the add flag is set; a typed reason that is saved as a new
- * task becomes that task in the exact form the note stores, so checking it off works.
+ * from the backlog wins: productive sessions are exactly the picked-task sessions.
  */
-fun sessionTask(picked: String?, reason: String, addAsTask: Boolean): String? =
-    picked ?: if (addAsTask) taskText(reason).takeIf { it.isNotEmpty() } else null
+fun sessionTask(picked: String?): String? = picked
 
 /**
- * The reason text recorded for a session. Taskless sessions (no picked task and the reason
- * was not saved as a task) are prefixed with `Break:` so reflection/stats can tell them apart
- * from task sessions. Task-backed sessions keep the normalized reason.
+ * The reason text recorded for a session. Task-backed sessions (a picked task) keep the
+ * normalized reason; taskless sessions (no picked task) are prefixed with `Break:` so
+ * reflection/stats can tell them apart from task sessions.
  */
-fun sessionReason(picked: String?, reason: String, addAsTask: Boolean): String {
+fun sessionReason(picked: String?, reason: String): String {
     val normalized = taskText(reason).ifEmpty { reason.trim() }
-    if (sessionTask(picked, reason, addAsTask) != null) return normalized
+    if (picked != null) return normalized
     if (normalized.startsWith("Break:", ignoreCase = true)) return normalized
     return "Break: $normalized"
 }
 
 /**
- * Adds one new task to the CARRY-OVER (backlog) slot. Used when a reason entered in R&T is
- * marked as a task: the sentence becomes an unchecked line in today's note.
+ * Backwards-compatible overload of [sessionTask]: ignores [reason] and [addAsTask] and
+ * delegates to the simplified form. Kept so existing callers (GuardService/GuardActions)
+ * compile until the integration task migrates and removes them.
+ */
+fun sessionTask(picked: String?, reason: String, addAsTask: Boolean): String? = sessionTask(picked)
+
+/**
+ * Backwards-compatible overload of [sessionReason]: ignores [addAsTask] and delegates to
+ * the simplified form.
+ */
+fun sessionReason(picked: String?, reason: String, addAsTask: Boolean): String =
+    sessionReason(picked, reason)
+
+/**
+ * Adds one new task to the CARRY-OVER (backlog) slot: the sentence becomes an unchecked
+ * line in today's note.
  *
  * Blank text and a task that is already pending are no-ops, so re-tapping Start cannot litter
  * the backlog. A completed task with the same text may be added again as a new todo. Internal
