@@ -90,7 +90,8 @@ internal fun StatsDashboard(
         Spacer(Modifier.height(10.dp))
         StatCard(
             "Lazy left",
-            formatMinutes(lazyBalance.remainingMinutes),
+            // Signed, so overrun debt reads as e.g. -48m instead of an unexplained 0.
+            formatMinutes(lazyBalance.signedRemainingMinutes),
             trendLabel(lazyRemaining),
             trendColor(lazyRemaining.trend),
             Modifier.fillMaxWidth(),

@@ -35,6 +35,21 @@ class LazyTimeTest {
     }
 
     @Test
+    fun `signed remaining is earned minus spent and may go negative`() {
+        // On-device repro: 69 productive earns 18 at 27%, but 66 lazy already spent
+        // (an 11-minute break that overran to 66 recorded minutes) -> -48 signed,
+        // while the floored display remaining stays 0.
+        assertEquals(-48, LazyTime.signedRemainingMinutes(69, 66, 27))
+        assertEquals(0, LazyTime.remainingMinutes(69, 66, 27))
+        // In credit, signed equals the floored remaining.
+        assertEquals(17, LazyTime.signedRemainingMinutes(100, 10, 27))
+        assertEquals(LazyTime.remainingMinutes(100, 10, 27), LazyTime.signedRemainingMinutes(100, 10, 27))
+        // Exactly spent-to-zero is 0 either way; beyond that signed tracks the debt.
+        assertEquals(0, LazyTime.signedRemainingMinutes(100, 27, 27))
+        assertEquals(-13, LazyTime.signedRemainingMinutes(100, 40, 27))
+    }
+
+    @Test
     fun `balance bundles earned spent and remaining for a day`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
             .withSessionStarted(100)
@@ -45,6 +60,21 @@ class LazyTimeTest {
         assertEquals(27, balance.earnedMinutes)
         assertEquals(10, balance.spentMinutes)
         assertEquals(17, balance.remainingMinutes)
+        assertEquals(17, balance.signedRemainingMinutes)
+    }
+
+    @Test
+    fun `balance signed remaining goes negative in debt`() {
+        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
+            .withSessionStarted(69)
+            .withLazySessionEnded(66)
+
+        val balance = LazyTime.balance(stats, 27)
+
+        assertEquals(18, balance.earnedMinutes)
+        assertEquals(66, balance.spentMinutes)
+        assertEquals(0, balance.remainingMinutes)
+        assertEquals(-48, balance.signedRemainingMinutes)
     }
 
     @Test

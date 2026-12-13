@@ -54,6 +54,8 @@ internal fun formatDelta(delta: Double?, unit: String): String {
 }
 
 internal fun formatMinutes(minutes: Int): String {
+    // Negative balances (lazy debt) render as "-1h 15m", not via truncating division.
+    if (minutes < 0) return "-${formatMinutes(-minutes)}"
     val h = minutes / 60
     val m = minutes % 60
     return if (h > 0) "${h}h ${m}m" else "${m}m"

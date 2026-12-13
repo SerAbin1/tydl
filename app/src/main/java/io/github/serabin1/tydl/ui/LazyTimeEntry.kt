@@ -50,6 +50,7 @@ import io.github.serabin1.tydl.ui.theme.Mist
 fun LazyTimeEntry(
     open: Boolean,
     remainingMinutes: Int,
+    signedRemainingMinutes: Int = remainingMinutes,
     onDismiss: () -> Unit,
     onStart: (minutes: Int, reason: String) -> Unit,
 ) {
@@ -93,7 +94,11 @@ fun LazyTimeEntry(
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "${formatMinutes(remainingMinutes)} left",
+                    text = if (signedRemainingMinutes < 0) {
+                        "${formatMinutes(-signedRemainingMinutes)} in debt"
+                    } else {
+                        "${formatMinutes(remainingMinutes)} left"
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = Mist,
                 )
@@ -126,7 +131,11 @@ fun LazyTimeEntry(
                 if (exceedsRemaining) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Only ${formatMinutes(remainingMinutes)} earned — do a task to earn more",
+                        text = if (signedRemainingMinutes < 0) {
+                            "${formatMinutes(-signedRemainingMinutes)} in debt — do a task to earn more"
+                        } else {
+                            "Only ${formatMinutes(remainingMinutes)} earned — do a task to earn more"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

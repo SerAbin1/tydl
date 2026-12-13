@@ -19,12 +19,18 @@ object LazyTime {
     const val MIN_RATIO_PERCENT = 0
     const val MAX_RATIO_PERCENT = 200
 
-    /** One day's lazy-time position. [remainingMinutes] floors at 0. */
+    /**
+     * One day's lazy-time position. [remainingMinutes] floors at 0 for gating/display counts;
+     * [signedRemainingMinutes] is the same balance unfloored, so overrun debt shows negative
+     * instead of an unexplained 0.
+     */
     data class Balance(
         val earnedMinutes: Int,
         val spentMinutes: Int,
         val remainingMinutes: Int,
-    )
+    ) {
+        val signedRemainingMinutes: Int get() = earnedMinutes - spentMinutes
+    }
 
     fun earnedMinutes(productiveMinutes: Int, ratioPercent: Int): Int {
         val productive = productiveMinutes.coerceAtLeast(0)
@@ -35,6 +41,13 @@ object LazyTime {
     fun remainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
         (earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0))
             .coerceAtLeast(0)
+
+    /**
+     * Earned minus spent, unfloored: negative while the day is in lazy debt (spent beyond
+     * earned, e.g. an overrun break). Display only — gating uses [remainingMinutes].
+     */
+    fun signedRemainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
+        earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0)
 
     fun balance(stats: DailyStats, ratioPercent: Int): Balance = Balance(
         earnedMinutes = earnedMinutes(stats.totalMinutes, ratioPercent),

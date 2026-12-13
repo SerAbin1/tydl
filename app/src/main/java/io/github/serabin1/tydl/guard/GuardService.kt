@@ -587,16 +587,16 @@ class GuardService : Service() {
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
-        val lazyRemaining = if (settings.lazyTimeEnabled) {
+        val lazyBalance = if (settings.lazyTimeEnabled) {
             LazyTime.balance(dailyStatsStore.loadToday(), settings.lazyTimeRatioPercent)
-                .remainingMinutes
         } else {
-            0
+            null
         }
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
-                lazyRemainingMinutes = lazyRemaining,
+                lazyRemainingMinutes = lazyBalance?.remainingMinutes ?: 0,
+                lazySignedRemainingMinutes = lazyBalance?.signedRemainingMinutes ?: 0,
             )
         )
     }
@@ -620,6 +620,7 @@ class GuardService : Service() {
             is OverlayScreen.Tasks -> TasksScreen(
                 actions = screen.actions,
                 lazyRemainingMinutes = screen.lazyRemainingMinutes,
+                lazySignedRemainingMinutes = screen.lazySignedRemainingMinutes,
                 onRandom = if (screen.actions.any { it is PromptAction.RandomAction }) {
                     {
                         suggestedTasks = TaskSuggestions.randomTasks(
