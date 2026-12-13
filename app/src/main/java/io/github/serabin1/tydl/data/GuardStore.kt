@@ -1,6 +1,8 @@
 package io.github.serabin1.tydl.data
 
+import android.annotation.SuppressLint
 import android.content.Context
+import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.GuardCodec
 import io.github.serabin1.tydl.domain.GuardState
 
@@ -11,15 +13,18 @@ class GuardStore(context: Context) {
 
     fun load(): GuardState = GuardCodec.decode(prefs.getString(KEY_STATE, null))
 
+    // commit(), not apply(): a just-started session must survive an OEM process kill
+    // or reboot, which the async apply() flush does not guarantee.
+    @SuppressLint("ApplySharedPref")
     fun save(state: GuardState) {
-        prefs.edit().putString(KEY_STATE, GuardCodec.encode(state)).commit()
+        prefs.edit(commit = true) { putString(KEY_STATE, GuardCodec.encode(state)) }
     }
 
     /** Diagnostics only: proves whether unlock broadcasts are reaching the guard. */
     fun loadLastUnlock(): Long = prefs.getLong(KEY_LAST_UNLOCK, 0L)
 
     fun saveLastUnlock(at: Long) {
-        prefs.edit().putLong(KEY_LAST_UNLOCK, at).apply()
+        prefs.edit { putLong(KEY_LAST_UNLOCK, at) }
     }
 
     companion object {

@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.data
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.TydlDay
@@ -110,7 +111,7 @@ class DailyStatsStore(
 
     /** Saves [stats] for its [date]. */
     fun save(stats: DailyStats) {
-        prefs.edit().putString(keyFor(stats.date), encode(stats)).apply()
+        prefs.edit { putString(keyFor(stats.date), encode(stats)) }
     }
 
     /** Forces a save of any pending coalesced stats.
@@ -130,21 +131,15 @@ class DailyStatsStore(
 
     /** Clears all stats, or just one [date] when provided. */
     fun clear(date: DayKey? = null) {
-        val editor = prefs.edit()
-        if (date == null) {
-            editor.clear()
-        } else {
-            editor.remove(keyFor(date))
+        prefs.edit {
+            if (date == null) clear() else remove(keyFor(date))
         }
-        editor.apply()
     }
 
     /** Removes the given [dates] in one commit, used by the auto-delete policy. */
     fun clearDates(dates: List<DayKey>) {
         if (dates.isEmpty()) return
-        val editor = prefs.edit()
-        dates.forEach { editor.remove(keyFor(it)) }
-        editor.apply()
+        prefs.edit { dates.forEach { remove(keyFor(it)) } }
     }
 
     /** Returns every date that has stats stored. */

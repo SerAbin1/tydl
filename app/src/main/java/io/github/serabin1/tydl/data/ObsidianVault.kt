@@ -1,7 +1,7 @@
 package io.github.serabin1.tydl.data
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteVault
@@ -74,7 +74,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
 
     fun readTemplate(): String? {
         val templateUri = settings.templateUri ?: return null
-        val template = DocumentFile.fromSingleUri(context, Uri.parse(templateUri)) ?: return null
+        val template = DocumentFile.fromSingleUri(context, templateUri.toUri()) ?: return null
         return context.contentResolver.openInputStream(template.uri)?.use { stream ->
             String(stream.readBytes(), Charsets.UTF_8)
         }
@@ -107,7 +107,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     /** The content of the most recent daily note strictly before [beforeName], by date. */
     fun latestNoteBefore(beforeName: String): String? {
         val vaultUri = settings.vaultUri ?: return null
-        val tree = DocumentFile.fromTreeUri(context, Uri.parse(vaultUri)) ?: return null
+        val tree = DocumentFile.fromTreeUri(context, vaultUri.toUri()) ?: return null
         val files = tree.listFiles().toList().filter { !it.isDirectory }
         val format = settings.filenameFormat
         val latestName = DailyNoteNames.latestEarlierDailyNote(
@@ -182,7 +182,7 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
 
     private fun vaultTree(): DocumentFile? {
         val vaultUri = settings.vaultUri ?: return null
-        return DocumentFile.fromTreeUri(context, Uri.parse(vaultUri))
+        return DocumentFile.fromTreeUri(context, vaultUri.toUri())
     }
 
     private fun findFile(name: String): DocumentFile? {

@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.StatusBarManager
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
@@ -10,7 +11,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -29,10 +29,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -61,7 +64,7 @@ import io.github.serabin1.tydl.ui.theme.TydlTheme
 class MainActivity : ComponentActivity() {
 
     private var guardState by mutableStateOf(GuardState())
-    private var lastUnlockAt by mutableStateOf(0L)
+    private var lastUnlockAt by mutableLongStateOf(0L)
     private var overlayGranted by mutableStateOf(false)
     private var notificationsGranted by mutableStateOf(false)
     private var deviceAdminGranted by mutableStateOf(false)
@@ -75,7 +78,7 @@ class MainActivity : ComponentActivity() {
     private var showSettings by mutableStateOf(false)
     private var showQuotes by mutableStateOf(false)
     private var showLogs by mutableStateOf(false)
-    private var statsRefresh by mutableStateOf(0)
+    private var statsRefresh by mutableIntStateOf(0)
     private var lastReconcile by mutableStateOf<String?>(null)
 
     private val requestNotifications =
@@ -350,7 +353,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun MainContent() {
-        var daysWindow by remember { mutableStateOf(7) }
+        var daysWindow by remember { mutableIntStateOf(7) }
         val history = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
             dailyStatsStore.loadRecent(daysWindow)
         }
@@ -506,7 +509,7 @@ class MainActivity : ComponentActivity() {
         startActivity(
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName"),
+                "package:$packageName".toUri(),
             ),
         )
     }
@@ -515,7 +518,7 @@ class MainActivity : ComponentActivity() {
         startActivity(
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName"),
+                "package:$packageName".toUri(),
             ),
         )
     }
@@ -536,12 +539,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // User-initiated exemption: without it OEM battery savers freeze the guard service
+    // and unlock detection silently stops. Core use case for this app, not a nag.
+    @SuppressLint("BatteryLife")
     private fun requestBatteryExemption() {
         try {
             startActivity(
                 Intent(
                     Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName"),
+                    "package:$packageName".toUri(),
                 ),
             )
         } catch (e: ActivityNotFoundException) {

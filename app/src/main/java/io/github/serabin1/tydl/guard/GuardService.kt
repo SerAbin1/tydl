@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.TydlSettingsStore
@@ -359,7 +360,7 @@ class GuardService : Service() {
         val prefs = getSharedPreferences("tydl_rollover", MODE_PRIVATE)
         if (prefs.getString("last_rollover_day", "") != todayKey) {
             scope.launch(Dispatchers.IO) { ensureRollover("daily rollover") }
-            prefs.edit().putString("last_rollover_day", todayKey).apply()
+            prefs.edit { putString("last_rollover_day", todayKey) }
             reminders.maybeFireDaySummary()
         }
     }

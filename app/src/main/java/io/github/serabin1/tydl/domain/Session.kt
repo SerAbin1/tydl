@@ -1,5 +1,7 @@
 package io.github.serabin1.tydl.domain
 
+import java.util.Locale
+
 /**
  * A single declared session: the user said why they unlocked the phone and for how long.
  */
@@ -78,7 +80,7 @@ data class Session(
             val clamped = seconds.coerceAtLeast(0L)
             val minutes = clamped / 60
             val rest = clamped % 60
-            return String.format("%02d:%02d", minutes, rest)
+            return String.format(Locale.ROOT, "%02d:%02d", minutes, rest)
         }
     }
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class SessionTest {
 
@@ -173,5 +174,17 @@ class SessionTest {
     @Test
     fun `formatClock clamps negative seconds to zero`() {
         assertEquals("00:00", Session.formatClock(-90))
+    }
+
+    @Test
+    fun `formatClock uses ASCII digits regardless of the default locale`() {
+        val previous = Locale.getDefault()
+        try {
+            // Arabic-Indic digits: a locale-sensitive format would render "٦٠:٠٠".
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            assertEquals("60:00", Session.formatClock(60 * 60))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 }

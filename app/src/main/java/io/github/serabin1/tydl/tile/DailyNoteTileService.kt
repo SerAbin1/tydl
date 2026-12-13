@@ -1,11 +1,12 @@
 package io.github.serabin1.tydl.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.core.net.toUri
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.obsidian.ObsidianUris
@@ -50,9 +51,12 @@ class DailyNoteTileService : TileService() {
         super.onDestroy()
     }
 
+    // The Intent overload is only reached below API 34, where the PendingIntent overload
+    // does not exist yet; on API 34+ the Intent overload throws UnsupportedOperationException.
     @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openInObsidian(uri: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+        val intent = Intent(Intent.ACTION_VIEW, uri.toUri())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // The Intent overload throws on API 34+; the system requires a PendingIntent there.

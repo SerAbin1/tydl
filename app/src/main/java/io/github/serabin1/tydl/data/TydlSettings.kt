@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.data
 
 import android.content.Context
+import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.obsidian.TaskGate
 
 /**
@@ -102,7 +103,7 @@ class TydlSettingsStore(context: Context) {
     )
 
     fun save(settings: TydlSettings) {
-        prefs.edit().apply {
+        prefs.edit {
             putString(KEY_VAULT_URI, settings.vaultUri)
             putString(KEY_FILENAME_FORMAT, settings.filenameFormat)
             putString(KEY_TEMPLATE_URI, settings.templateUri)
@@ -124,7 +125,7 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
             putBoolean(KEY_LAZY_TIME_ENABLED, settings.lazyTimeEnabled)
             putInt(KEY_LAZY_TIME_RATIO_PERCENT, settings.lazyTimeRatioPercent)
-        }.apply()
+        }
     }
 
     private companion object {
