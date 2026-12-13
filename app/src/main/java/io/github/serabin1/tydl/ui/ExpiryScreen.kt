@@ -45,6 +45,10 @@ fun ExpiryScreen(
     extensionsTodayMinutes: Int,
     quote: String = "Consistency Before Greatness",
     task: String? = null,
+    /** Lazy minutes a Break session may still extend by; null when ungated. */
+    lazyExtensionAvailableMinutes: Int? = null,
+    /** Inline feedback after a refused extension; null in the normal flow. */
+    notice: String? = null,
     onTaskFinished: () -> Unit = {},
     onDone: (String) -> Unit,
     onStartAnother: (String) -> Unit = {},
@@ -59,6 +63,8 @@ fun ExpiryScreen(
             extensionsTodayMinutes = extensionsTodayMinutes,
             quote = quote,
             initialReason = "",
+            lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
+            notice = notice,
             onExtend = { reason, minutes ->
                 onExtend(reason, minutes)
             },
@@ -108,6 +114,14 @@ fun ExpiryScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
             )
+            if (notice != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Tide,
+                )
+            }
             if (session.extensionsUsed > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -138,7 +152,13 @@ fun ExpiryScreen(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            if (session.canExtend()) {
+            if (session.canExtend() && lazyExtensionAvailableMinutes == 0) {
+                Text(
+                    text = "No lazy time left to extend.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Mist,
+                )
+            } else if (session.canExtend()) {
                 val left = Session.MAX_EXTENSIONS - session.extensionsUsed
                 OutlinedButton(
                     onClick = { mode = ExpiryMode.Extend },
@@ -148,7 +168,11 @@ fun ExpiryScreen(
                         .height(54.dp),
                 ) {
                     Text(
-                        text = "Extend ($left left)",
+                        text = if (lazyExtensionAvailableMinutes != null) {
+                            "Extend ($left left · $lazyExtensionAvailableMinutes min lazy left)"
+                        } else {
+                            "Extend ($left left)"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }

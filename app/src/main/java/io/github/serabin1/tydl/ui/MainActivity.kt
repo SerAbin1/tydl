@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.GuardState
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
@@ -233,6 +234,7 @@ class MainActivity : ComponentActivity() {
                     fallback == GuardActions.EXTRA_SHOW_EXPIRY -> {
                         val completed = guardState.completedSession
                         val session = guardState.session
+                        val nowMs = System.currentTimeMillis()
                         when {
                             completed != null -> DoneScreen(
                                 session = completed,
@@ -250,12 +252,31 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
 
-                            session != null -> ExpiryScreen(
+                            // Visibility derives from state, not the tap: a refused extension
+                            // leaves the session overrun, so the expiry stays; a successful
+                            // one persists a future end and falls through to MainContent.
+                            session != null && session.isOverrun(nowMs) -> {
+                                val today = dailyStatsStore.loadToday()
+                                val lazyAvailable = if (
+                                    session.isBreakSession && obsidianSettings.lazyTimeEnabled &&
+                                    obsidianSettings.dailyStatsEnabled
+                                ) {
+                                    LazyTime.extensionAvailableMinutes(
+                                        productiveMinutes = today.totalMinutes,
+                                        lazyMinutes = today.lazyMinutes,
+                                        ratioPercent = obsidianSettings.lazyTimeRatioPercent,
+                                        elapsedMinutes = session.elapsedMinutes(nowMs),
+                                    )
+                                } else {
+                                    null
+                                }
+                                ExpiryScreen(
                                 session = session,
-                                now = System.currentTimeMillis(),
-                                extensionsTodayCount = dailyStatsStore.loadToday().extensionsCount,
-                                extensionsTodayMinutes = dailyStatsStore.loadToday().extensionsMinutes,
+                                now = nowMs,
+                                extensionsTodayCount = today.extensionsCount,
+                                extensionsTodayMinutes = today.extensionsMinutes,
                                 task = guardState.selectedTask?.raw,
+                                lazyExtensionAvailableMinutes = lazyAvailable,
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@ExpiryScreen
                                     GuardActions.completeTask(this)
@@ -275,10 +296,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onExtend = { reason, minutes ->
                                     GuardActions.extend(this, reason, minutes)
-                                    fallback = null
-                                    refresh()
                                 },
-                            )
+                                )
+                            }
 
                             else -> {
                                 fallback = null

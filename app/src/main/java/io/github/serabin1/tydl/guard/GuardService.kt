@@ -685,6 +685,8 @@ class GuardService : Service() {
                 extensionsTodayMinutes = screen.extensionsTodayMinutes,
                 quote = screen.quote,
                 task = screen.task,
+                lazyExtensionAvailableMinutes = screen.lazyExtensionAvailableMinutes,
+                notice = screen.notice,
                 onTaskFinished = { completeTask() },
                 onDone = { reflection ->
                     appendSessionDone(reflection)
@@ -697,9 +699,11 @@ class GuardService : Service() {
                     GuardActions.simulateUnlock(this@GuardService)
                     overlays.dismissIf { it is OverlayScreen.Expiry }
                 },
+                // No dismiss here: handle(Extend) dismisses expiry only once the session is
+                // no longer overrun, so a refused extension leaves the prompt up instead of
+                // looking like a successful one (see extendSession).
                 onExtend = { reason, minutes ->
                     GuardActions.extend(this@GuardService, reason, minutes)
-                    overlays.dismissIf { it is OverlayScreen.Expiry }
                 },
             )
 
@@ -754,15 +758,13 @@ class GuardService : Service() {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
             val elapsedMinutes = live.elapsedMinutes(now())
             val today = dailyStatsStore.loadToday()
-            if (
-                !LazyTime.canAffordExtension(
-                    productiveMinutes = today.totalMinutes,
-                    lazyMinutes = today.lazyMinutes,
-                    ratioPercent = settings.lazyTimeRatioPercent,
-                    elapsedMinutes = elapsedMinutes,
-                    extensionMinutes = safeMinutes,
-                )
-            ) {
+            val available = LazyTime.extensionAvailableMinutes(
+                productiveMinutes = today.totalMinutes,
+                lazyMinutes = today.lazyMinutes,
+                ratioPercent = settings.lazyTimeRatioPercent,
+                elapsedMinutes = elapsedMinutes,
+            )
+            if (!LazyTime.canAfford(available, safeMinutes)) {
                 val remaining = LazyTime.remainingMinutes(
                     today.totalMinutes,
                     today.lazyMinutes,
@@ -770,8 +772,22 @@ class GuardService : Service() {
                 )
                 TydlLog.i(
                     LogTag.SESSION,
-                    "lazy extension refused remaining=$remaining elapsed=$elapsedMinutes requested=$safeMinutes",
+                    "lazy extension refused remaining=$remaining elapsed=$elapsedMinutes " +
+                        "available=$available requested=$safeMinutes",
                 )
+                // The session is unchanged and still overrun, so the expiry stays up —
+                // refreshed with the corrected availability and an inline explanation,
+                // rather than dismissing into a false success. The typed reason/minutes
+                // survive the same-window swap. (In the activity fallback there is no
+                // overlay to refresh; state-derived visibility there keeps it up.)
+                if (overlays.isShowing { it is OverlayScreen.Expiry }) {
+                    overlays.show(
+                        expiryScreen(
+                            live,
+                            notice = "Not enough lazy time: $available min left.",
+                        )
+                    )
+                }
                 return
             }
         }
@@ -791,7 +807,6 @@ class GuardService : Service() {
             TydlLog.i(LogTag.SESSION, "expiry overlay already showing")
             return@whenUnlocked
         }
-        val todayStats = if (settingsStore.load().dailyStatsEnabled) dailyStatsStore.loadToday() else null
         if (!Settings.canDrawOverlays(this)) {
             TydlLog.i(LogTag.SESSION, "expiry: no overlay permission, using notification")
             notifyAlert(
@@ -800,20 +815,41 @@ class GuardService : Service() {
                 extra = GuardActions.EXTRA_SHOW_EXPIRY,
             )
         } else {
-            val task = state.selectedTask?.raw
-            val quote = templateQuoteOrDefault()
-            overlays.show(
-                OverlayScreen.Expiry(
-                    session = session,
-                    now = now(),
-                    extensionsTodayCount = todayStats?.extensionsCount ?: 0,
-                    extensionsTodayMinutes = todayStats?.extensionsMinutes ?: 0,
-                    quote = quote,
-                    task = task,
-                )
-            )
+            overlays.show(expiryScreen(session))
             TydlLog.i(LogTag.SESSION, "expiry overlay shown")
         }
+    }
+
+    /**
+     * Snapshots everything the expiry screen shows, including how many lazy minutes a Break
+     * session may still extend by (null when ungated: productive session, or lazy/stats off).
+     * The snapshot goes stale as elapsed grows; the extend gate re-checks authoritatively.
+     */
+    private fun expiryScreen(session: Session, notice: String? = null): OverlayScreen.Expiry {
+        val settings = settingsStore.load()
+        val todayStats = if (settings.dailyStatsEnabled) dailyStatsStore.loadToday() else null
+        val lazyAvailable = if (
+            session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
+        ) {
+            LazyTime.extensionAvailableMinutes(
+                productiveMinutes = todayStats!!.totalMinutes,
+                lazyMinutes = todayStats.lazyMinutes,
+                ratioPercent = settings.lazyTimeRatioPercent,
+                elapsedMinutes = session.elapsedMinutes(now()),
+            )
+        } else {
+            null
+        }
+        return OverlayScreen.Expiry(
+            session = session,
+            now = now(),
+            extensionsTodayCount = todayStats?.extensionsCount ?: 0,
+            extensionsTodayMinutes = todayStats?.extensionsMinutes ?: 0,
+            quote = templateQuoteOrDefault(),
+            task = state.selectedTask?.raw,
+            lazyExtensionAvailableMinutes = lazyAvailable,
+            notice = notice,
+        )
     }
 
     private fun showDone() = whenUnlocked("done") {

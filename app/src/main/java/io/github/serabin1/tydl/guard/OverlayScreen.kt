@@ -32,6 +32,10 @@ sealed interface OverlayScreen {
         val extensionsTodayMinutes: Int,
         val quote: String,
         val task: String?,
+        /** Lazy minutes still available to extend by; null when the extension is ungated. */
+        val lazyExtensionAvailableMinutes: Int? = null,
+        /** Inline feedback shown after a refused extension; null in the normal flow. */
+        val notice: String? = null,
     ) : OverlayScreen
 
     data class Done(val session: Session, val task: String?) : OverlayScreen

@@ -47,9 +47,22 @@ object LazyTime {
         requestedMinutes > 0 && requestedMinutes <= remainingMinutes
 
     /**
-     * Whether a running lazy session may extend by [extensionMinutes], given the day's
-     * totals and how much of the running session has already elapsed (not yet recorded
-     * as spent). Elapsed time is reserved against the remaining balance.
+     * Lazy minutes still available to extend a running session by, given the day's totals
+     * and how much of the running session has already elapsed (not yet recorded as spent).
+     * Elapsed time is reserved against the remaining balance; never negative.
+     */
+    fun extensionAvailableMinutes(
+        productiveMinutes: Int,
+        lazyMinutes: Int,
+        ratioPercent: Int,
+        elapsedMinutes: Int,
+    ): Int =
+        (remainingMinutes(productiveMinutes, lazyMinutes, ratioPercent) -
+            elapsedMinutes.coerceAtLeast(0)).coerceAtLeast(0)
+
+    /**
+     * Whether a running lazy session may extend by [extensionMinutes]: the request must fit
+     * within [extensionAvailableMinutes].
      */
     fun canAffordExtension(
         productiveMinutes: Int,
@@ -57,11 +70,10 @@ object LazyTime {
         ratioPercent: Int,
         elapsedMinutes: Int,
         extensionMinutes: Int,
-    ): Boolean {
-        val available = remainingMinutes(productiveMinutes, lazyMinutes, ratioPercent) -
-            elapsedMinutes.coerceAtLeast(0)
-        return canAfford(available.coerceAtLeast(0), extensionMinutes)
-    }
+    ): Boolean = canAfford(
+        extensionAvailableMinutes(productiveMinutes, lazyMinutes, ratioPercent, elapsedMinutes),
+        extensionMinutes,
+    )
 
     /** Parses a Settings percent field, or null when the text is not an in-range integer. */
     fun parseRatioPercent(text: String): Int? =

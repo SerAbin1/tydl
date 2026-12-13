@@ -69,6 +69,25 @@ class LazyTimeTest {
     }
 
     @Test
+    fun `extension availability is remaining minus elapsed, floored at zero`() {
+        // On-device repro: 41 productive at 27% earns 11, nothing spent yet.
+        // An 11-minute break has consumed all of it: 0 left to extend with.
+        assertEquals(0, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 11))
+        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 11, extensionMinutes = 10))
+        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 11, extensionMinutes = 1))
+        // Partially used: 3 elapsed of 11 leaves 8 — 8 fits, 9 does not.
+        assertEquals(8, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 3))
+        assertTrue(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 3, extensionMinutes = 8))
+        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 3, extensionMinutes = 9))
+        // Elapsed beyond remaining floors at zero, never negative.
+        assertEquals(0, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 30))
+        // Already-spent lazy time counts too: 27 earned, 20 spent, 0 elapsed -> 7 left.
+        assertEquals(7, LazyTime.extensionAvailableMinutes(100, 20, 27, elapsedMinutes = 0))
+        // Negative elapsed clamps to zero elapsed (full remaining available).
+        assertEquals(11, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = -5))
+    }
+
+    @Test
     fun `parseRatioPercent accepts in-range integers only`() {
         assertEquals(27, LazyTime.parseRatioPercent("27"))
         assertEquals(27, LazyTime.parseRatioPercent(" 27 "))

@@ -48,6 +48,10 @@ fun ExtensionScreen(
     extensionsTodayMinutes: Int,
     quote: String = "Consistency Before Greatness",
     initialReason: String = "",
+    /** Lazy minutes a Break session may still extend by; null when ungated. */
+    lazyExtensionAvailableMinutes: Int? = null,
+    /** Inline feedback after a refused extension; null in the normal flow. */
+    notice: String? = null,
     onExtend: (String, Int) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -56,6 +60,8 @@ fun ExtensionScreen(
 
     val reason = Reasons.accepted(reasonText, preFilled = initialReason.isNotBlank())
     val minutes = Session.promptMinutes(minutesText)
+    val overLazyAvailable = minutes != null && lazyExtensionAvailableMinutes != null &&
+        minutes > lazyExtensionAvailableMinutes
 
     Column(
         modifier = Modifier
@@ -94,6 +100,14 @@ fun ExtensionScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = Mist,
         )
+        if (notice != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = notice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Tide,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Extensions today: $extensionsTodayCount " +
@@ -117,7 +131,17 @@ fun ExtensionScreen(
             value = minutesText,
             onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
             label = { Text("Extension minutes") },
-            supportingText = { Text("${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes") },
+            supportingText = {
+                Text(
+                    if (lazyExtensionAvailableMinutes != null) {
+                        "${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes · " +
+                            "$lazyExtensionAvailableMinutes min of lazy time left"
+                    } else {
+                        "${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes"
+                    }
+                )
+            },
+            isError = overLazyAvailable,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             shape = RoundedCornerShape(14.dp),
@@ -127,9 +151,9 @@ fun ExtensionScreen(
         Button(
             onClick = {
                 val accepted = reason ?: return@Button
-                minutes?.let { onExtend(accepted, it) }
+                minutes?.let { if (!overLazyAvailable) onExtend(accepted, it) }
             },
-            enabled = reason != null && minutes != null,
+            enabled = reason != null && minutes != null && !overLazyAvailable,
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
             modifier = Modifier.fillMaxWidth().height(58.dp),
