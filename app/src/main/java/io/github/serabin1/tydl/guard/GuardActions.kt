@@ -23,17 +23,14 @@ internal data class SessionStartFields(
 /**
  * Pure core of [GuardActions.startSession]. A null [taskText] means no picked task: the session
  * is taskless (lazy/Break) and GuardService classifies it from the reason. A picked task is
- * remembered verbatim for the done screen. [addAsTask] is retained only so old callers compile
- * and is deliberately ignored — a typed reason is never written back as a task.
+ * remembered verbatim for the done screen; a typed reason is never written back as a task.
  */
 internal fun resolveSessionStartFields(
     taskText: String?,
     taskDisplay: String?,
-    addAsTask: Boolean = false,
     lockIn: Boolean = false,
     lazyExempt: Boolean = false,
 ): SessionStartFields {
-    // addAsTask is intentionally unused: add-as-task was removed (Q7).
     val task = NoteMutations.sessionTask(taskText)
     return SessionStartFields(
         task = task,
@@ -72,10 +69,7 @@ object GuardActions {
     internal const val EXTRA_PROMPT_ON_END = "prompt_on_end"
     internal const val EXTRA_TASK = "task"
     internal const val EXTRA_TASK_DISPLAY = "task_display"
-    // No longer written by startSession; kept only because GuardService still reads it with a
-    // default of false. The integration task owns removing that read and this constant.
-    internal const val EXTRA_ADD_AS_TASK = "add_as_task"
-    // Q13: set only for the no-tasks direct form so the future gate can skip it.
+    // Q13: set only for the no-tasks direct form so the gate can skip it.
     internal const val EXTRA_LAZY_EXEMPT = "lazy_exempt"
     const val EXTRA_SHOW_REASON_TIME = "show_prompt"
     const val EXTRA_SHOW_EXPIRY = "show_expiry"
@@ -89,8 +83,7 @@ object GuardActions {
      * nothing productive, so GuardService records it as a lazy/Break session. A picked task
      * keeps its reason plain.
      *
-     * [addAsTask] is deprecated and ignored (add-as-task was removed; callers outside this file
-     * still pass it). [lazyExempt] marks the Q13 no-tasks direct form for the future gate.
+     * [lazyExempt] marks the Q13 no-tasks direct form so the gate can skip it.
      */
     fun startSession(
         context: Context,
@@ -98,15 +91,12 @@ object GuardActions {
         minutes: Int,
         taskText: String? = null,
         taskDisplay: String? = null,
-        // Kotlin here does not allow @Deprecated on a value parameter; see the KDoc above.
-        addAsTask: Boolean = false,
         lockIn: Boolean = false,
         lazyExempt: Boolean = false,
     ) {
         val start = resolveSessionStartFields(
             taskText = taskText,
             taskDisplay = taskDisplay,
-            addAsTask = addAsTask,
             lockIn = lockIn,
             lazyExempt = lazyExempt,
         )

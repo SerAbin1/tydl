@@ -48,15 +48,13 @@ import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
 
 /**
- * Reason + time form. [onStart] receives the accepted reason, the chosen minutes, a legacy
- * add-as-task slot that is always `false` (the UI no longer lets a reason become a task), and
- * the lock-in flag. The Boolean slot is kept only because callers outside this file still use
- * the four-argument lambda; T12 removes it together with those call sites.
+ * Reason + time form. [onStart] receives the accepted reason, the chosen minutes, and
+ * the lock-in flag.
  */
 @Composable
 fun ReasonTimeScreen(
     initialReason: String = "",
-    onStart: (String, Int, Boolean, Boolean) -> Unit,
+    onStart: (String, Int, Boolean) -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
     var reasonText by remember(initialReason) { mutableStateOf(initialReason) }
@@ -167,8 +165,7 @@ fun ReasonTimeScreen(
             onClick = {
                 val chosenReason = reason ?: return@Button
                 val chosenMinutes = minutes ?: return@Button
-                // Third argument is the temporary add-as-task slot: always false now.
-                onStart(chosenReason, chosenMinutes, false, lockIn)
+                onStart(chosenReason, chosenMinutes, lockIn)
             },
             enabled = reason != null && minutes != null,
             shape = RoundedCornerShape(18.dp),

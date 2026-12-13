@@ -201,7 +201,7 @@ class DailyStatsStoreTest {
         val store = DailyStatsStore(ctx) { 4 }
         val now = at(25, 14, 30)
 
-        store.recordSessionEnd(10, at(25, 14), now)
+        store.recordSessionEnd(10, at(25, 14), lazy = false, now = now)
         store.recordExtension(5, now)
         store.recordTaskDone(now)
         store.recordUnlock(now)
@@ -236,7 +236,7 @@ class DailyStatsStoreTest {
         val store = DailyStatsStore(ctx) { 4 }
 
         // Started 25th 23:00, ended/recorded 26th noon (next Tydl day).
-        store.recordSessionEnd(10, at(25, 23), at(26, 12))
+        store.recordSessionEnd(10, at(25, 23), lazy = false, now = at(26, 12))
         store.flush()
 
         val started = store.load(day("2026-11-25"))
@@ -269,7 +269,7 @@ class DailyStatsStoreTest {
     fun `recordSessionEnd without lazy keeps productive semantics`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        store.recordSessionEnd(15, at(25, 10), now = at(25, 12))
+        store.recordSessionEnd(15, at(25, 10), lazy = false, now = at(25, 12))
         store.flush()
 
         val loaded = store.load(day("2026-11-25"))
@@ -279,7 +279,7 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `replaceObsidianStats new overload sets lazyMinutes and preserves unlocks and sleep`() {
+    fun `replaceObsidianStats sets lazyMinutes and preserves unlocks and sleep`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val date = day("2026-11-25")
@@ -311,7 +311,7 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `replaceObsidianStats old overload defaults lazyMinutes to 0`() {
+    fun `replaceObsidianStats with lazyMinutes 0 stores zero lazyMinutes`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val date = day("2026-11-25")
@@ -322,6 +322,7 @@ class DailyStatsStoreTest {
             totalMinutes = 10,
             extensionsCount = 0,
             extensionsMinutes = 0,
+            lazyMinutes = 0,
             taskDoneByHour = emptyMap(),
         )
         assertEquals(0, store.load(date).lazyMinutes)
@@ -376,7 +377,7 @@ class DailyStatsStoreTest {
         val store = DailyStatsStore(ctx) { 4 }
 
         // Session started on the 25th, recorded on the 26th: pending = 25th.
-        store.recordSessionEnd(10, at(25, 23), at(26, 12))
+        store.recordSessionEnd(10, at(25, 23), lazy = false, now = at(26, 12))
         // An unlock happening on the 26th before flush belongs to the 26th.
         store.recordUnlock(at(26, 12, 5))
         store.flush()

@@ -215,13 +215,14 @@ class MainActivity : ComponentActivity() {
                     }
 
                     fallback == GuardActions.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
-                        onStart = { reason, minutes, addAsTask, lockIn ->
+                        onStart = { reason, minutes, lockIn ->
                             GuardActions.startSession(
                                 this,
                                 reason,
                                 minutes,
-                                addAsTask = addAsTask,
                                 lockIn = lockIn,
+                                // No overlay/task context in this fallback (Q13): exempt.
+                                lazyExempt = true,
                             )
                             fallback = null
                             refresh()

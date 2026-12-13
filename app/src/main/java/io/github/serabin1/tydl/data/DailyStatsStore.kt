@@ -51,15 +51,6 @@ class DailyStatsStore(
         }
     }
 
-    /** Records a productive session end; see [recordSessionEnd] with [lazy] = false. */
-    fun recordSessionEnd(
-        actualMinutes: Int,
-        sessionStartedAt: Long,
-        now: Long = System.currentTimeMillis(),
-    ) {
-        recordSessionEnd(actualMinutes, sessionStartedAt, lazy = false, now = now)
-    }
-
     /** Records that an extension was applied today. */
     fun recordExtension(minutes: Int, now: Long = System.currentTimeMillis()) {
         val stats = pendingStats ?: loadToday(now)
@@ -70,31 +61,6 @@ class DailyStatsStore(
     fun recordTaskDone(now: Long = System.currentTimeMillis()) {
         val stats = pendingStats ?: loadToday(now)
         pendingStats = stats.withTaskDone().withTaskDoneAtHour(nowToHour(now))
-    }
-
-    /**
-     * Replaces Obsidian-owned stats for [date], preserving Tydl-owned fields (unlocks, sleep).
-     * Used by Obsidian statistics reconciliation.
-     */
-    fun replaceObsidianStats(
-        date: DayKey,
-        tasksDone: Int,
-        sessions: Int,
-        totalMinutes: Int,
-        extensionsCount: Int,
-        extensionsMinutes: Int,
-        taskDoneByHour: Map<Int, Int>,
-    ) {
-        replaceObsidianStats(
-            date = date,
-            tasksDone = tasksDone,
-            sessions = sessions,
-            totalMinutes = totalMinutes,
-            extensionsCount = extensionsCount,
-            extensionsMinutes = extensionsMinutes,
-            lazyMinutes = 0,
-            taskDoneByHour = taskDoneByHour,
-        )
     }
 
     /**

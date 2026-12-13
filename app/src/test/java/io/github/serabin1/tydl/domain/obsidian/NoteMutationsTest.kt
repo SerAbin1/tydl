@@ -188,10 +188,7 @@ class NoteMutationsTest {
 
     @Test
     fun `a typed reason with no picked task has no session task`() {
-        val reason = "  Call the dentist\n tomorrow  morning "
-
         assertNull(NoteMutations.sessionTask(null))
-        assertNull(NoteMutations.sessionTask(null, reason, addAsTask = true))
     }
 
     @Test
@@ -202,17 +199,11 @@ class NoteMutationsTest {
             picked,
             NoteMutations.sessionTask(picked),
         )
-        assertEquals(
-            picked,
-            NoteMutations.sessionTask(picked, "Write the design doc", addAsTask = true),
-        )
     }
 
     @Test
     fun `a plain or blank reason has no session task`() {
         assertNull(NoteMutations.sessionTask(null))
-        assertNull(NoteMutations.sessionTask(null, "Call the dentist", addAsTask = true))
-        assertNull(NoteMutations.sessionTask(null, "   ", addAsTask = true))
     }
 
     @Test
@@ -231,15 +222,6 @@ class NoteMutationsTest {
             NoteMutations.sessionReason(
                 picked = null,
                 reason = "  Call the dentist\n tomorrow  morning ",
-            ),
-        )
-        // addAsTask is ignored: a typed reason with no picked task is always a break.
-        assertEquals(
-            "Break: Call the dentist tomorrow morning",
-            NoteMutations.sessionReason(
-                picked = null,
-                reason = "  Call the dentist\n tomorrow  morning ",
-                addAsTask = true,
             ),
         )
     }
@@ -325,15 +307,6 @@ class NoteMutationsTest {
             "Write the design doc",
             NoteMutations.sessionReason(picked = "[[Tydl]]: Write the design doc", reason = "Write the design doc"),
         )
-        // addAsTask is ignored: a picked task keeps the plain reason.
-        assertEquals(
-            "Write the design doc",
-            NoteMutations.sessionReason(
-                picked = "[[Tydl]]: Write the design doc",
-                reason = "Write the design doc",
-                addAsTask = true,
-            ),
-        )
     }
 
     @Test
@@ -345,10 +318,6 @@ class NoteMutationsTest {
         assertEquals(
             "break: rest",
             NoteMutations.sessionReason(picked = null, reason = "break: rest"),
-        )
-        assertEquals(
-            "Break: rest",
-            NoteMutations.sessionReason(picked = null, reason = "Break: rest", addAsTask = true),
         )
     }
 

@@ -57,7 +57,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val UNLOCK_DEBOUNCE_MS = 1_500L
@@ -239,34 +238,59 @@ class GuardService : Service() {
                 val enteredReason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
                 val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
                 val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
-                // startSession only sets this flag for a typed reason, never for a picked task,
-                // so the reason cannot be written back as a duplicate. Unlike before it does not
-                // depend on taskText: a reason saved as a task is also the task this session
-                // remembers so it can be checked off when done.
-                val addAsTask = command.getBooleanExtra(GuardActions.EXTRA_ADD_AS_TASK, false)
                 val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
-                val sessionReason = NoteMutations.sessionReason(taskText, enteredReason, addAsTask)
-                    .ifBlank { "Break: Unspecified" }
-                handle(
-                    GuardEvent.Start(
-                        reason = sessionReason,
-                        minutes = minutes,
-                        now = now(),
-                        task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
-                        lockIn = lockIn,
-                    ),
-                )
-                // The session header is written up front: matching it later to the nth checked
-                // task breaks when sessions overlap or tasks are checked off in another order.
-                state.session?.let { appendSessionStarted(it.startedAt, it.reason) }
-                // A reason marked in R&T becomes a backlog task in today's note. The note write
-                // is off the main thread and never blocks or cancels the session. It shares the
-                // reflection write's lock so the two read-modify-writes cannot clobber each other.
-                if (addAsTask && enteredReason.isNotBlank()) {
-                    scope.launch(Dispatchers.IO) {
-                        val saved = noteWriter.mutex.withLock { vault.addTask(enteredReason) }
-                        TydlLog.i(LogTag.TASKS, "reason saved as task=$saved")
+                val lazyExempt = command.getBooleanExtra(GuardActions.EXTRA_LAZY_EXEMPT, false)
+                // Lazy means no resolved task text; productive (task) sessions are never gated.
+                val lazy = taskText == null
+                val settings = settingsStore.load()
+                val requestedMinutes =
+                    minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+                // The gate only applies when daily stats are enabled: stats are the ledger
+                // lazy time is earned/spent against, and with them off no earning is recorded.
+                val remainingMinutes = if (
+                    lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt
+                ) {
+                    val today = dailyStatsStore.loadToday()
+                    LazyTime.remainingMinutes(
+                        today.totalMinutes,
+                        today.lazyMinutes,
+                        settings.lazyTimeRatioPercent,
+                    )
+                } else {
+                    null
+                }
+                if (
+                    remainingMinutes != null &&
+                    !LazyTime.canAfford(remainingMinutes, requestedMinutes)
+                ) {
+                    TydlLog.i(
+                        LogTag.SESSION,
+                        "lazy start refused remaining=$remainingMinutes requested=$requestedMinutes",
+                    )
+                    if (Settings.canDrawOverlays(this)) {
+                        showReasonTime()
+                    } else {
+                        notifyAlert(
+                            title = "Not enough lazy time",
+                            text = "Lazy time left: $remainingMinutes min. Earn more with a task session.",
+                            extra = GuardActions.EXTRA_SHOW_REASON_TIME,
+                        )
                     }
+                } else {
+                    val sessionReason = NoteMutations.sessionReason(taskText, enteredReason)
+                        .ifBlank { "Break: Unspecified" }
+                    handle(
+                        GuardEvent.Start(
+                            reason = sessionReason,
+                            minutes = minutes,
+                            now = now(),
+                            task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
+                            lockIn = lockIn,
+                        ),
+                    )
+                    // The session header is written up front: matching it later to the nth checked
+                    // task breaks when sessions overlap or tasks are checked off in another order.
+                    state.session?.let { appendSessionStarted(it.startedAt, it.reason) }
                 }
             }
 
@@ -622,17 +646,16 @@ class GuardService : Service() {
 
             is OverlayScreen.ReasonTime -> ReasonTimeScreen(
                 initialReason = screen.initialReason,
-                onStart = { reason, minutes, addAsTask, lockIn ->
+                onStart = { reason, minutes, lockIn ->
                     overlays.dismissIf { it is OverlayScreen.ReasonTime }
                     val task = screen.task
                     GuardActions.startSession(
                         this@GuardService,
                         reason,
                         minutes,
-                        task?.text,
-                        task?.let { TaskDisplay.display(it) },
-                        addAsTask,
-                        lockIn,
+                        taskText = task?.text,
+                        taskDisplay = task?.let { TaskDisplay.display(it) },
+                        lockIn = lockIn,
                         lazyExempt = screen.task == null && !screen.showBack,
                     )
                     pendingTask = null
@@ -722,6 +745,36 @@ class GuardService : Service() {
      * today's REFLECTION slot, naming the starting reason so the bullet stands on its own.
      */
     private fun extendSession(reason: String, minutes: Int) {
+        val live = state.session
+        val settings = settingsStore.load()
+        // Lazy (Break) extensions are gated against the day's remaining lazy time, reserving
+        // the running session's elapsed minutes. Only when daily stats are enabled: stats
+        // are the ledger (see ACTION_START). Productive sessions are never gated.
+        if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
+            val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+            val elapsedMinutes = live.elapsedMinutes(now())
+            val today = dailyStatsStore.loadToday()
+            if (
+                !LazyTime.canAffordExtension(
+                    productiveMinutes = today.totalMinutes,
+                    lazyMinutes = today.lazyMinutes,
+                    ratioPercent = settings.lazyTimeRatioPercent,
+                    elapsedMinutes = elapsedMinutes,
+                    extensionMinutes = safeMinutes,
+                )
+            ) {
+                val remaining = LazyTime.remainingMinutes(
+                    today.totalMinutes,
+                    today.lazyMinutes,
+                    settings.lazyTimeRatioPercent,
+                )
+                TydlLog.i(
+                    LogTag.SESSION,
+                    "lazy extension refused remaining=$remaining elapsed=$elapsedMinutes requested=$safeMinutes",
+                )
+                return
+            }
+        }
         noteWriter.extendSession(
             reason = reason,
             minutes = minutes,

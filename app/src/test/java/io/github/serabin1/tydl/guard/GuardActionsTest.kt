@@ -33,23 +33,6 @@ class GuardActionsTest {
     }
 
     @Test
-    fun `the deprecated addAsTask flag is ignored for typed reasons and picked tasks`() {
-        for (taskText in listOf(null, "Write the design doc")) {
-            val ignored = resolveSessionStartFields(
-                taskText = taskText,
-                taskDisplay = null,
-                addAsTask = false,
-            )
-            val requested = resolveSessionStartFields(
-                taskText = taskText,
-                taskDisplay = null,
-                addAsTask = true,
-            )
-            assertEquals(ignored, requested)
-        }
-    }
-
-    @Test
     fun `lockIn and lazyExempt pass through independently`() {
         val exempt = resolveSessionStartFields(
             taskText = null,

@@ -31,20 +31,6 @@ fun sessionReason(picked: String?, reason: String): String {
 }
 
 /**
- * Backwards-compatible overload of [sessionTask]: ignores [reason] and [addAsTask] and
- * delegates to the simplified form. Kept so existing callers (GuardService/GuardActions)
- * compile until the integration task migrates and removes them.
- */
-fun sessionTask(picked: String?, reason: String, addAsTask: Boolean): String? = sessionTask(picked)
-
-/**
- * Backwards-compatible overload of [sessionReason]: ignores [addAsTask] and delegates to
- * the simplified form.
- */
-fun sessionReason(picked: String?, reason: String, addAsTask: Boolean): String =
-    sessionReason(picked, reason)
-
-/**
  * Adds one new task to the CARRY-OVER (backlog) slot: the sentence becomes an unchecked
  * line in today's note.
  *
