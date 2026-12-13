@@ -131,6 +131,21 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `extending a lock-in session re-shows the lock-in timer`() {
+        val expired = deadline(started(minutes = 5, lockIn = true), t0 + 5 * minute).state
+
+        val step = GuardEngine.reduce(
+            expired,
+            GuardEvent.Extend(t0 + 5 * minute, reason = "still writing the notes"),
+        )
+
+        assertEquals(GuardEffect.ShowLockInTimer, step.effect)
+        val session = step.state.session
+        assertEquals(true, session!!.lockIn)
+        assertEquals(t0 + 10 * minute, session.endsAt)
+    }
+
+    @Test
     fun `extending without a reason is ignored`() {
         val expired = deadline(started(), t0 + 5 * minute).state
 

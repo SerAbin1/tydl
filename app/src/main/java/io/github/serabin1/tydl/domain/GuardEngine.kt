@@ -68,7 +68,7 @@ sealed interface GuardEffect {
     data object ShowReasonTime : GuardEffect
     data object ShowExpiry : GuardEffect
     data object ShowDone : GuardEffect
-    /** A lock-in session started: the shell shows the timer overlay instead of the usual flow. */
+    /** A lock-in session started or was extended: the shell shows its timer overlay. */
     data object ShowLockInTimer : GuardEffect
 }
 
@@ -154,7 +154,9 @@ object GuardEngine {
                     state.copy(
                         session = session.extend(event.now, safeMinutes),
                     ),
-                    GuardEffect.None,
+                    // A lock-in session's interface is its timer overlay (dismissed when the
+                    // expiry showed), so extending one brings the timer back to the new end.
+                    if (session.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
                 )
             } else {
                 GuardStep(state, GuardEffect.None)

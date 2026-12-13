@@ -906,9 +906,11 @@ class GuardService : Service() {
     private fun dismissLockIn() = overlays.dismissIf { it is OverlayScreen.LockIn }
 
     private fun notifyGuard() {
-        // Lock-in sessions mute notifications: the timer overlay is the interface, so neither the
-        // ongoing guard notice nor alerts interrupt the countdown.
-        if (state.session?.lockIn == true) return
+        // Always posted, even for lock-in sessions: this notice is silent, low-importance and
+        // only-alert-once, so updating its (static) text never interrupts the countdown — but
+        // skipping it leaves the shade showing a stale "Tydl is guarding" for the whole session
+        // (and after an extension, when the timer overlay is gone). Alerts stay muted for
+        // lock-in (see notifyAlert), since those actually interrupt.
         getSystemService(android.app.NotificationManager::class.java)
             .notify(GuardNotifications.ID_GUARD, GuardNotifications.guard(this, state))
     }
