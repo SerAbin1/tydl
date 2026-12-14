@@ -418,12 +418,6 @@ class MainActivity : ComponentActivity() {
         if (old.rolloverHour != new.rolloverHour) {
             TydlLog.i(LogTag.SETTINGS, "rollover hour = ${new.rolloverHour}")
         }
-        if (old.taskGate != new.taskGate) {
-            TydlLog.i(LogTag.SETTINGS, "task gate = ${new.taskGate}")
-        }
-        if (old.randomButtonEnabled != new.randomButtonEnabled) {
-            TydlLog.i(LogTag.SETTINGS, "random button = ${new.randomButtonEnabled}")
-        }
         if (old.dailyStatsRetentionDays != new.dailyStatsRetentionDays) {
             TydlLog.i(LogTag.SETTINGS, "daily stats retention = ${new.dailyStatsRetentionDays?.toString() ?: "off"}")
         }

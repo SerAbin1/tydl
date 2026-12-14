@@ -20,7 +20,6 @@ import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.PickedTask
-import io.github.serabin1.tydl.domain.PromptAction
 import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.PromptPlanner
 import io.github.serabin1.tydl.domain.PromptScreen
@@ -36,7 +35,6 @@ import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
-import io.github.serabin1.tydl.domain.obsidian.TaskSuggestions
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
@@ -58,6 +56,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val UNLOCK_DEBOUNCE_MS = 1_500L
@@ -95,11 +94,9 @@ class GuardService : Service() {
         }
     }
 
-    /** Tasks picked from the vault for the current prompt, if the vault is configured. */
+    /** Every unchecked task in today's note, shown on the prompt for the current prompt. */
     private var suggestedTasks: List<Task> = emptyList()
 
-    /** Unchecked routine and backlog tasks the Random button shuffles, filled with the note read. */
-    private var randomPool: List<Task> = emptyList()
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
@@ -479,15 +476,10 @@ class GuardService : Service() {
                     val todayName = vault.todayFileName()
                     val content = vault.readNote(todayName)
                     val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
-                    suggestedTasks = loadSuggestedTasks(snapshot)
+                    suggestedTasks = loadPendingTasks(snapshot)
                 }
-                val hasPendingTask = pendingTask != null
-                val hasSuggestions = suggestedTasks.isNotEmpty()
                 withContext(Dispatchers.Main) {
-                    when (PromptPlanner.screen(
-                        hasPendingTask = hasPendingTask,
-                        hasSuggestions = hasSuggestions,
-                    )) {
+                    when (PromptPlanner.screen(hasPendingTask = pendingTask != null)) {
                         PromptScreen.Tasks -> showTasks(suggestedTasks)
                         PromptScreen.ReasonTime -> showReasonTimeForm()
                     }
@@ -518,32 +510,16 @@ class GuardService : Service() {
         }
     }
 
-    private fun loadSuggestedTasks(snapshot: RolloverSnapshot): List<Task> {
-        randomPool = emptyList()
+    private fun loadPendingTasks(snapshot: RolloverSnapshot): List<Task> {
         val content = snapshot.content ?: run {
             TydlLog.i(LogTag.TASKS, "no today note (result=${snapshot.result})")
             return emptyList()
         }
         val today = snapshot.fileName ?: ""
         val note = ObsidianNotes.parse(content, today)
-        val settings = settingsStore.load()
-        // The random pool only matters when the Random button is on; build it then.
-        randomPool = if (settings.randomButtonEnabled) TaskSuggestions.randomCandidates(note) else emptyList()
-        val gate = vault.taskGate()
-        val base = TaskSuggestions.suggestions(note, gate)
-        val shown = base.map { it.text }.toSet()
-        val candidates = note.carryOverTasks.filter { !it.checked && it.text !in shown }
-        val randomIndex = if (candidates.isNotEmpty()) java.util.Random().nextInt(candidates.size) else null
-        val suggestions = TaskSuggestions.suggestionsWithRandom(
-            note,
-            gate,
-            randomCandidateIndex = randomIndex,
-        )
-        TydlLog.i(
-            LogTag.TASKS,
-            "${suggestions.size} suggestions from $today gate=${vault.taskGate()}",
-        )
-        return suggestions
+        val tasks = note.pendingTasks
+        TydlLog.i(LogTag.TASKS, "${tasks.size} tasks from $today")
+        return tasks
     }
 
     private fun templateQuoteOrDefault(): String {
@@ -572,11 +548,31 @@ class GuardService : Service() {
         TydlLog.i(LogTag.SESSION, "just 1 min requested")
     }
 
-    /** The prompt session is over: its loaded suggestions and picked task are gone. */
+    /** The prompt session is over: its loaded tasks and picked task are gone. */
     private fun clearPrompt() {
         suggestedTasks = emptyList()
-        randomPool = emptyList()
         pendingTask = null
+    }
+
+    /**
+     * Writes the new task into today's backlog (serialized with the other note writes), then
+     * reloads the prompt's task list while the tasks screen is still showing.
+     */
+    private fun addTaskFromPrompt(text: String) {
+        scope.launch(Dispatchers.IO) {
+            val added = noteWriter.mutex.withLock { vault.addTask(text) }
+            TydlLog.i(LogTag.TASKS, "task added=$added")
+            val todayName = vault.todayFileName()
+            val content = vault.readNote(todayName)
+            val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
+            val tasks = loadPendingTasks(snapshot)
+            withContext(Dispatchers.Main) {
+                if (overlays.isShowing { it is OverlayScreen.Tasks }) {
+                    suggestedTasks = tasks
+                    showTasks(tasks)
+                }
+            }
+        }
     }
 
     private fun showTasks(tasks: List<Task>) {
@@ -584,7 +580,6 @@ class GuardService : Service() {
         suggestedTasks = tasks
         val actions = PromptActions.build(
             tasks = tasks,
-            randomEnabled = settings.randomButtonEnabled,
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
@@ -622,16 +617,8 @@ class GuardService : Service() {
                 actions = screen.actions,
                 lazyRemainingMinutes = screen.lazyRemainingMinutes,
                 lazySignedRemainingMinutes = screen.lazySignedRemainingMinutes,
-                onRandom = if (screen.actions.any { it is PromptAction.RandomAction }) {
-                    {
-                        suggestedTasks = TaskSuggestions.randomTasks(
-                            randomPool,
-                            seed = java.util.Random().nextLong(),
-                        )
-                        showTasks(suggestedTasks)
-                    }
-                } else null,
                 onTask = ::pickTask,
+                onAddTask = ::addTaskFromPrompt,
                 onLazy = { minutes, reason ->
                     overlays.dismissIf { it is OverlayScreen.Tasks }
                     GuardActions.startSession(

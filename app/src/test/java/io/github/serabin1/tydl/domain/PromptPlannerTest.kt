@@ -18,34 +18,18 @@ class PromptPlannerTest {
     }
 
     @Test
-    fun `a picked task wins over suggestions`() {
+    fun `a picked task opens the reason form`() {
         assertEquals(
             PromptScreen.ReasonTime,
-            PromptPlanner.screen(hasPendingTask = true, hasSuggestions = true),
+            PromptPlanner.screen(hasPendingTask = true),
         )
     }
 
     @Test
-    fun `a picked task with no suggestions still opens the form`() {
-        assertEquals(
-            PromptScreen.ReasonTime,
-            PromptPlanner.screen(hasPendingTask = true, hasSuggestions = false),
-        )
-    }
-
-    @Test
-    fun `suggestions without a picked task open the tasks list`() {
+    fun `no picked task opens the tasks list even with no tasks`() {
         assertEquals(
             PromptScreen.Tasks,
-            PromptPlanner.screen(hasPendingTask = false, hasSuggestions = true),
-        )
-    }
-
-    @Test
-    fun `nothing suggested opens the reason form`() {
-        assertEquals(
-            PromptScreen.ReasonTime,
-            PromptPlanner.screen(hasPendingTask = false, hasSuggestions = false),
+            PromptPlanner.screen(hasPendingTask = false),
         )
     }
 }

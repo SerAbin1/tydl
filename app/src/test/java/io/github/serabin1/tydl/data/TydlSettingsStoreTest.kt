@@ -1,6 +1,5 @@
 package io.github.serabin1.tydl.data
 
-import io.github.serabin1.tydl.domain.obsidian.TaskGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,8 +31,6 @@ class TydlSettingsStoreTest {
             filenameFormat = "YYYY-MM-DD",
             templateUri = "content://template",
             rolloverHour = 2,
-            taskGate = TaskGate.MIXED,
-            randomButtonEnabled = true,
             awayModeEnabled = true,
             homeLatitude = 12.34,
             homeLongitude = -56.78,
@@ -63,15 +60,6 @@ class TydlSettingsStoreTest {
         store.save(TydlSettings(dailyStatsRetentionDays = null))
 
         assertNull(store.load().dailyStatsRetentionDays)
-    }
-
-    @Test
-    fun `an unknown stored task gate falls back to the default`() {
-        val ctx = FakeContext()
-        prefs(ctx).edit().putString("task_gate", "NOPE").apply()
-        val store = TydlSettingsStore(ctx)
-
-        assertEquals(TydlSettings.DEFAULT_TASK_GATE, store.load().taskGate)
     }
 
     @Test

@@ -67,22 +67,50 @@ class ObsidianNotesTest {
     }
 
     @Test
-    fun `pending routine tasks are the unchecked ones`() {
+    fun `pending tasks are all unchecked routine then backlog tasks in note order`() {
         val content = """
             Today, 22-11-2026
 
-            - [ ] Write the design doc
-            - [x] Polish the settings screen
+            - [ ] Routine one
+            - [x] Routine done
+            - [ ] Routine two
+
+            ---
+
+            - [ ] Backlog one
+            - [x] Backlog done
+            - [ ] Backlog two
 
             ---
 
             -
-
             > [!quote] Consistency Before Greatness
             """.trimIndent()
         val note = ObsidianNotes.parse(content, "22-11-2026.md")
 
-        assertEquals(listOf("Write the design doc"), ObsidianNotes.pendingRoutineTasks(content).map { it.text })
+        assertEquals(
+            listOf("Routine one", "Routine two", "Backlog one", "Backlog two"),
+            note.pendingTasks.map { it.text },
+        )
+    }
+
+    @Test
+    fun `pending tasks is empty when everything is checked`() {
+        val content = """
+            Today, 22-11-2026
+
+            - [x] Routine done
+
+            ---
+
+            - [x] Backlog done
+
+            ---
+
+            -
+            """.trimIndent()
+
+        assertTrue(ObsidianNotes.parse(content, "22-11-2026.md").pendingTasks.isEmpty())
     }
 
     @Test

@@ -1,8 +1,8 @@
 package io.github.serabin1.tydl.domain
 
+import io.github.serabin1.tydl.domain.PromptAction.AddTaskAction
 import io.github.serabin1.tydl.domain.PromptAction.JustAMinuteAction
 import io.github.serabin1.tydl.domain.PromptAction.LazyAction
-import io.github.serabin1.tydl.domain.PromptAction.RandomAction
 import io.github.serabin1.tydl.domain.PromptAction.TaskAction
 import io.github.serabin1.tydl.domain.obsidian.Task
 import org.junit.Assert.assertEquals
@@ -16,53 +16,72 @@ class PromptActionsTest {
         Task("task one", checked = false),
         Task("task two", checked = false),
         Task("task three", checked = false),
+        Task("task four", checked = false),
     )
 
     @Test
-    fun `build contains every action exactly once`() {
-        val actions = PromptActions.build(tasks, randomEnabled = true, lazyEnabled = true, seed = 42L)
+    fun `build contains every task in note order and each special action once`() {
+        val actions = PromptActions.build(tasks, lazyEnabled = true, seed = 42L)
 
-        assertEquals(6, actions.size)
-        assertEquals(tasks.map { TaskAction(it) }.toSet(), actions.filterIsInstance<TaskAction>().toSet())
-        assertEquals(1, actions.count { it == RandomAction })
+        assertEquals(7, actions.size)
+        assertEquals(tasks.map { TaskAction(it) }, actions.filterIsInstance<TaskAction>())
         assertEquals(1, actions.count { it == LazyAction })
+        assertEquals(1, actions.count { it == AddTaskAction })
         assertEquals(1, actions.count { it == JustAMinuteAction })
     }
 
     @Test
-    fun `build omits Random and Lazy when disabled`() {
-        val actions = PromptActions.build(tasks, randomEnabled = false, lazyEnabled = false, seed = 42L)
+    fun `build omits Lazy when disabled`() {
+        val actions = PromptActions.build(tasks, lazyEnabled = false, seed = 42L)
 
-        assertEquals(4, actions.size)
-        assertFalse(actions.contains(RandomAction))
+        assertEquals(6, actions.size)
         assertFalse(actions.contains(LazyAction))
+        assertTrue(actions.contains(AddTaskAction))
         assertTrue(actions.contains(JustAMinuteAction))
     }
 
     @Test
     fun `build is deterministic for a seed`() {
-        val first = PromptActions.build(tasks, randomEnabled = true, lazyEnabled = true, seed = 7L)
-        val second = PromptActions.build(tasks, randomEnabled = true, lazyEnabled = true, seed = 7L)
+        val first = PromptActions.build(tasks, lazyEnabled = true, seed = 7L)
+        val second = PromptActions.build(tasks, lazyEnabled = true, seed = 7L)
 
         assertEquals(first, second)
     }
 
     @Test
-    fun `just one minute position varies across seeds`() {
+    fun `special positions vary across seeds`() {
         val positions = (0L until 50L).map { seed ->
-            PromptActions.build(tasks, randomEnabled = true, lazyEnabled = true, seed = seed)
-                .indexOf(JustAMinuteAction)
+            val actions = PromptActions.build(tasks, lazyEnabled = true, seed = seed)
+            Triple(
+                actions.indexOf(LazyAction),
+                actions.indexOf(AddTaskAction),
+                actions.indexOf(JustAMinuteAction),
+            )
         }
 
         assertTrue("expected varied positions, got $positions", positions.toSet().size > 1)
         assertEquals(50, positions.size)
-        assertTrue(positions.all { it in 0..5 })
+        assertTrue(positions.all { (lazy, add, minute) ->
+            listOf(lazy, add, minute).all { it in 0..6 }
+        })
     }
 
     @Test
-    fun `build with no tasks still offers the non-task actions`() {
-        val actions = PromptActions.build(emptyList(), randomEnabled = true, lazyEnabled = true, seed = 1L)
+    fun `tasks never reorder relative to each other`() {
+        (0L until 50L).forEach { seed ->
+            val actions = PromptActions.build(tasks, lazyEnabled = true, seed = seed)
+            assertEquals(tasks.map { TaskAction(it) }, actions.filterIsInstance<TaskAction>())
+        }
+    }
 
-        assertEquals(listOf(RandomAction, LazyAction, JustAMinuteAction).toSet(), actions.toSet())
+    @Test
+    fun `build with no tasks still offers the special actions`() {
+        val actions = PromptActions.build(emptyList(), lazyEnabled = true, seed = 1L)
+
+        assertEquals(
+            listOf(AddTaskAction, LazyAction, JustAMinuteAction).toSet(),
+            actions.toSet(),
+        )
+        assertEquals(3, actions.size)
     }
 }

@@ -90,8 +90,6 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     /** The user-configured daily-note filename pattern, e.g. DD-MM-YYYY. */
     override fun filenameFormat(): String = settings.filenameFormat
 
-    fun taskGate(): io.github.serabin1.tydl.domain.obsidian.TaskGate = settings.taskGate
-
     override fun listNoteNames(): List<String> {
         val tree = vaultTree() ?: return emptyList()
         return tree.listFiles().mapNotNull { if (!it.isDirectory) it.name else null }

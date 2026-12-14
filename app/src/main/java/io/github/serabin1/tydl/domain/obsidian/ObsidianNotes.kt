@@ -19,11 +19,7 @@ data class Task(
  */
 enum class ObsidianSection { ROUTINE, BACKLOG, REFLECTION }
 
-/** How the intent screen picks suggested tasks. */
-enum class TaskGate { HARD, SOFT, MIXED }
-
-/**
- * The slices of a daily note Tydl reads and writes: the routine tasks, the carried backlog
+/** The slices of a daily note Tydl reads and writes: the routine tasks, the carried backlog
  * tasks, and the reflection. Pure: no Android, no filesystem.
  */
 data class ObsidianNote(
@@ -32,9 +28,9 @@ data class ObsidianNote(
     val carryOverTasks: List<Task>,
     val reflection: String?,
 ) {
-    /** Unchecked routine tasks still pending — the routine-first gate reads from here. */
-    val pendingRoutineTasks: List<Task>
-        get() = routineTasks.filter { !it.checked }
+    /** Every unchecked task in the note: routine section then backlog section, note order. */
+    val pendingTasks: List<Task>
+        get() = (routineTasks + carryOverTasks).filter { !it.checked }
 }
 
 /**
@@ -83,9 +79,6 @@ fun parse(content: String, filename: String = ""): ObsidianNote {
         reflection = reflectionText.ifBlank { null },
     )
 }
-
-/** Unchecked routine tasks still pending. */
-fun pendingRoutineTasks(content: String): List<Task> = parse(content).pendingRoutineTasks
 
 /** Unchecked backlog tasks waiting in the carry-over slot. */
 fun carryOverTasks(content: String): List<Task> =

@@ -3,42 +3,46 @@ package io.github.serabin1.tydl.domain
 import io.github.serabin1.tydl.domain.obsidian.Task
 
 /**
- * One button on the unlock prompt. The prompt is a single continuous list of these —
- * tasks, Random, Lazy and Just 1 min have no fixed sections or positions.
+ * One button on the unlock prompt. Task buttons keep the note's own order; the special
+ * actions (Lazy, Add task, Just 1 min) are inserted at random positions among them.
  */
 sealed interface PromptAction {
 
-    /** A suggested task button; tapping it opens the reason/time form for [task]. */
+    /** A task button; tapping it opens the reason/time form for [task]. */
     data class TaskAction(val task: Task) : PromptAction
-
-    /** Reshuffles the task set (Random button); present only when enabled in settings. */
-    data object RandomAction : PromptAction
 
     /** Spends earned lazy time on a taskless Break session; present only when lazy time is enabled. */
     data object LazyAction : PromptAction
+
+    /** Opens the popup that writes a new task into today's backlog. */
+    data object AddTaskAction : PromptAction
 
     /** The 1-minute escape hatch; always present, never counted in stats. */
     data object JustAMinuteAction : PromptAction
 }
 
 /**
- * Builds the prompt's button list in a fully shuffled order (seed supplied by the shell,
- * cf. `TaskSuggestions.randomTasks`). Everything shuffles together — gate order no longer
- * implies position, so Just 1 min cannot be hit from muscle memory.
+ * Builds the prompt's button list: [tasks] in the given (Obsidian) order with the special
+ * actions inserted at random positions, seeded by the shell. The tasks themselves never
+ * reorder, so their positions stay familiar, while Just 1 min has no fixed spot.
  */
 object PromptActions {
 
     fun build(
         tasks: List<Task>,
-        randomEnabled: Boolean,
         lazyEnabled: Boolean,
         seed: Long,
     ): List<PromptAction> {
-        val actions = mutableListOf<PromptAction>()
-        tasks.forEach { actions += PromptAction.TaskAction(it) }
-        if (randomEnabled) actions += PromptAction.RandomAction
-        if (lazyEnabled) actions += PromptAction.LazyAction
-        actions += PromptAction.JustAMinuteAction
-        return actions.shuffled(kotlin.random.Random(seed))
+        val random = kotlin.random.Random(seed)
+        val specials = buildList {
+            if (lazyEnabled) add(PromptAction.LazyAction)
+            add(PromptAction.AddTaskAction)
+            add(PromptAction.JustAMinuteAction)
+        }.shuffled(random)
+        val actions: MutableList<PromptAction> = tasks.map { PromptAction.TaskAction(it) }.toMutableList()
+        specials.forEach { special ->
+            actions.add(random.nextInt(actions.size + 1), special)
+        }
+        return actions
     }
 }

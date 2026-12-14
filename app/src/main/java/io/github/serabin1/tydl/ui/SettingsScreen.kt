@@ -4,7 +4,6 @@ import android.os.Build
 import android.provider.Settings
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.Streak
-import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
@@ -85,7 +83,6 @@ fun SettingsScreen(
         Text("SETTINGS", style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp, color = Tide)
         Spacer(Modifier.height(24.dp))
         ObsidianSection(settings, onPickVault, onPickTemplate, onAddTile, onSettingsChange)
-        TaskGateSection(settings, onSettingsChange)
         BehaviourSection(settings, onSettingsChange)
         ProductivitySection(settings, onSettingsChange, onOpenQuotes)
         HabitInsightsSection(settings, onSettingsChange)
@@ -158,39 +155,6 @@ private fun ObsidianSection(
         )
         Spacer(Modifier.height(16.dp))
     }
-}
-
-@Composable
-private fun TaskGateSection(
-    settings: TydlSettings,
-    onSettingsChange: (TydlSettings) -> Unit,
-) {
-    Text("TASK GATE", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
-    Spacer(Modifier.height(8.dp))
-    io.github.serabin1.tydl.domain.obsidian.TaskGate.entries.forEach { gate ->
-        val selected = settings.taskGate == gate
-        OutlinedButton(
-            onClick = { onSettingsChange(settings.copy(taskGate = gate)) },
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, if (selected) Tide else Edge),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        ) {
-            val label = when (gate) {
-                io.github.serabin1.tydl.domain.obsidian.TaskGate.HARD -> "Hard — routine mandatory"
-                io.github.serabin1.tydl.domain.obsidian.TaskGate.SOFT -> "Soft — backlog only"
-                io.github.serabin1.tydl.domain.obsidian.TaskGate.MIXED -> "Mixed — 1 routine, 2 backlog"
-            }
-            Text(label, color = if (selected) Tide else Mist)
-        }
-    }
-
-    Spacer(Modifier.height(8.dp))
-    SettingsToggleRow(
-        title = "Random button",
-        subtitle = "Shuffle the four tasks on the R&T screen",
-        checked = settings.randomButtonEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(randomButtonEnabled = it)) },
-    )
 }
 
 @Composable
