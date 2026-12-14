@@ -4,7 +4,7 @@ import io.github.serabin1.tydl.domain.obsidian.Task
 
 /**
  * One button on the unlock prompt. The prompt is a single continuous list of these —
- * tasks, Random, Lazy and Just 2 mins have no fixed sections or positions.
+ * tasks, Random, Lazy and Just 1 min have no fixed sections or positions.
  */
 sealed interface PromptAction {
 
@@ -17,14 +17,14 @@ sealed interface PromptAction {
     /** Spends earned lazy time on a taskless Break session; present only when lazy time is enabled. */
     data object LazyAction : PromptAction
 
-    /** The 2-minute escape hatch; always present, never counted in stats. */
-    data object JustTwoMinutesAction : PromptAction
+    /** The 1-minute escape hatch; always present, never counted in stats. */
+    data object JustAMinuteAction : PromptAction
 }
 
 /**
  * Builds the prompt's button list in a fully shuffled order (seed supplied by the shell,
  * cf. `TaskSuggestions.randomTasks`). Everything shuffles together — gate order no longer
- * implies position, so Just 2 mins cannot be hit from muscle memory.
+ * implies position, so Just 1 min cannot be hit from muscle memory.
  */
 object PromptActions {
 
@@ -38,7 +38,7 @@ object PromptActions {
         tasks.forEach { actions += PromptAction.TaskAction(it) }
         if (randomEnabled) actions += PromptAction.RandomAction
         if (lazyEnabled) actions += PromptAction.LazyAction
-        actions += PromptAction.JustTwoMinutesAction
+        actions += PromptAction.JustAMinuteAction
         return actions.shuffled(kotlin.random.Random(seed))
     }
 }

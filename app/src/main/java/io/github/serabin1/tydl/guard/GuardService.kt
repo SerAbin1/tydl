@@ -564,12 +564,12 @@ class GuardService : Service() {
         showReasonTimeForm()
     }
 
-    private fun justTwoMinutes() {
+    private fun justAMinute() {
         clearPrompt()
         dismissReasonTime()
         dismissTasks()
         GuardActions.quickPause(this@GuardService)
-        TydlLog.i(LogTag.SESSION, "just 2 mins requested")
+        TydlLog.i(LogTag.SESSION, "just 1 min requested")
     }
 
     /** The prompt session is over: its loaded suggestions and picked task are gone. */
@@ -643,7 +643,7 @@ class GuardService : Service() {
                     )
                     clearPrompt()
                 },
-                onJustTwoMinutes = ::justTwoMinutes,
+                onJustAMinute = ::justAMinute,
             )
 
             is OverlayScreen.ReasonTime -> ReasonTimeScreen(

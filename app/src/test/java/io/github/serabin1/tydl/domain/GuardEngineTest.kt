@@ -221,7 +221,7 @@ class GuardEngineTest {
     fun `a quick pause stays silent until its deadline`() {
         val paused = quickPaused()
 
-        assertEquals(GuardEffect.None, unlocked(paused, t0 + minute).effect)
+        assertEquals(GuardEffect.None, unlocked(paused, QuickPause.until(t0) - 1).effect)
         assertEquals(GuardEffect.None, deadline(paused, QuickPause.until(t0) - 1).effect)
     }
 
@@ -240,7 +240,7 @@ class GuardEngineTest {
     fun `an unlock during a quick pause keeps the pending prompt`() {
         val paused = quickPaused()
 
-        val during = unlocked(paused, t0 + minute)
+        val during = unlocked(paused, QuickPause.until(t0) - 1)
 
         assertEquals(GuardEffect.None, during.effect)
         assertEquals(paused, during.state)

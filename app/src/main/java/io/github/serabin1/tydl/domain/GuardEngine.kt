@@ -8,7 +8,7 @@ data class GuardState(
     val session: Session? = null,
     val completedSession: Session? = null,
     val pausedUntil: Long = 0L,
-    /** A "Just 2 mins" pause prompts when it ends; an ordinary pause stays silent until unlock. */
+    /** A "Just 1 min" pause prompts when it ends; an ordinary pause stays silent until unlock. */
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
@@ -54,7 +54,7 @@ sealed interface GuardEvent {
         val reason: String = "",
     ) : GuardEvent
 
-    /** Manual pause/resume leaves [promptOnPauseEnd] false; the quick 2-minute pause sets it. */
+    /** Manual pause/resume leaves [promptOnPauseEnd] false; the quick 1-minute pause sets it. */
     data class Paused(val until: Long, val promptOnPauseEnd: Boolean = false) : GuardEvent
 
     /** Resumes the guard after a manual pause. Replaces the old `Paused(until = 0)` sentinel. */

@@ -11,6 +11,7 @@ local.properties
 .freebuff
 plans/
 PLAN.md
+.kotlin/
 
 # Release signing material (kept outside the repo in ~/.secrets/tydl)
 *.jks

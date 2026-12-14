@@ -158,7 +158,7 @@ object GuardActions {
         base(context).setAction(ACTION_RESUME),
     )
 
-    /** The R&T escape hatch: two quiet minutes, then the prompt comes back on its own. */
+    /** The R&T escape hatch: one quiet minute, then the prompt comes back on its own. */
     fun quickPause(context: Context) = send(
         context,
         base(context)

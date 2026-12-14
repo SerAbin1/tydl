@@ -1,6 +1,6 @@
 package io.github.serabin1.tydl.domain
 
-import io.github.serabin1.tydl.domain.PromptAction.JustTwoMinutesAction
+import io.github.serabin1.tydl.domain.PromptAction.JustAMinuteAction
 import io.github.serabin1.tydl.domain.PromptAction.LazyAction
 import io.github.serabin1.tydl.domain.PromptAction.RandomAction
 import io.github.serabin1.tydl.domain.PromptAction.TaskAction
@@ -26,7 +26,7 @@ class PromptActionsTest {
         assertEquals(tasks.map { TaskAction(it) }.toSet(), actions.filterIsInstance<TaskAction>().toSet())
         assertEquals(1, actions.count { it == RandomAction })
         assertEquals(1, actions.count { it == LazyAction })
-        assertEquals(1, actions.count { it == JustTwoMinutesAction })
+        assertEquals(1, actions.count { it == JustAMinuteAction })
     }
 
     @Test
@@ -36,7 +36,7 @@ class PromptActionsTest {
         assertEquals(4, actions.size)
         assertFalse(actions.contains(RandomAction))
         assertFalse(actions.contains(LazyAction))
-        assertTrue(actions.contains(JustTwoMinutesAction))
+        assertTrue(actions.contains(JustAMinuteAction))
     }
 
     @Test
@@ -48,10 +48,10 @@ class PromptActionsTest {
     }
 
     @Test
-    fun `just two minutes position varies across seeds`() {
+    fun `just one minute position varies across seeds`() {
         val positions = (0L until 50L).map { seed ->
             PromptActions.build(tasks, randomEnabled = true, lazyEnabled = true, seed = seed)
-                .indexOf(JustTwoMinutesAction)
+                .indexOf(JustAMinuteAction)
         }
 
         assertTrue("expected varied positions, got $positions", positions.toSet().size > 1)
@@ -63,6 +63,6 @@ class PromptActionsTest {
     fun `build with no tasks still offers the non-task actions`() {
         val actions = PromptActions.build(emptyList(), randomEnabled = true, lazyEnabled = true, seed = 1L)
 
-        assertEquals(listOf(RandomAction, LazyAction, JustTwoMinutesAction).toSet(), actions.toSet())
+        assertEquals(listOf(RandomAction, LazyAction, JustAMinuteAction).toSet(), actions.toSet())
     }
 }

@@ -36,8 +36,8 @@ import io.github.serabin1.tydl.ui.theme.Tide
 
 /**
  * The unlock prompt: one continuous, already-shuffled list of [actions]. Tasks, Random, Lazy
- * and Just 2 mins sit together in the order the shell built them — there is no fixed bottom
- * section, so Just 2 mins has no memorisable position. The Lazy popup state lives here.
+ * and Just 1 min sit together in the order the shell built them — there is no fixed bottom
+ * section, so Just 1 min has no memorisable position. The Lazy popup state lives here.
  */
 @Composable
 fun TasksScreen(
@@ -47,7 +47,7 @@ fun TasksScreen(
     onTask: (Task) -> Unit,
     onRandom: (() -> Unit)?,
     onLazy: (minutes: Int, reason: String) -> Unit,
-    onJustTwoMinutes: () -> Unit,
+    onJustAMinute: () -> Unit,
 ) {
     var showLazy by remember { mutableStateOf(false) }
     Box(
@@ -100,10 +100,10 @@ fun TasksScreen(
                         )
                     }
 
-                    PromptAction.JustTwoMinutesAction ->
-                        PromptActionButton(onClick = onJustTwoMinutes) {
+                    PromptAction.JustAMinuteAction ->
+                        PromptActionButton(onClick = onJustAMinute) {
                             Text(
-                                "Just 2 mins",
+                                "Just 1 min",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Tide,
                             )

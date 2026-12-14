@@ -8,8 +8,8 @@ class QuickPauseTest {
     private val t0 = 1_000_000L
 
     @Test
-    fun `a quick pause lasts exactly two minutes`() {
-        assertEquals(t0 + 2 * Session.MINUTE_MS, QuickPause.until(t0))
+    fun `a quick pause lasts exactly one minute`() {
+        assertEquals(t0 + 1 * Session.MINUTE_MS, QuickPause.until(t0))
     }
 
     @Test
