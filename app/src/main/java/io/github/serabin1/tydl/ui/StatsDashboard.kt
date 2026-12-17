@@ -56,15 +56,15 @@ internal fun StatsDashboard(
     val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
-    val lazyPosition = if (lazyTimeEnabled) {
-        LazyTime.lazyPosition(
+    val lazyTime = if (lazyTimeEnabled) {
+        LazyTime.lazyTime(
             carriedOverMinutes = lazyCarriedOverMinutes,
             productiveMinutes = today.totalMinutes,
             lazyMinutes = today.lazyMinutes,
             ratioPercent = lazyTimeRatioPercent,
         )
     } else {
-        null
+        0
     }
     val lazyRemaining = if (lazyTimeEnabled) {
         StatsHistory.metricSummary(history) {
@@ -96,15 +96,15 @@ internal fun StatsDashboard(
         StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
         StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
     }
-    if (lazyTimeEnabled && lazyPosition != null && lazyRemaining != null) {
+    if (lazyTimeEnabled) {
         Spacer(Modifier.height(10.dp))
         StatCard(
             "Lazy left",
             // Signed and carry-over aware: overrun debt reads as e.g. -48m, carried credit
             // from earlier Tydl days is included instead of resetting at rollover.
-            formatMinutes(lazyPosition.signedRemaining),
-            trendLabel(lazyRemaining),
-            trendColor(lazyRemaining.trend),
+            formatMinutes(lazyTime),
+            trendLabel(lazyRemaining!!),
+            trendColor(lazyRemaining!!.trend),
             Modifier.fillMaxWidth(),
         )
     }

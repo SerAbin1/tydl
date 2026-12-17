@@ -14,9 +14,8 @@ sealed interface OverlayScreen {
 
     data class Tasks(
         val actions: List<PromptAction>,
-        val lazyRemainingMinutes: Int,
-        /** Unfloored lazy balance for display: negative while in lazy debt. */
-        val lazySignedRemainingMinutes: Int = lazyRemainingMinutes,
+        /** Signed lazy balance including carry-over: positive = credit, negative = debt. */
+        val lazyTime: Int,
     ) : OverlayScreen
 
     data class ReasonTime(

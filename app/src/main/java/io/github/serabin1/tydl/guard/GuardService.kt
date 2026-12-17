@@ -246,35 +246,35 @@ class GuardService : Service() {
                 val at = now()
                 // The gate only applies when daily stats are enabled: stats are the ledger
                 // lazy time is earned/spent against, and with them off no earning is recorded.
-                val position = if (
+                val lazyTime = if (
                     lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt
                 ) {
                     val todayKey = TydlDay.key(at, settings.rolloverHour)
                     val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
                     val today = dailyStatsStore.loadToday()
-                    LazyTime.lazyPosition(
+                    LazyTime.lazyTime(
                         carriedOverMinutes = carried,
                         productiveMinutes = today.totalMinutes,
                         lazyMinutes = today.lazyMinutes,
                         ratioPercent = settings.lazyTimeRatioPercent,
                     )
                 } else {
-                    null
+                    0
                 }
+                val remainingMinutes = lazyTime.coerceAtLeast(0)
                 if (
-                    position != null &&
-                    !LazyTime.canAfford(position.remainingMinutes, requestedMinutes)
+                    !LazyTime.canAfford(remainingMinutes, requestedMinutes)
                 ) {
                     TydlLog.i(
                         LogTag.SESSION,
-                        "lazy start refused remaining=${position.remainingMinutes} requested=$requestedMinutes",
+                        "lazy start refused remaining=$remainingMinutes requested=$requestedMinutes",
                     )
                     if (Settings.canDrawOverlays(this)) {
                         showReasonTime()
                     } else {
                         notifyAlert(
                             title = "Not enough lazy time",
-                            text = "Lazy time left: ${position.remainingMinutes} min. Earn more with a task session.",
+                            text = "Lazy time left: $remainingMinutes min. Earn more with a task session.",
                             extra = GuardActions.EXTRA_SHOW_REASON_TIME,
                         )
                     }
@@ -587,24 +587,23 @@ class GuardService : Service() {
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
-        val position = if (settings.lazyTimeEnabled) {
+        val lazyTime = if (settings.lazyTimeEnabled) {
             val todayKey = TydlDay.key(now(), settings.rolloverHour)
             val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
             val today = dailyStatsStore.loadToday()
-            LazyTime.lazyPosition(
+            LazyTime.lazyTime(
                 carriedOverMinutes = carried,
                 productiveMinutes = today.totalMinutes,
                 lazyMinutes = today.lazyMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
             )
         } else {
-            null
+            0
         }
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
-                lazyRemainingMinutes = position?.remainingMinutes ?: 0,
-                lazySignedRemainingMinutes = position?.signedRemaining ?: 0,
+                lazyTime = lazyTime,
             )
         )
     }
@@ -627,8 +626,7 @@ class GuardService : Service() {
         when (screen) {
             is OverlayScreen.Tasks -> TasksScreen(
                 actions = screen.actions,
-                lazyRemainingMinutes = screen.lazyRemainingMinutes,
-                lazySignedRemainingMinutes = screen.lazySignedRemainingMinutes,
+                lazyTime = screen.lazyTime,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
                 onLazy = { minutes, reason ->
@@ -761,18 +759,18 @@ class GuardService : Service() {
             val todayKey = TydlDay.key(now(), settings.rolloverHour)
             val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
             val today = dailyStatsStore.loadToday()
-            val position = LazyTime.lazyPosition(
+            val lazyTime = LazyTime.lazyTime(
                 carriedOverMinutes = carried,
                 productiveMinutes = today.totalMinutes,
                 lazyMinutes = today.lazyMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
-                elapsedMinutes = elapsedMinutes,
             )
-            if (!LazyTime.canAfford(position.extensionAvailable, safeMinutes)) {
+            val extensionAvailable = (lazyTime - elapsedMinutes).coerceAtLeast(0)
+            if (!LazyTime.canAfford(extensionAvailable, safeMinutes)) {
                 TydlLog.i(
                     LogTag.SESSION,
-                    "lazy extension refused remaining=${position.remainingMinutes} elapsed=$elapsedMinutes " +
-                        "available=${position.extensionAvailable} requested=$safeMinutes",
+                    "lazy extension refused lazyTime=$lazyTime elapsed=$elapsedMinutes " +
+                        "available=$extensionAvailable requested=$safeMinutes",
                 )
                 // The session is unchanged and still overrun, so the expiry stays up —
                 // refreshed with the corrected availability and an inline explanation,
@@ -783,7 +781,7 @@ class GuardService : Service() {
                     overlays.show(
                         expiryScreen(
                             live,
-                            notice = "Not enough lazy time: ${position.extensionAvailable} min left.",
+                            notice = "Not enough lazy time: $extensionAvailable min left.",
                         )
                     )
                 }
@@ -832,13 +830,14 @@ class GuardService : Service() {
         ) {
             val todayKey = todayStats!!.date
             val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
-            LazyTime.lazyPosition(
+            val lazyTime = LazyTime.lazyTime(
                 carriedOverMinutes = carried,
                 productiveMinutes = todayStats.totalMinutes,
                 lazyMinutes = todayStats.lazyMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
-                elapsedMinutes = session.elapsedMinutes(now()),
-            ).extensionAvailable
+            )
+            val elapsedMinutes = session.elapsedMinutes(now())
+            (lazyTime - elapsedMinutes).coerceAtLeast(0)
         } else {
             null
         }

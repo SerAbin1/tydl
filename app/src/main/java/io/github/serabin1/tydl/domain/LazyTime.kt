@@ -7,9 +7,8 @@ package io.github.serabin1.tydl.domain
  *
  * Earned is computed from the day's *total* productive minutes, so fractions carry within
  * the day (3 min earns 0, but the next 7 reach 2) and a mid-day ratio change applies to
- * the whole day retroactively. Remaining never goes negative when displayed: overrun lazy
- * minutes are still recorded as spent, so the excess must be out-earned before new lazy
- * time unlocks that day.
+ * the whole day retroactively. Overrun lazy minutes are still recorded as spent, so the
+ * excess must be out-earned before new lazy time unlocks that day.
  */
 object LazyTime {
 
@@ -25,62 +24,34 @@ object LazyTime {
         return (productive.toLong() * percent / 100L).toInt()
     }
 
-    fun remainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
-        (earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0))
-            .coerceAtLeast(0)
-
     /**
-     * The complete lazy-time position for today, computed from a single source of truth:
-     * [carriedOverMinutes] (signed balance carried from earlier Tydl days) plus today's own
-     * earned/spent stats, reserving [elapsedMinutes] of any running session.
+     * Today's lazy-time balance including carry-over from prior Tydl days.
+     * Positive = credit (minutes available to spend), negative = debt (overrun that must be earned back).
+     * Zero = exactly at the limit.
      *
-     * Every caller derives every lazy number it needs (can-afford gate, extension availability,
-     * TasksScreen, StatsDashboard, expiry notice) from this one object so the guard, the app,
-     * and the logs can never disagree. All fields are whole minutes; only [signedRemaining]
-     * may be negative (debt); [remainingMinutes] and [extensionAvailable] floor at 0.
+     * This is the single canonical number. Callers derive display values from it:
+     * - [remainingMinutes] for "X left" UI (floors at 0)
+     * - [extensionAvailable] for extension gate (floors at 0 after reserving elapsed session time)
+     * - direct display of this value shows debt as negative (e.g. "-48m")
      */
-    data class LazyPosition(
-        /** Signed balance carried from earlier Tydl days (negative = debt, positive = credit). */
-        val carriedOverMinutes: Int,
-        /** Productive (task-session) minutes earned against today. */
-        val earnedMinutes: Int,
-        /** Taskless (lazy/Break) minutes already spent today. */
-        val spentMinutes: Int,
-        /** Minutes already elapsed in the running session, reserved against the balance. */
-        val elapsedMinutes: Int,
-        /** carryOver + earned − spent; may be negative (in debt). */
-        val signedRemaining: Int,
-        /** signedRemaining floored at 0: lazy minutes left to spend/start with. */
-        val remainingMinutes: Int,
-        /** signedRemaining − elapsed, floored at 0: lazy minutes still available to extend by. */
-        val extensionAvailable: Int,
-    )
-
-    /**
-     * The single source of truth for today's lazy-time position. [carriedOverMinutes] may be
-     * negative (carried debt) or positive (carried credit). [elapsedMinutes] is reserved against
-     * the balance so a running session can't extend past what's left.
-     */
-    fun lazyPosition(
+    fun lazyTime(
         carriedOverMinutes: Int,
         productiveMinutes: Int,
         lazyMinutes: Int,
         ratioPercent: Int,
-        elapsedMinutes: Int = 0,
-    ): LazyPosition {
+    ): Int {
         val spent = lazyMinutes.coerceAtLeast(0)
         val earned = earnedMinutes(productiveMinutes, ratioPercent)
-        val signedRemaining = carriedOverMinutes + earned - spent
-        return LazyPosition(
-            carriedOverMinutes = carriedOverMinutes,
-            earnedMinutes = earned,
-            spentMinutes = spent,
-            elapsedMinutes = elapsedMinutes.coerceAtLeast(0),
-            signedRemaining = signedRemaining,
-            remainingMinutes = signedRemaining.coerceAtLeast(0),
-            extensionAvailable = (signedRemaining - elapsedMinutes.coerceAtLeast(0)).coerceAtLeast(0),
-        )
+        return carriedOverMinutes + earned - spent
     }
+
+    /**
+     * Today's lazy minutes available to start a new session (no carry-over).
+     * Floors at 0 — callers use this for per-day trend charts where carry-over doesn't apply.
+     */
+    fun remainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
+        (earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0))
+            .coerceAtLeast(0)
 
     /** A new lazy session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */
     fun canAfford(remainingMinutes: Int, requestedMinutes: Int): Boolean =

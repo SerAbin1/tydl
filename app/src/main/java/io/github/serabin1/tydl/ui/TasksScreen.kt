@@ -41,8 +41,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 @Composable
 fun TasksScreen(
     actions: List<PromptAction>,
-    lazyRemainingMinutes: Int,
-    lazySignedRemainingMinutes: Int = lazyRemainingMinutes,
+    lazyTime: Int,
     onTask: (Task) -> Unit,
     onAddTask: (String) -> Unit,
     onLazy: (minutes: Int, reason: String) -> Unit,
@@ -81,12 +80,13 @@ fun TasksScreen(
 
                     PromptAction.LazyAction -> PromptActionButton(onClick = { showLazy = true }) {
                         // Always tappable: at 0 (or in debt) the popup opens with Start disabled.
-                        val lazyColor = if (lazyRemainingMinutes == 0) Mist else Tide
+                        val remainingMinutes = lazyTime.coerceAtLeast(0)
+                        val lazyColor = if (remainingMinutes == 0) Mist else Tide
                         Text(
-                            text = if (lazySignedRemainingMinutes < 0) {
-                                "Lazy · ${formatMinutes(lazySignedRemainingMinutes)} in debt"
+                            text = if (lazyTime < 0) {
+                                "Lazy · ${formatMinutes(-lazyTime)} in debt"
                             } else {
-                                "Lazy · ${formatMinutes(lazyRemainingMinutes)} left"
+                                "Lazy · ${formatMinutes(remainingMinutes)} left"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = lazyColor,
@@ -108,8 +108,7 @@ fun TasksScreen(
         }
         LazyTimeEntry(
             open = showLazy,
-            remainingMinutes = lazyRemainingMinutes,
-            signedRemainingMinutes = lazySignedRemainingMinutes,
+            lazyTime = lazyTime,
             onDismiss = { showLazy = false },
             onStart = onLazy,
         )

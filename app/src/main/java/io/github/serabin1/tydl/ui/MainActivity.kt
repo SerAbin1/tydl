@@ -268,13 +268,14 @@ class MainActivity : ComponentActivity() {
                                         today.date,
                                         obsidianSettings.lazyTimeRatioPercent,
                                     )
-                                    LazyTime.lazyPosition(
+                                    val lazyTime = LazyTime.lazyTime(
                                         carriedOverMinutes = carried,
                                         productiveMinutes = today.totalMinutes,
                                         lazyMinutes = today.lazyMinutes,
                                         ratioPercent = obsidianSettings.lazyTimeRatioPercent,
-                                        elapsedMinutes = session.elapsedMinutes(nowMs),
-                                    ).extensionAvailable
+                                    )
+                                    val elapsedMinutes = session.elapsedMinutes(nowMs)
+                                    (lazyTime - elapsedMinutes).coerceAtLeast(0)
                                 } else {
                                     null
                                 }

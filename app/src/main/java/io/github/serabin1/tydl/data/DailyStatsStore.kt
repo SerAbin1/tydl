@@ -166,7 +166,7 @@ class DailyStatsStore(
      * deterministic, which is what keeps every caller agreeing on one number.
      *
      * The result excludes [today]'s own stats — callers add today's earned/spent on top via
-     * [LazyTime.lazyPosition].
+     * [LazyTime.lazyTime].
      */
     fun lazyCarryInto(today: DayKey, ratioPercent: Int): Int {
         val yesterday = DayKey.of(today.toLocalDate().minusDays(1))

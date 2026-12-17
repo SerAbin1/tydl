@@ -38,8 +38,10 @@ import io.github.serabin1.tydl.ui.theme.Mist
 
 /**
  * The lazy-time popup over the prompt: spend earned minutes on a taskless break. Minutes must
- * be 1..60 and within [remainingMinutes], and the reason must satisfy [Reasons.typed]
+ * be 1..60 and within [lazyTime.coerceAtLeast(0)], and the reason must satisfy [Reasons.typed]
  * (at least 4 words); otherwise Start stays disabled. State resets on every open.
+ *
+ * [lazyTime] is the signed balance (positive = credit, negative = debt).
  *
  * Rendered as a dialog-shaped card inside the prompt's own window rather than an
  * `AlertDialog`: the prompt lives in a `TYPE_APPLICATION_OVERLAY` service window, and this
@@ -49,8 +51,7 @@ import io.github.serabin1.tydl.ui.theme.Mist
 @Composable
 fun LazyTimeEntry(
     open: Boolean,
-    remainingMinutes: Int,
-    signedRemainingMinutes: Int = remainingMinutes,
+    lazyTime: Int,
     onDismiss: () -> Unit,
     onStart: (minutes: Int, reason: String) -> Unit,
 ) {
@@ -58,6 +59,7 @@ fun LazyTimeEntry(
     var reasonText by remember(open) { mutableStateOf("") }
     if (!open) return
 
+    val remainingMinutes = lazyTime.coerceAtLeast(0)
     val minutes = Session.promptMinutes(minutesText)
     val typedReason = Reasons.typed(reasonText)
     val exceedsRemaining = minutes != null && minutes > remainingMinutes
@@ -94,8 +96,8 @@ fun LazyTimeEntry(
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = if (signedRemainingMinutes < 0) {
-                        "${formatMinutes(-signedRemainingMinutes)} in debt"
+                    text = if (lazyTime < 0) {
+                        "${formatMinutes(-lazyTime)} in debt"
                     } else {
                         "${formatMinutes(remainingMinutes)} left"
                     },
@@ -131,8 +133,8 @@ fun LazyTimeEntry(
                 if (exceedsRemaining) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = if (signedRemainingMinutes < 0) {
-                            "${formatMinutes(-signedRemainingMinutes)} in debt — do a task to earn more"
+                        text = if (lazyTime < 0) {
+                            "${formatMinutes(-lazyTime)} in debt — do a task to earn more"
                         } else {
                             "Only ${formatMinutes(remainingMinutes)} earned — do a task to earn more"
                         },
