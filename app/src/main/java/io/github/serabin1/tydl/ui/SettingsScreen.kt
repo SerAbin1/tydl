@@ -226,7 +226,6 @@ private fun BehaviourSection(
             onSettingsChange(settings.copy(maxSessionMinutes = m))
         },
         label = { Text("Max session minutes") },
-        supportingText = { Text("Maximum minutes per session (1-180, default 60)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
@@ -241,7 +240,6 @@ private fun BehaviourSection(
             onSettingsChange(settings.copy(maxExtensions = e))
         },
         label = { Text("Max extensions per session") },
-        supportingText = { Text("How many times a session can be extended (1-5, default 2)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
@@ -256,7 +254,6 @@ private fun BehaviourSection(
             onSettingsChange(settings.copy(quickPauseMinutes = q))
         },
         label = { Text("Quick pause minutes") },
-        supportingText = { Text("Minutes for the 'Just a minute' escape hatch (1-10, default 1)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
@@ -286,7 +283,6 @@ private fun BehaviourSection(
             onSettingsChange(settings.copy(pauseMaxMinutes = p))
         },
         label = { Text("Pause max minutes") },
-        supportingText = { Text("Maximum minutes for a manual pause (1-480, default 180)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
