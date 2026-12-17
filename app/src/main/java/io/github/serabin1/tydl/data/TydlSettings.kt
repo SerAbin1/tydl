@@ -39,6 +39,14 @@ data class TydlSettings(
     val minReasonWords: Int = DEFAULT_MIN_REASON_WORDS,
     /** Whether the "how it went" reflection text is required when ending a session. */
     val doneTextRequired: Boolean = DEFAULT_DONE_TEXT_REQUIRED,
+    /** Maximum number of extensions per session (1-5, default 2). */
+    val maxExtensions: Int = DEFAULT_MAX_EXTENSIONS,
+    /** Minutes for the quick pause escape hatch (1-10, default 1). */
+    val quickPauseMinutes: Int = DEFAULT_QUICK_PAUSE_MINUTES,
+    /** Minimum screen-off gap to count as sleep, in hours (1-8, default 3). */
+    val minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS,
+    /** Maximum minutes for a manual pause (1-480, default 180). */
+    val pauseMaxMinutes: Int = DEFAULT_PAUSE_MAX_MINUTES,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -62,6 +70,10 @@ data class TydlSettings(
         const val DEFAULT_MAX_SESSION_MINUTES = 60
         const val DEFAULT_MIN_REASON_WORDS = 4
         const val DEFAULT_DONE_TEXT_REQUIRED = true
+        const val DEFAULT_MAX_EXTENSIONS = 2
+        const val DEFAULT_QUICK_PAUSE_MINUTES = 1
+        const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
+        const val DEFAULT_PAUSE_MAX_MINUTES = 180
 
         fun defaults() = TydlSettings()
     }
@@ -103,6 +115,10 @@ class TydlSettingsStore(context: Context) {
         maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
         minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
         doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
+        maxExtensions = prefs.getInt(KEY_MAX_EXTENSIONS, TydlSettings.DEFAULT_MAX_EXTENSIONS),
+        quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
+        minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
+        pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
     )
 
     fun save(settings: TydlSettings) {
@@ -129,6 +145,10 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
             putInt(KEY_MIN_REASON_WORDS, settings.minReasonWords)
             putBoolean(KEY_DONE_TEXT_REQUIRED, settings.doneTextRequired)
+            putInt(KEY_MAX_EXTENSIONS, settings.maxExtensions)
+            putInt(KEY_QUICK_PAUSE_MINUTES, settings.quickPauseMinutes)
+            putInt(KEY_MIN_SLEEP_GAP_HOURS, settings.minSleepGapHours)
+            putInt(KEY_PAUSE_MAX_MINUTES, settings.pauseMaxMinutes)
         }
     }
 
@@ -156,5 +176,9 @@ class TydlSettingsStore(context: Context) {
         const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
         const val KEY_MIN_REASON_WORDS = "min_reason_words"
         const val KEY_DONE_TEXT_REQUIRED = "done_text_required"
+        const val KEY_MAX_EXTENSIONS = "max_extensions"
+        const val KEY_QUICK_PAUSE_MINUTES = "quick_pause_minutes"
+        const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"
+        const val KEY_PAUSE_MAX_MINUTES = "pause_max_minutes"
     }
 }

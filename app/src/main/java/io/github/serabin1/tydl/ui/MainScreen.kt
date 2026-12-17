@@ -72,6 +72,9 @@ fun MainScreen(
     lazyCarriedOverMinutes: Int = 0,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     doneTextRequired: Boolean = true,
+    maxExtensions: Int = io.github.serabin1.tydl.domain.Session.MAX_EXTENSIONS,
+    quickPauseMinutes: Int = io.github.serabin1.tydl.domain.QuickPause.DEFAULT_MINUTES,
+    pauseMaxMinutes: Int = io.github.serabin1.tydl.domain.Reflections.DEFAULT_PAUSE_MAX_MINUTES,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
@@ -236,7 +239,14 @@ fun MainScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        PausePanel(isPaused = state.isPaused(now), minReasonWords = minReasonWords, onPause = onPause, onResume = onResume)
+        PausePanel(
+            isPaused = state.isPaused(now),
+            minReasonWords = minReasonWords,
+            quickPauseMinutes = quickPauseMinutes,
+            pauseMaxMinutes = pauseMaxMinutes,
+            onPause = onPause,
+            onResume = onResume,
+        )
 
         if (!overlayGranted || !notificationsGranted || !deviceAdminGranted) {
             Spacer(Modifier.height(28.dp))
@@ -283,6 +293,8 @@ fun MainScreen(
 private fun PausePanel(
     isPaused: Boolean,
     minReasonWords: Int,
+    quickPauseMinutes: Int,
+    pauseMaxMinutes: Int,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
 ) {
@@ -291,7 +303,7 @@ private fun PausePanel(
         var pausePanelOpen by remember { mutableStateOf(false) }
         val pauseMinutes = pauseMinutesText.toIntOrNull()
         val pauseReasonAccepted = Reasons.typed(pauseReason, minReasonWords)
-        val pauseValid = pauseMinutes != null && pauseMinutes in 1..180 && pauseReasonAccepted != null
+        val pauseValid = pauseMinutes != null && pauseMinutes in 1..pauseMaxMinutes && pauseReasonAccepted != null
         if (isPaused) {
             OutlinedButton(
                 onClick = onResume,
@@ -303,7 +315,7 @@ private fun PausePanel(
                 value = pauseMinutesText,
                 onValueChange = { pauseMinutesText = it.filter(Char::isDigit).take(3) },
                 label = { Text("Minutes") },
-                placeholder = { Text("Up to 180 min") },
+                placeholder = { Text("Up to $pauseMaxMinutes min") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 shape = RoundedCornerShape(14.dp),
@@ -339,6 +351,6 @@ private fun PausePanel(
                 onClick = { pausePanelOpen = true },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Pause") }
+            ) { Text("Pause the guard for $quickPauseMinutes min") }
         }
 }

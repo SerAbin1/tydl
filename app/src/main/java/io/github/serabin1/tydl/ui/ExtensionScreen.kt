@@ -53,6 +53,7 @@ fun ExtensionScreen(
     /** Inline feedback after a refused extension; null in the normal flow. */
     notice: String? = null,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    maxExtensions: Int = Session.MAX_EXTENSIONS,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onExtend: (String, Int) -> Unit,
     onCancel: () -> Unit,

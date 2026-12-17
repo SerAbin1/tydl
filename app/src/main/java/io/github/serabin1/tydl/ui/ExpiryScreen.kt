@@ -54,6 +54,7 @@ fun ExpiryScreen(
     onStartAnother: (String) -> Unit = {},
     onExtend: (String, Int) -> Unit,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    maxExtensions: Int = Session.MAX_EXTENSIONS,
     doneTextRequired: Boolean = true,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
@@ -68,6 +69,7 @@ fun ExpiryScreen(
             lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
             notice = notice,
             maxMinutes = maxMinutes,
+            maxExtensions = maxExtensions,
             onExtend = { reason, minutes ->
                 onExtend(reason, minutes)
             },
@@ -130,7 +132,7 @@ fun ExpiryScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Extended ${session.extensionsUsed} of " +
-                        "${Session.MAX_EXTENSIONS} times.",
+                        "$maxExtensions times.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )
@@ -156,14 +158,14 @@ fun ExpiryScreen(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            if (session.canExtend() && lazyExtensionAvailableMinutes == 0) {
+            if (session.canExtend(maxExtensions) && lazyExtensionAvailableMinutes == 0) {
                 Text(
                     text = "No lazy time left to extend.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )
-            } else if (session.canExtend()) {
-                val left = Session.MAX_EXTENSIONS - session.extensionsUsed
+            } else if (session.canExtend(maxExtensions)) {
+                val left = maxExtensions - session.extensionsUsed
                 OutlinedButton(
                     onClick = { mode = ExpiryMode.Extend },
                     shape = RoundedCornerShape(18.dp),

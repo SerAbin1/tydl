@@ -18,6 +18,8 @@ sealed interface OverlayScreen {
         val lazyTime: Int,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+        /** Maximum extensions per session (user-configured). */
+        val maxExtensions: Int = Session.MAX_EXTENSIONS,
     ) : OverlayScreen
 
     data class ReasonTime(
@@ -26,6 +28,8 @@ sealed interface OverlayScreen {
         val showBack: Boolean,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+        /** Maximum extensions per session (user-configured). */
+        val maxExtensions: Int = Session.MAX_EXTENSIONS,
     ) : OverlayScreen
 
     data class LockIn(val session: Session) : OverlayScreen
@@ -43,6 +47,8 @@ sealed interface OverlayScreen {
         val notice: String? = null,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+        /** Maximum extensions per session (user-configured). */
+        val maxExtensions: Int = Session.MAX_EXTENSIONS,
     ) : OverlayScreen
 
     data class Done(val session: Session, val task: String?) : OverlayScreen

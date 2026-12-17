@@ -6,7 +6,7 @@ package io.github.serabin1.tydl.domain
  * nothing — no reason, no session, no reflection.
  */
 object QuickPause {
-    const val MINUTES = 1
+    const val DEFAULT_MINUTES = 1
 
-    fun until(now: Long): Long = now + MINUTES * Session.MINUTE_MS
+    fun until(now: Long, minutes: Int = DEFAULT_MINUTES): Long = now + minutes * Session.MINUTE_MS
 }

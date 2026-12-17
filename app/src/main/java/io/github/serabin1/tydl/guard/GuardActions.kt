@@ -113,15 +113,6 @@ object GuardActions {
         )
     }
 
-    /** Starts a session for a suggested task; the task text is remembered for completion. */
-    fun startTask(context: Context, task: Task) = startSession(
-        context,
-        TaskDisplay.display(task),
-        Session.DEFAULT_MINUTES,
-        task.text,
-        TaskDisplay.display(task),
-    )
-
     fun end(context: Context) = send(context, base(context).setAction(ACTION_END))
 
     /** Ends the session and warns if the screen could not be locked. */
@@ -136,7 +127,7 @@ object GuardActions {
     fun extend(
         context: Context,
         reason: String,
-        minutes: Int = Session.EXTENSION_MINUTES,
+        minutes: Int,
         maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     ) = send(
         context,
@@ -160,11 +151,11 @@ object GuardActions {
     )
 
     /** The R&T escape hatch: one quiet minute, then the prompt comes back on its own. */
-    fun quickPause(context: Context) = send(
+    fun quickPause(context: Context, minutes: Int = QuickPause.DEFAULT_MINUTES) = send(
         context,
         base(context)
             .setAction(ACTION_PAUSE)
-            .putExtra(EXTRA_UNTIL, QuickPause.until(System.currentTimeMillis()))
+            .putExtra(EXTRA_UNTIL, QuickPause.until(System.currentTimeMillis(), minutes))
             .putExtra(EXTRA_PROMPT_ON_END, true),
     )
 

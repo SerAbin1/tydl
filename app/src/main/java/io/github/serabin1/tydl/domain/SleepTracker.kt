@@ -6,7 +6,7 @@ import java.time.ZoneId
 /**
  * Pure sleep detection from screen and keyguard events.
  *
- * Sleep is the longest screen-off gap of at least [MIN_SLEEP_GAP_MS] (3 h) whose start time falls
+ * Sleep is the longest screen-off gap of at least [minSleepGapMs] (default 3 h) whose start time falls
  * in the night window 20:00–08:00. A long screen-off during the day (class, work, travel) is not
  * sleep, so its start must be at night. Short gaps — like a 3 AM phone check — are ignored so
  * they can't corrupt the night's sleep.
@@ -22,8 +22,8 @@ import java.time.ZoneId
  */
 object SleepTracker {
 
-    /** Minimum screen-off gap to count as sleep: 3 hours. */
-    const val MIN_SLEEP_GAP_MS = 3L * 60 * 60 * 1000
+    /** Default minimum screen-off gap to count as sleep: 3 hours. */
+    const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
 
     private const val MINUTE_MS = 60_000L
 
@@ -62,7 +62,7 @@ object SleepTracker {
      * off/wake pair. A wake day already recorded short-circuits before that evaluation, so
      * repeated complete unlocks on the same wake day never recompute.
      */
-    fun reduce(state: State, event: ScreenEvent, wakeDay: String): Step = when (event.state) {
+    fun reduce(state: State, event: ScreenEvent, wakeDay: String, minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS): Step = when (event.state) {
         ScreenState.OFF -> Step(
             state.copy(
                 screenOffAt = if (state.wasUnlocked) event.at else state.screenOffAt,
@@ -74,7 +74,7 @@ object SleepTracker {
             val off = state.screenOffAt
             val cleared = state.copy(screenOffAt = null, wasUnlocked = true)
             val sleep = if (off != null && wakeDay != state.lastSleepWakeDay) {
-                computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event))
+                computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event), minSleepGapHours)
             } else {
                 null
             }
@@ -91,10 +91,11 @@ object SleepTracker {
      *
      * Events are sorted by time. The first screen-off opens a candidate gap; locked screen-ons and
      * further screen-offs leave it open; the first unlocked screen-on or USER_PRESENT closes it.
-     * Gaps shorter than [MIN_SLEEP_GAP_MS], or starting outside 20:00–08:00, are discarded.
+     * Gaps shorter than [minSleepGapHours], or starting outside 20:00–08:00, are discarded.
      */
-    fun computeSleep(events: List<ScreenEvent>): SleepPeriod? {
+    fun computeSleep(events: List<ScreenEvent>, minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS): SleepPeriod? {
         val zone = ZoneId.systemDefault()
+        val minSleepGapMs = minSleepGapHours.toLong() * 60 * 60 * 1000
         val gaps = mutableListOf<SleepPeriod>()
         var offAt: Long? = null
 
@@ -108,7 +109,7 @@ object SleepTracker {
                         val startHour = Instant.ofEpochMilli(start).atZone(zone).hour
                         // Night window: 20:00 (inclusive) .. 08:00 (exclusive).
                         val nightStart = startHour >= 20 || startHour < 8
-                        if (gapMs >= MIN_SLEEP_GAP_MS && nightStart) {
+                        if (gapMs >= minSleepGapMs && nightStart) {
                             gaps += SleepPeriod(start, event.at)
                         }
                     }

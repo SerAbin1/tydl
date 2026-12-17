@@ -232,7 +232,7 @@ class GuardService : Service() {
         val command = intent ?: return START_STICKY
         when (command.action) {
             GuardActions.ACTION_START -> {
-                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, Session.DEFAULT_MINUTES)
+                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5)
                 val enteredReason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
                 val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
                 val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
@@ -299,7 +299,7 @@ class GuardService : Service() {
             GuardActions.ACTION_END -> handle(GuardEvent.End)
             GuardActions.ACTION_EXTEND -> extendSession(
                 reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty(),
-                minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, Session.EXTENSION_MINUTES),
+                minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5),
             )
             GuardActions.ACTION_PAUSE -> handle(
                 GuardEvent.Paused(
@@ -378,6 +378,7 @@ class GuardService : Service() {
             sleepState,
             SleepTracker.ScreenEvent(at, state),
             TydlDay.key(at, settings.rolloverHour).value,
+            settings.minSleepGapHours,
         )
         sleepState = step.state
         step.sleep?.let { sleep ->
@@ -428,7 +429,7 @@ class GuardService : Service() {
     private fun handle(event: GuardEvent) {
         reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
-        val step = GuardEngine.reduce(state, event, settings.minReasonWords)
+        val step = GuardEngine.reduce(state, event, settings.minReasonWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
             state = step.state
@@ -511,6 +512,7 @@ class GuardService : Service() {
                     task = task,
                     showBack = showBack,
                     maxMinutes = settings.maxSessionMinutes,
+                    maxExtensions = settings.maxExtensions,
                 )
             )
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
@@ -551,8 +553,9 @@ class GuardService : Service() {
         clearPrompt()
         dismissReasonTime()
         dismissTasks()
-        GuardActions.quickPause(this@GuardService)
-        TydlLog.i(LogTag.SESSION, "just 1 min requested")
+        val settings = settingsStore.load()
+        GuardActions.quickPause(this@GuardService, settings.quickPauseMinutes)
+        TydlLog.i(LogTag.SESSION, "just ${settings.quickPauseMinutes} min requested")
     }
 
     /** The prompt session is over: its loaded tasks and picked task are gone. */
@@ -608,6 +611,7 @@ class GuardService : Service() {
                 actions = actions,
                 lazyTime = lazyTime,
                 maxMinutes = settings.maxSessionMinutes,
+                maxExtensions = settings.maxExtensions,
             )
         )
     }
@@ -633,6 +637,7 @@ class GuardService : Service() {
                 actions = screen.actions,
                 lazyTime = screen.lazyTime,
                 maxMinutes = screen.maxMinutes,
+                maxExtensions = screen.maxExtensions,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
                 onLazy = { minutes, reason ->
@@ -652,6 +657,7 @@ class GuardService : Service() {
             is OverlayScreen.ReasonTime -> ReasonTimeScreen(
                 initialReason = screen.initialReason,
                 maxMinutes = screen.maxMinutes,
+                maxExtensions = screen.maxExtensions,
                 onStart = { reason, minutes, lockIn ->
                     overlays.dismissIf { it is OverlayScreen.ReasonTime }
                     val task = screen.task
@@ -712,6 +718,7 @@ class GuardService : Service() {
                     GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
                 },
                 maxMinutes = screen.maxMinutes,
+                maxExtensions = screen.maxExtensions,
                 doneTextRequired = settings.doneTextRequired,
             )
 
@@ -861,6 +868,7 @@ class GuardService : Service() {
             lazyExtensionAvailableMinutes = lazyAvailable,
             notice = notice,
             maxMinutes = settings.maxSessionMinutes,
+            maxExtensions = settings.maxExtensions,
         )
     }
 

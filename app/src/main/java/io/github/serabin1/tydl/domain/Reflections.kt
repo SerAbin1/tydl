@@ -15,6 +15,8 @@ import java.time.ZoneId
  * - `Pause (N min): reason`   manual pause (top-level, untouched)
  */
 object Reflections {
+    const val DEFAULT_PAUSE_MAX_MINUTES = 180
+
     private val TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
     /** Wall-clock `HH:mm` (24h, zero-padded) for [millis] in [zone]. */
@@ -45,7 +47,7 @@ object Reflections {
                     zone: ZoneId = ZoneId.systemDefault()): String =
         "- ${timeOf(startedAt, zone)} to ${timeOf(endedAt, zone)} → ${reason.trim()}"
 
-    /** Records a manual pause (up to 180 min) and its mandatory reason. */
-    fun pause(minutes: Int, reason: String): String =
-        "Pause (${minutes.coerceIn(1, 180)} min): ${reason.trim()}"
+    /** Records a manual pause (up to [pauseMaxMinutes] min) and its mandatory reason. */
+    fun pause(minutes: Int, reason: String, pauseMaxMinutes: Int = 180): String =
+        "Pause (${minutes.coerceIn(1, pauseMaxMinutes)} min): ${reason.trim()}"
 }

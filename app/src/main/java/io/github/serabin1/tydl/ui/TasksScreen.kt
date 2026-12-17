@@ -44,6 +44,7 @@ fun TasksScreen(
     actions: List<PromptAction>,
     lazyTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    maxExtensions: Int = Session.MAX_EXTENSIONS,
     onTask: (Task) -> Unit,
     onAddTask: (String) -> Unit,
     onLazy: (minutes: Int, reason: String) -> Unit,
@@ -112,6 +113,7 @@ fun TasksScreen(
             open = showLazy,
             lazyTime = lazyTime,
             maxMinutes = maxMinutes,
+            maxExtensions = maxExtensions,
             onDismiss = { showLazy = false },
             onStart = onLazy,
         )

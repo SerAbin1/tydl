@@ -383,9 +383,12 @@ class MainActivity : ComponentActivity() {
             lazyCarriedOverMinutes = lazyCarriedOverMinutes,
             minReasonWords = obsidianSettings.minReasonWords,
             doneTextRequired = obsidianSettings.doneTextRequired,
+            maxExtensions = obsidianSettings.maxExtensions,
+            quickPauseMinutes = obsidianSettings.quickPauseMinutes,
+            pauseMaxMinutes = obsidianSettings.pauseMaxMinutes,
             onPause = { minutes, reason ->
                 GuardActions.pause(this, minutes)
-                GuardActions.appendReflection(this, Reflections.pause(minutes, reason))
+                GuardActions.appendReflection(this, Reflections.pause(minutes, reason, obsidianSettings.pauseMaxMinutes))
                 refresh()
             },
             onResume = {

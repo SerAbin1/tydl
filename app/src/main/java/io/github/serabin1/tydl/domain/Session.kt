@@ -9,7 +9,7 @@ data class Session(
     val reason: String,
     val startedAt: Long,
     val endsAt: Long,
-    val requestedMinutes: Int = DEFAULT_MINUTES,
+    val requestedMinutes: Int = 5,
     val extensionsUsed: Int = 0,
     val lockIn: Boolean = false,
 ) {
@@ -17,7 +17,7 @@ data class Session(
 
     fun isOverrun(now: Long): Boolean = now >= endsAt
 
-    fun canExtend(): Boolean = extensionsUsed < MAX_EXTENSIONS
+    fun canExtend(maxExtensions: Int = MAX_EXTENSIONS): Boolean = extensionsUsed < maxExtensions
 
     fun remainingMinutes(now: Long): Int =
         ((endsAt - now).coerceAtLeast(0L) / MINUTE_MS).toInt()
@@ -35,7 +35,7 @@ data class Session(
      * Extension time is added from the current end, or from now when the session has already
      * overrun, so extending an expired session always buys the full extension length.
      */
-    fun extend(now: Long, minutes: Int = EXTENSION_MINUTES): Session {
+    fun extend(now: Long, minutes: Int): Session {
         if (!canExtend()) return this
         val safeMinutes = minutes.coerceIn(MIN_MINUTES, MAX_MINUTES_PER_GRANT)
         return copy(
@@ -46,16 +46,14 @@ data class Session(
 
     companion object {
         const val MINUTE_MS = 60_000L
-        const val DEFAULT_MINUTES = 5
         const val MIN_MINUTES = 1
         /** Absolute maximum minutes per grant for validation (3 hours). */
         const val MAX_MINUTES_PER_GRANT = 180
-        const val EXTENSION_MINUTES = 5
         const val MAX_EXTENSIONS = 2
 
         fun start(
             reason: String,
-            minutes: Int = DEFAULT_MINUTES,
+            minutes: Int,
             now: Long,
             lockIn: Boolean = false,
         ): Session {

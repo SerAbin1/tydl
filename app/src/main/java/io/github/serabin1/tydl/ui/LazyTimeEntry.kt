@@ -53,6 +53,7 @@ fun LazyTimeEntry(
     open: Boolean,
     lazyTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    maxExtensions: Int = Session.MAX_EXTENSIONS,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onDismiss: () -> Unit,
     onStart: (minutes: Int, reason: String) -> Unit,

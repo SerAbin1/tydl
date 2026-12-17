@@ -12,6 +12,8 @@ data class GuardState(
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
+    /** An overrun session ended on screen-off; show expiry on next unlock instead of done. */
+    val pendingExpiry: Boolean = false,
 ) {
     fun isPaused(now: Long): Boolean = now < pausedUntil
 }
@@ -50,7 +52,7 @@ sealed interface GuardEvent {
      */
     data class Extend(
         val now: Long,
-        val minutes: Int = Session.EXTENSION_MINUTES,
+        val minutes: Int,
         val reason: String = "",
     ) : GuardEvent
 
@@ -104,7 +106,7 @@ object GuardEngine {
         return if (session.isOverrun(now)) null else session.endsAt
     }
 
-    fun reduce(state: GuardState, event: GuardEvent, minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS): GuardStep = when (event) {
+    fun reduce(state: GuardState, event: GuardEvent, minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS, maxExtensions: Int = Session.MAX_EXTENSIONS): GuardStep = when (event) {
         is GuardEvent.Unlocked -> onUnlocked(state, event.now)
         is GuardEvent.DeadlineReached -> onDeadlineReached(state, event.now)
         is GuardEvent.Start -> GuardStep(
@@ -117,6 +119,8 @@ object GuardEngine {
                 ),
                 selectedTask = event.task,
                 promptOnPauseEnd = false,
+                completedSession = null,
+                pendingExpiry = false,
             ),
             if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
         )
@@ -128,7 +132,7 @@ object GuardEngine {
             } else {
                 // The session closed on the user's terms; the how-it-went flow takes over.
                 GuardStep(
-                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
+                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false, pendingExpiry = false),
                     GuardEffect.ShowDone,
                 )
             }
@@ -140,6 +144,7 @@ object GuardEngine {
                 completedSession = null,
                 selectedTask = null,
                 promptOnPauseEnd = false,
+                pendingExpiry = false,
             ),
             GuardEffect.None,
         )
@@ -148,7 +153,7 @@ object GuardEngine {
 
         is GuardEvent.Extend -> {
             val session = state.session
-            if (session != null && session.canExtend() && Reasons.typed(event.reason, minReasonWords) != null) {
+            if (session != null && session.canExtend(maxExtensions) && Reasons.typed(event.reason, minReasonWords) != null) {
                 val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
                 GuardStep(
                     state.copy(
@@ -185,6 +190,9 @@ object GuardEngine {
         if (state.promptOnPauseEnd && state.session == null) {
             return GuardStep(state.copy(promptOnPauseEnd = false), GuardEffect.ShowReasonTime)
         }
+        if (state.pendingExpiry) {
+            return GuardStep(state.copy(pendingExpiry = false), GuardEffect.ShowExpiry)
+        }
         if (state.completedSession != null) {
             return GuardStep(state, GuardEffect.ShowDone)
         }
@@ -199,8 +207,9 @@ object GuardEngine {
     private fun onScreenOff(state: GuardState, now: Long): GuardStep {
         val session = state.session ?: return GuardStep(state, GuardEffect.None)
         return if (session.isOverrun(now)) {
+            // Overrun session ending on screen-off: show expiry on next unlock, not done flow
             GuardStep(
-                state.copy(session = null, completedSession = session),
+                state.copy(session = null, completedSession = null, pendingExpiry = true),
                 GuardEffect.None,
             )
         } else {

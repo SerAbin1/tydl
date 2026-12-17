@@ -233,6 +233,66 @@ private fun BehaviourSection(
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = settings.maxExtensions.toString(),
+        onValueChange = { v ->
+            val e = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 5) ?: settings.maxExtensions
+            onSettingsChange(settings.copy(maxExtensions = e))
+        },
+        label = { Text("Max extensions per session") },
+        supportingText = { Text("How many times a session can be extended (1-5, default 2)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = settings.quickPauseMinutes.toString(),
+        onValueChange = { v ->
+            val q = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 10) ?: settings.quickPauseMinutes
+            onSettingsChange(settings.copy(quickPauseMinutes = q))
+        },
+        label = { Text("Quick pause minutes") },
+        supportingText = { Text("Minutes for the 'Just a minute' escape hatch (1-10, default 1)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = settings.minSleepGapHours.toString(),
+        onValueChange = { v ->
+            val h = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 8) ?: settings.minSleepGapHours
+            onSettingsChange(settings.copy(minSleepGapHours = h))
+        },
+        label = { Text("Min sleep gap (hours)") },
+        supportingText = { Text("Minimum screen-off gap to count as sleep (1-8, default 3)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = settings.pauseMaxMinutes.toString(),
+        onValueChange = { v ->
+            val p = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 480) ?: settings.pauseMaxMinutes
+            onSettingsChange(settings.copy(pauseMaxMinutes = p))
+        },
+        label = { Text("Pause max minutes") },
+        supportingText = { Text("Maximum minutes for a manual pause (1-480, default 180)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
 }
 
 @Composable

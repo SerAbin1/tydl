@@ -55,6 +55,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 fun ReasonTimeScreen(
     initialReason: String = "",
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    maxExtensions: Int = Session.MAX_EXTENSIONS,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onStart: (String, Int, Boolean) -> Unit,
     onBack: (() -> Unit)? = null,
