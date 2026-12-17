@@ -104,7 +104,7 @@ object GuardEngine {
         return if (session.isOverrun(now)) null else session.endsAt
     }
 
-    fun reduce(state: GuardState, event: GuardEvent): GuardStep = when (event) {
+    fun reduce(state: GuardState, event: GuardEvent, minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS): GuardStep = when (event) {
         is GuardEvent.Unlocked -> onUnlocked(state, event.now)
         is GuardEvent.DeadlineReached -> onDeadlineReached(state, event.now)
         is GuardEvent.Start -> GuardStep(
@@ -148,7 +148,7 @@ object GuardEngine {
 
         is GuardEvent.Extend -> {
             val session = state.session
-            if (session != null && session.canExtend() && Reasons.typed(event.reason) != null) {
+            if (session != null && session.canExtend() && Reasons.typed(event.reason, minReasonWords) != null) {
                 val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
                 GuardStep(
                     state.copy(

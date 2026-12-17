@@ -70,6 +70,8 @@ fun MainScreen(
     lazyTimeEnabled: Boolean,
     lazyTimeRatioPercent: Int,
     lazyCarriedOverMinutes: Int = 0,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+    doneTextRequired: Boolean = true,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
@@ -234,7 +236,7 @@ fun MainScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        PausePanel(isPaused = state.isPaused(now), onPause = onPause, onResume = onResume)
+        PausePanel(isPaused = state.isPaused(now), minReasonWords = minReasonWords, onPause = onPause, onResume = onResume)
 
         if (!overlayGranted || !notificationsGranted || !deviceAdminGranted) {
             Spacer(Modifier.height(28.dp))
@@ -280,6 +282,7 @@ fun MainScreen(
 @Composable
 private fun PausePanel(
     isPaused: Boolean,
+    minReasonWords: Int,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
 ) {
@@ -287,7 +290,7 @@ private fun PausePanel(
         var pauseReason by remember { mutableStateOf("") }
         var pausePanelOpen by remember { mutableStateOf(false) }
         val pauseMinutes = pauseMinutesText.toIntOrNull()
-        val pauseReasonAccepted = Reasons.typed(pauseReason)
+        val pauseReasonAccepted = Reasons.typed(pauseReason, minReasonWords)
         val pauseValid = pauseMinutes != null && pauseMinutes in 1..180 && pauseReasonAccepted != null
         if (isPaused) {
             OutlinedButton(
@@ -311,7 +314,7 @@ private fun PausePanel(
                 value = pauseReason,
                 onValueChange = { pauseReason = it },
                 label = { Text("Reason (required)") },
-                placeholder = { Text("At least ${Reasons.MIN_WORDS} words...") },
+                placeholder = { Text(if (minReasonWords <= 0) "Optional: why you're pausing." else "At least $minReasonWords words...") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(14.dp),

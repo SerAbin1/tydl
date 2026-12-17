@@ -53,6 +53,7 @@ fun LazyTimeEntry(
     open: Boolean,
     lazyTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onDismiss: () -> Unit,
     onStart: (minutes: Int, reason: String) -> Unit,
 ) {
@@ -62,7 +63,7 @@ fun LazyTimeEntry(
 
     val remainingMinutes = lazyTime.coerceAtLeast(0)
     val minutes = Session.promptMinutes(minutesText, maxMinutes)
-    val typedReason = Reasons.typed(reasonText)
+    val typedReason = Reasons.typed(reasonText, minReasonWords)
     val exceedsRemaining = minutes != null && minutes > remainingMinutes
     val canStart = minutes != null && typedReason != null &&
         remainingMinutes > 0 && !exceedsRemaining
@@ -123,7 +124,7 @@ fun LazyTimeEntry(
                     value = reasonText,
                     onValueChange = { reasonText = it },
                     label = { Text("Reason") },
-                    supportingText = { Text("At least 4 words: why you're taking a break.") },
+                    supportingText = { Text(if (minReasonWords <= 0) "Optional: why you're taking a break." else "At least $minReasonWords words: why you're taking a break.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,

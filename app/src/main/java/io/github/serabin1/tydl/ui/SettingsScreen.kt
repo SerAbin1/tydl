@@ -293,6 +293,28 @@ private fun ProductivitySection(
     Spacer(Modifier.height(8.dp))
     TextButton(onClick = onOpenQuotes) { Text("Manage quotes", color = Tide) }
 
+    Spacer(Modifier.height(16.dp))
+    SettingsToggleRow(
+        title = "Require reflection on end",
+        subtitle = "Ask how it went when you end a session",
+        checked = settings.doneTextRequired,
+        onCheckedChange = { onSettingsChange(settings.copy(doneTextRequired = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = settings.minReasonWords.toString(),
+        onValueChange = { v ->
+            val w = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 20) ?: settings.minReasonWords
+            onSettingsChange(settings.copy(minReasonWords = w))
+        },
+        label = { Text("Min reason words") },
+        supportingText = { Text("Minimum words for a typed reason (0 = optional, 1-20, default 4)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
     Spacer(Modifier.height(8.dp))
 }
 

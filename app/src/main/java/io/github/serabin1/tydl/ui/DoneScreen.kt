@@ -49,10 +49,12 @@ fun DoneScreen(
     onStartAnother: (String) -> Unit = {},
     showClose: Boolean = true,
     showStartAnother: Boolean = true,
+    doneTextRequired: Boolean = true,
 ) {
     var askFinish by remember { mutableStateOf(task != null) }
     var reflectionText by remember { mutableStateOf("") }
     val reflection = DoneOutcome.reflection(reflectionText)
+    val hasReflection = if (doneTextRequired) reflection != null else true
 
     Column(
         modifier = Modifier
@@ -125,7 +127,7 @@ fun DoneScreen(
                 value = reflectionText,
                 onValueChange = { reflectionText = it },
                 label = { Text("How it went") },
-                supportingText = { Text("Required.") },
+                supportingText = { Text(if (doneTextRequired) "Required." else "Optional.") },
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -134,7 +136,7 @@ fun DoneScreen(
             if (showClose) {
                 Button(
                     onClick = { reflection?.let(onDone) },
-                    enabled = reflection != null,
+                    enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
                     modifier = Modifier.fillMaxWidth().height(58.dp),
@@ -146,7 +148,7 @@ fun DoneScreen(
             if (showStartAnother) {
                 OutlinedButton(
                     onClick = { reflection?.let(onStartAnother) },
-                    enabled = reflection != null,
+                    enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                 ) {

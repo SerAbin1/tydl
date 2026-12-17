@@ -53,13 +53,14 @@ fun ExtensionScreen(
     /** Inline feedback after a refused extension; null in the normal flow. */
     notice: String? = null,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onExtend: (String, Int) -> Unit,
     onCancel: () -> Unit,
 ) {
     var reasonText by remember(initialReason) { mutableStateOf(initialReason) }
     var minutesText by remember { mutableStateOf("") }
 
-    val reason = Reasons.accepted(reasonText, preFilled = initialReason.isNotBlank())
+    val reason = Reasons.accepted(reasonText, preFilled = initialReason.isNotBlank(), minWords = minReasonWords)
     val minutes = Session.promptMinutes(minutesText, maxMinutes)
     val overLazyAvailable = minutes != null && lazyExtensionAvailableMinutes != null &&
         minutes > lazyExtensionAvailableMinutes
@@ -121,7 +122,7 @@ fun ExtensionScreen(
             value = reasonText,
             onValueChange = { reasonText = it },
             label = { Text("Reason for extending") },
-            supportingText = { Text("At least 4 words: why you need the time.") },
+            supportingText = { Text(if (minReasonWords <= 0) "Optional: why you need the time." else "At least $minReasonWords words: why you need the time.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(14.dp),

@@ -35,6 +35,10 @@ data class TydlSettings(
     val lazyTimeRatioPercent: Int = DEFAULT_LAZY_TIME_RATIO_PERCENT,
     /** Maximum minutes per session grant (1-180, default 60). */
     val maxSessionMinutes: Int = DEFAULT_MAX_SESSION_MINUTES,
+    /** Minimum words for a typed reason (0 = optional, default 4). */
+    val minReasonWords: Int = DEFAULT_MIN_REASON_WORDS,
+    /** Whether the "how it went" reflection text is required when ending a session. */
+    val doneTextRequired: Boolean = DEFAULT_DONE_TEXT_REQUIRED,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -56,6 +60,8 @@ data class TydlSettings(
         const val DEFAULT_LAZY_TIME = true
         const val DEFAULT_LAZY_TIME_RATIO_PERCENT = 27
         const val DEFAULT_MAX_SESSION_MINUTES = 60
+        const val DEFAULT_MIN_REASON_WORDS = 4
+        const val DEFAULT_DONE_TEXT_REQUIRED = true
 
         fun defaults() = TydlSettings()
     }
@@ -95,6 +101,8 @@ class TydlSettingsStore(context: Context) {
         lazyTimeEnabled = prefs.getBoolean(KEY_LAZY_TIME_ENABLED, TydlSettings.DEFAULT_LAZY_TIME),
         lazyTimeRatioPercent = prefs.getInt(KEY_LAZY_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LAZY_TIME_RATIO_PERCENT),
         maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
+        minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
+        doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
     )
 
     fun save(settings: TydlSettings) {
@@ -119,6 +127,8 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_LAZY_TIME_ENABLED, settings.lazyTimeEnabled)
             putInt(KEY_LAZY_TIME_RATIO_PERCENT, settings.lazyTimeRatioPercent)
             putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
+            putInt(KEY_MIN_REASON_WORDS, settings.minReasonWords)
+            putBoolean(KEY_DONE_TEXT_REQUIRED, settings.doneTextRequired)
         }
     }
 
@@ -144,5 +154,7 @@ class TydlSettingsStore(context: Context) {
         const val KEY_LAZY_TIME_ENABLED = "lazy_time_enabled"
         const val KEY_LAZY_TIME_RATIO_PERCENT = "lazy_time_ratio_percent"
         const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
+        const val KEY_MIN_REASON_WORDS = "min_reason_words"
+        const val KEY_DONE_TEXT_REQUIRED = "done_text_required"
     }
 }

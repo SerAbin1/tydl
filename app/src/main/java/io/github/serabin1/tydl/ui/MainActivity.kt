@@ -307,6 +307,7 @@ class MainActivity : ComponentActivity() {
                                     GuardActions.extend(this, reason, minutes, maxMinutes = obsidianSettings.maxSessionMinutes)
                                 },
                                 maxMinutes = obsidianSettings.maxSessionMinutes,
+                                doneTextRequired = obsidianSettings.doneTextRequired,
                                 )
                             }
 
@@ -380,6 +381,8 @@ class MainActivity : ComponentActivity() {
             lazyTimeEnabled = obsidianSettings.lazyTimeEnabled,
             lazyTimeRatioPercent = obsidianSettings.lazyTimeRatioPercent,
             lazyCarriedOverMinutes = lazyCarriedOverMinutes,
+            minReasonWords = obsidianSettings.minReasonWords,
+            doneTextRequired = obsidianSettings.doneTextRequired,
             onPause = { minutes, reason ->
                 GuardActions.pause(this, minutes)
                 GuardActions.appendReflection(this, Reflections.pause(minutes, reason))

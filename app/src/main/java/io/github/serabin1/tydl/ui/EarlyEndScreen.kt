@@ -43,6 +43,7 @@ fun EarlyEndScreen(
     onStartAnother: (String) -> Unit,
     onTaskFinished: () -> Unit = {},
     onDone: (String) -> Unit,
+    doneTextRequired: Boolean = true,
 ) {
     var mode by remember { mutableStateOf(false) }
 
@@ -53,6 +54,7 @@ fun EarlyEndScreen(
             onTaskFinished = onTaskFinished,
             onDone = onDone,
             onStartAnother = onStartAnother,
+            doneTextRequired = doneTextRequired,
         )
     } else {
         Column(

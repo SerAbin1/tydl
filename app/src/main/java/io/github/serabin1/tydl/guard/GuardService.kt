@@ -427,7 +427,8 @@ class GuardService : Service() {
 
     private fun handle(event: GuardEvent) {
         reminders.checkReminders(state.session?.isBreakSession == true)
-        val step = GuardEngine.reduce(state, event)
+        val settings = settingsStore.load()
+        val step = GuardEngine.reduce(state, event, settings.minReasonWords)
         val changed = step.state != state
         if (changed) {
             state = step.state
@@ -626,6 +627,7 @@ class GuardService : Service() {
      */
     @Composable
     private fun OverlayContent(screen: OverlayScreen) {
+        val settings = settingsStore.load()
         when (screen) {
             is OverlayScreen.Tasks -> TasksScreen(
                 actions = screen.actions,
@@ -710,6 +712,7 @@ class GuardService : Service() {
                     GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
                 },
                 maxMinutes = screen.maxMinutes,
+                doneTextRequired = settings.doneTextRequired,
             )
 
             is OverlayScreen.Done -> DoneScreen(
@@ -723,6 +726,7 @@ class GuardService : Service() {
                     overlays.dismissIf { it is OverlayScreen.Done }
                 },
                 showStartAnother = false,
+                doneTextRequired = settings.doneTextRequired,
             )
         }
     }

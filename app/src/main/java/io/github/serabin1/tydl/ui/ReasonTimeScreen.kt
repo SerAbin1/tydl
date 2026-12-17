@@ -55,6 +55,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 fun ReasonTimeScreen(
     initialReason: String = "",
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onStart: (String, Int, Boolean) -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
@@ -63,7 +64,7 @@ fun ReasonTimeScreen(
     var lockIn by remember { mutableStateOf(false) }
 
     val preFilled = initialReason.isNotBlank()
-    val reason = Reasons.accepted(reasonText, preFilled = preFilled)
+    val reason = Reasons.accepted(reasonText, preFilled = preFilled, minWords = minReasonWords)
     val minutes = Session.promptMinutes(minutesText, maxMinutes)
 
     Column(
@@ -134,7 +135,7 @@ fun ReasonTimeScreen(
             value = reasonText,
             onValueChange = { reasonText = it },
             label = { Text("Reason") },
-            supportingText = { Text("At least 4 words: why you're opening your phone.") },
+            supportingText = { Text(if (minReasonWords <= 0) "Optional: why you're opening your phone." else "At least $minReasonWords words: why you're opening your phone.") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(14.dp),

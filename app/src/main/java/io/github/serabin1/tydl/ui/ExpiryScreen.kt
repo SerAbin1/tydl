@@ -54,6 +54,7 @@ fun ExpiryScreen(
     onStartAnother: (String) -> Unit = {},
     onExtend: (String, Int) -> Unit,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
+    doneTextRequired: Boolean = true,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
 
@@ -79,6 +80,7 @@ fun ExpiryScreen(
             onTaskFinished = onTaskFinished,
             onDone = onDone,
             onStartAnother = onStartAnother,
+            doneTextRequired = doneTextRequired,
         )
 
         ExpiryMode.Choice -> Column(
