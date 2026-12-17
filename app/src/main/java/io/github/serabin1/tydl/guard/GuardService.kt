@@ -239,35 +239,24 @@ class GuardService : Service() {
                 val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
                 val lazyExempt = command.getBooleanExtra(GuardActions.EXTRA_LAZY_EXEMPT, false)
                 // Lazy means no resolved task text; productive (task) sessions are never gated.
-                val lazy = taskText == null
                 val settings = settingsStore.load()
                 val requestedMinutes =
                     minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
                 val at = now()
-                // The gate only applies when daily stats are enabled: stats are the ledger
-                // lazy time is earned/spent against, and with them off no earning is recorded.
-                val lazyTime = if (
-                    lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt
-                ) {
-                    val todayKey = TydlDay.key(at, settings.rolloverHour)
-                    val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
-                    val today = dailyStatsStore.loadToday()
-                    LazyTime.lazyTime(
-                        carriedOverMinutes = carried,
-                        productiveMinutes = today.totalMinutes,
-                        lazyMinutes = today.lazyMinutes,
-                        ratioPercent = settings.lazyTimeRatioPercent,
-                    )
-                } else {
-                    0
-                }
-                val remainingMinutes = lazyTime.coerceAtLeast(0)
-                // Productive (task) sessions are never gated; lazy time only applies to taskless
-                // sessions where lazy-time + daily-stats tracking are on and not exempt.
-                if (
-                    lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt &&
-                    !LazyTime.canAfford(remainingMinutes, requestedMinutes)
-                ) {
+                val todayKey = TydlDay.key(at, settings.rolloverHour)
+                val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
+                val today = dailyStatsStore.loadToday()
+                val check = checkLazyStart(
+                    taskText = taskText,
+                    requestedMinutes = requestedMinutes,
+                    settings = settings,
+                    carriedOverMinutes = carried,
+                    productiveMinutes = today.totalMinutes,
+                    lazyMinutes = today.lazyMinutes,
+                    lazyExempt = lazyExempt,
+                )
+                val remainingMinutes = check.remainingMinutes
+                if (!check.allowed) {
                     TydlLog.i(
                         LogTag.SESSION,
                         "lazy start refused remaining=$remainingMinutes requested=$requestedMinutes",

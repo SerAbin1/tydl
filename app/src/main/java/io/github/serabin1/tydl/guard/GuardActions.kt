@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import io.github.serabin1.tydl.domain.DoneOutcome
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Session
+import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.domain.obsidian.Task
@@ -37,6 +39,45 @@ internal fun resolveSessionStartFields(
         taskDisplay = taskDisplay ?: task,
         lockIn = lockIn,
         lazyExempt = lazyExempt,
+    )
+}
+
+/** Result of the lazy-time gate: whether a lazy session may start and how many minutes remain. */
+internal data class LazyStartCheck(
+    val allowed: Boolean,
+    val remainingMinutes: Int,
+)
+
+/**
+ * Pure lazy-time gate for session start.
+ *
+ * A task session (non-null [taskText]) is never gated. A taskless session is gated only when
+ * lazy-time tracking and daily stats are both enabled and the session is not lazy-exempt.
+ * Returns [LazyStartCheck.allowed = true] whenever the gate does not apply.
+ */
+internal fun checkLazyStart(
+    taskText: String?,
+    requestedMinutes: Int,
+    settings: TydlSettings,
+    carriedOverMinutes: Int,
+    productiveMinutes: Int,
+    lazyMinutes: Int,
+    lazyExempt: Boolean,
+): LazyStartCheck {
+    val lazy = taskText == null
+    if (!lazy || !settings.lazyTimeEnabled || !settings.dailyStatsEnabled || lazyExempt) {
+        return LazyStartCheck(allowed = true, remainingMinutes = 0)
+    }
+    val lazyTime = LazyTime.lazyTime(
+        carriedOverMinutes = carriedOverMinutes,
+        productiveMinutes = productiveMinutes,
+        lazyMinutes = lazyMinutes,
+        ratioPercent = settings.lazyTimeRatioPercent,
+    )
+    val remainingMinutes = lazyTime.coerceAtLeast(0)
+    return LazyStartCheck(
+        allowed = LazyTime.canAfford(remainingMinutes, requestedMinutes),
+        remainingMinutes = remainingMinutes,
     )
 }
 

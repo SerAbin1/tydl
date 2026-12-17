@@ -93,6 +93,17 @@ class SessionTest {
     }
 
     @Test
+    fun `extend clamps requested minutes into the supported range`() {
+        val session = Session.start(reason = "Email", minutes = 5, now = t0)
+
+        val huge = session.extend(t0, minutes = 999)
+        assertEquals(t0 + 5 * minute + Session.MAX_MINUTES_PER_GRANT * minute, huge.endsAt)
+
+        val tiny = session.extend(t0, minutes = 0)
+        assertEquals(t0 + 5 * minute + Session.MIN_MINUTES * minute, tiny.endsAt)
+    }
+
+    @Test
     fun `remaining seconds count down at second resolution`() {
         val session = Session.start(reason = "Email", minutes = 5, now = t0)
 

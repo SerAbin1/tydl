@@ -135,7 +135,13 @@ fun DoneScreen(
             Spacer(Modifier.height(32.dp))
             if (showClose) {
                 Button(
-                    onClick = { reflection?.let(onDone) },
+                    onClick = {
+                        if (doneTextRequired) {
+                            reflection?.let(onDone)
+                        } else {
+                            onDone(reflection.orEmpty())
+                        }
+                    },
                     enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
@@ -147,7 +153,13 @@ fun DoneScreen(
             }
             if (showStartAnother) {
                 OutlinedButton(
-                    onClick = { reflection?.let(onStartAnother) },
+                    onClick = {
+                        if (doneTextRequired) {
+                            reflection?.let(onStartAnother)
+                        } else {
+                            onStartAnother(reflection.orEmpty())
+                        }
+                    },
                     enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().height(54.dp),

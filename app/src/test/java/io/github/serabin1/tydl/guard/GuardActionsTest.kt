@@ -1,7 +1,10 @@
 package io.github.serabin1.tydl.guard
 
+import io.github.serabin1.tydl.data.TydlSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardActionsTest {
@@ -56,5 +59,111 @@ class GuardActionsTest {
     @Test
     fun `the lazy exemption uses the frozen wire key`() {
         assertEquals("lazy_exempt", GuardActions.EXTRA_LAZY_EXEMPT)
+    }
+
+    private val defaultSettings = TydlSettings.defaults()
+
+    @Test
+    fun `a task session is never gated by lazy time`() {
+        val check = checkLazyStart(
+            taskText = "Write the design doc",
+            requestedMinutes = 15,
+            settings = defaultSettings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 0,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertTrue(check.allowed)
+    }
+
+    @Test
+    fun `a lazy session within remaining lazy time is allowed`() {
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 5,
+            settings = defaultSettings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 100,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertTrue(check.allowed)
+        // 100 productive * 27% = 27 lazy minutes earned, 0 spent => 27 remaining
+        assertEquals(27, check.remainingMinutes)
+    }
+
+    @Test
+    fun `a lazy session exceeding remaining lazy time is refused`() {
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 30,
+            settings = defaultSettings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 100,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertFalse(check.allowed)
+        assertEquals(27, check.remainingMinutes)
+    }
+
+    @Test
+    fun `a lazy session with no remaining lazy time is refused`() {
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 1,
+            settings = defaultSettings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 0,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertFalse(check.allowed)
+        assertEquals(0, check.remainingMinutes)
+    }
+
+    @Test
+    fun `a lazy-exempt taskless session is never gated`() {
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 60,
+            settings = defaultSettings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 0,
+            lazyMinutes = 0,
+            lazyExempt = true,
+        )
+        assertTrue(check.allowed)
+    }
+
+    @Test
+    fun `lazy time disabled means no gating`() {
+        val settings = defaultSettings.copy(lazyTimeEnabled = false)
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 60,
+            settings = settings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 0,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertTrue(check.allowed)
+    }
+
+    @Test
+    fun `daily stats disabled means no gating`() {
+        val settings = defaultSettings.copy(dailyStatsEnabled = false)
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 60,
+            settings = settings,
+            carriedOverMinutes = 0,
+            productiveMinutes = 0,
+            lazyMinutes = 0,
+            lazyExempt = false,
+        )
+        assertTrue(check.allowed)
     }
 }
