@@ -242,7 +242,7 @@ class GuardService : Service() {
                 val lazy = taskText == null
                 val settings = settingsStore.load()
                 val requestedMinutes =
-                    minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+                    minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
                 val at = now()
                 // The gate only applies when daily stats are enabled: stats are the ledger
                 // lazy time is earned/spent against, and with them off no earning is recorded.
@@ -493,6 +493,7 @@ class GuardService : Service() {
     }
 
     private fun showReasonTimeForm() {
+        val settings = settingsStore.load()
         if (!Settings.canDrawOverlays(this)) {
             TydlLog.i(LogTag.REASON_TIME, "no overlay permission, using notification")
             notifyAlert(
@@ -508,6 +509,7 @@ class GuardService : Service() {
                     initialReason = task?.let { TaskDisplay.display(it) } ?: "",
                     task = task,
                     showBack = showBack,
+                    maxMinutes = settings.maxSessionMinutes,
                 )
             )
             TydlLog.i(LogTag.REASON_TIME, "overlay shown")
@@ -604,6 +606,7 @@ class GuardService : Service() {
             OverlayScreen.Tasks(
                 actions = actions,
                 lazyTime = lazyTime,
+                maxMinutes = settings.maxSessionMinutes,
             )
         )
     }
@@ -627,6 +630,7 @@ class GuardService : Service() {
             is OverlayScreen.Tasks -> TasksScreen(
                 actions = screen.actions,
                 lazyTime = screen.lazyTime,
+                maxMinutes = screen.maxMinutes,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
                 onLazy = { minutes, reason ->
@@ -645,6 +649,7 @@ class GuardService : Service() {
 
             is OverlayScreen.ReasonTime -> ReasonTimeScreen(
                 initialReason = screen.initialReason,
+                maxMinutes = screen.maxMinutes,
                 onStart = { reason, minutes, lockIn ->
                     overlays.dismissIf { it is OverlayScreen.ReasonTime }
                     val task = screen.task
@@ -702,8 +707,9 @@ class GuardService : Service() {
                 // no longer overrun, so a refused extension leaves the prompt up instead of
                 // looking like a successful one (see extendSession).
                 onExtend = { reason, minutes ->
-                    GuardActions.extend(this@GuardService, reason, minutes)
+                    GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
                 },
+                maxMinutes = screen.maxMinutes,
             )
 
             is OverlayScreen.Done -> DoneScreen(
@@ -754,7 +760,7 @@ class GuardService : Service() {
         // the running session's elapsed minutes. Only when daily stats are enabled: stats
         // are the ledger (see ACTION_START). Productive sessions are never gated.
         if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
-            val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+            val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
             val todayKey = TydlDay.key(now(), settings.rolloverHour)
             val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
@@ -850,6 +856,7 @@ class GuardService : Service() {
             task = state.selectedTask?.raw,
             lazyExtensionAvailableMinutes = lazyAvailable,
             notice = notice,
+            maxMinutes = settings.maxSessionMinutes,
         )
     }
 

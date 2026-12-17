@@ -54,6 +54,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 @Composable
 fun ReasonTimeScreen(
     initialReason: String = "",
+    maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     onStart: (String, Int, Boolean) -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
@@ -63,7 +64,7 @@ fun ReasonTimeScreen(
 
     val preFilled = initialReason.isNotBlank()
     val reason = Reasons.accepted(reasonText, preFilled = preFilled)
-    val minutes = Session.promptMinutes(minutesText)
+    val minutes = Session.promptMinutes(minutesText, maxMinutes)
 
     Column(
         modifier = Modifier
@@ -145,7 +146,7 @@ fun ReasonTimeScreen(
             onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
             label = { Text("Minutes") },
             supportingText = {
-                Text("${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes")
+                Text("${Session.MIN_MINUTES}-$maxMinutes minutes")
             },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

@@ -304,8 +304,9 @@ class MainActivity : ComponentActivity() {
                                     refresh()
                                 },
                                 onExtend = { reason, minutes ->
-                                    GuardActions.extend(this, reason, minutes)
+                                    GuardActions.extend(this, reason, minutes, maxMinutes = obsidianSettings.maxSessionMinutes)
                                 },
+                                maxMinutes = obsidianSettings.maxSessionMinutes,
                                 )
                             }
 

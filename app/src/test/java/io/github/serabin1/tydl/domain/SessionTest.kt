@@ -157,7 +157,7 @@ class SessionTest {
         val session = Session.start("Email", 5, t0)
 
         assertEquals(t0 + 35 * minute, session.extend(t0, minutes = 30).endsAt)
-        assertEquals(t0 + 65 * minute, session.extend(t0, minutes = 999).endsAt) // clamped to 60
+        assertEquals(t0 + 185 * minute, session.extend(t0, minutes = 999).endsAt) // clamped to 180
         assertEquals(t0 + 6 * minute, session.extend(t0, minutes = 0).endsAt) // clamped to 1
     }
 

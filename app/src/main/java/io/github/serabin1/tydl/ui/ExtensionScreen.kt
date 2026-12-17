@@ -52,6 +52,7 @@ fun ExtensionScreen(
     lazyExtensionAvailableMinutes: Int? = null,
     /** Inline feedback after a refused extension; null in the normal flow. */
     notice: String? = null,
+    maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     onExtend: (String, Int) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -59,7 +60,7 @@ fun ExtensionScreen(
     var minutesText by remember { mutableStateOf("") }
 
     val reason = Reasons.accepted(reasonText, preFilled = initialReason.isNotBlank())
-    val minutes = Session.promptMinutes(minutesText)
+    val minutes = Session.promptMinutes(minutesText, maxMinutes)
     val overLazyAvailable = minutes != null && lazyExtensionAvailableMinutes != null &&
         minutes > lazyExtensionAvailableMinutes
 
@@ -134,10 +135,10 @@ fun ExtensionScreen(
             supportingText = {
                 Text(
                     if (lazyExtensionAvailableMinutes != null) {
-                        "${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes · " +
+                        "${Session.MIN_MINUTES}-$maxMinutes minutes · " +
                             "$lazyExtensionAvailableMinutes min of lazy time left"
                     } else {
-                        "${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes"
+                        "${Session.MIN_MINUTES}-$maxMinutes minutes"
                     }
                 )
             },

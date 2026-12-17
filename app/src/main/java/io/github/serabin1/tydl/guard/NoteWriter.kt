@@ -116,7 +116,8 @@ class NoteWriter(
         applyExtend: (Int) -> Unit,
         sessionAfter: () -> Session?,
     ) {
-        val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+        val settings = settingsLoader()
+        val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
         applyExtend(safeMinutes)
         val after = sessionAfter()
         if (after != null && sessionBefore != null &&

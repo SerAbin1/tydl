@@ -16,12 +16,16 @@ sealed interface OverlayScreen {
         val actions: List<PromptAction>,
         /** Signed lazy balance including carry-over: positive = credit, negative = debt. */
         val lazyTime: Int,
+        /** Maximum minutes per session grant (user-configured). */
+        val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     ) : OverlayScreen
 
     data class ReasonTime(
         val initialReason: String,
         val task: Task?,
         val showBack: Boolean,
+        /** Maximum minutes per session grant (user-configured). */
+        val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     ) : OverlayScreen
 
     data class LockIn(val session: Session) : OverlayScreen
@@ -37,6 +41,8 @@ sealed interface OverlayScreen {
         val lazyExtensionAvailableMinutes: Int? = null,
         /** Inline feedback shown after a refused extension; null in the normal flow. */
         val notice: String? = null,
+        /** Maximum minutes per session grant (user-configured). */
+        val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     ) : OverlayScreen
 
     data class Done(val session: Session, val task: String?) : OverlayScreen

@@ -137,11 +137,12 @@ object GuardActions {
         context: Context,
         reason: String,
         minutes: Int = Session.EXTENSION_MINUTES,
+        maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     ) = send(
         context,
         base(context)
             .setAction(ACTION_EXTEND)
-            .putExtra(EXTRA_MINUTES, minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT))
+            .putExtra(EXTRA_MINUTES, minutes.coerceIn(Session.MIN_MINUTES, maxMinutes))
             .putExtra(EXTRA_REASON, reason),
     )
 

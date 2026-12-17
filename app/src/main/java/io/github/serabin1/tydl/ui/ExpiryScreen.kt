@@ -53,6 +53,7 @@ fun ExpiryScreen(
     onDone: (String) -> Unit,
     onStartAnother: (String) -> Unit = {},
     onExtend: (String, Int) -> Unit,
+    maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
 
@@ -65,6 +66,7 @@ fun ExpiryScreen(
             initialReason = "",
             lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
             notice = notice,
+            maxMinutes = maxMinutes,
             onExtend = { reason, minutes ->
                 onExtend(reason, minutes)
             },

@@ -23,7 +23,7 @@ class ReflectionsTest {
 
     @Test
     fun `extension minutes are clamped to the supported range`() {
-        assertEquals("\t- 60m → a bit more time",
+        assertEquals("\t- 180m → a bit more time",
             Reflections.extension(999, "a bit more time"))
     }
 

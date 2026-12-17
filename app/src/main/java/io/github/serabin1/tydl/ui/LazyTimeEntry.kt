@@ -52,6 +52,7 @@ import io.github.serabin1.tydl.ui.theme.Mist
 fun LazyTimeEntry(
     open: Boolean,
     lazyTime: Int,
+    maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     onDismiss: () -> Unit,
     onStart: (minutes: Int, reason: String) -> Unit,
 ) {
@@ -60,7 +61,7 @@ fun LazyTimeEntry(
     if (!open) return
 
     val remainingMinutes = lazyTime.coerceAtLeast(0)
-    val minutes = Session.promptMinutes(minutesText)
+    val minutes = Session.promptMinutes(minutesText, maxMinutes)
     val typedReason = Reasons.typed(reasonText)
     val exceedsRemaining = minutes != null && minutes > remainingMinutes
     val canStart = minutes != null && typedReason != null &&
@@ -110,7 +111,7 @@ fun LazyTimeEntry(
                     onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
                     label = { Text("Minutes") },
                     supportingText = {
-                        Text("${Session.MIN_MINUTES}-${Session.MAX_MINUTES_PER_GRANT} minutes")
+                        Text("${Session.MIN_MINUTES}-$maxMinutes minutes")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

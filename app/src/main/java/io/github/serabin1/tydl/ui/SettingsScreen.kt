@@ -28,6 +28,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -215,7 +217,21 @@ private fun BehaviourSection(
         enabled = settings.dailyStatsEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(sleepTrackingEnabled = it)) },
     )
+    Spacer(Modifier.height(8.dp))
 
+    OutlinedTextField(
+        value = settings.maxSessionMinutes.toString(),
+        onValueChange = { v ->
+            val m = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 180) ?: settings.maxSessionMinutes
+            onSettingsChange(settings.copy(maxSessionMinutes = m))
+        },
+        label = { Text("Max session minutes") },
+        supportingText = { Text("Maximum minutes per session (1-180, default 60)") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
     Spacer(Modifier.height(8.dp))
 }
 

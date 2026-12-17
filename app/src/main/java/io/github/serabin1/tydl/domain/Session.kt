@@ -48,7 +48,8 @@ data class Session(
         const val MINUTE_MS = 60_000L
         const val DEFAULT_MINUTES = 5
         const val MIN_MINUTES = 1
-        const val MAX_MINUTES_PER_GRANT = 60
+        /** Absolute maximum minutes per grant for validation (3 hours). */
+        const val MAX_MINUTES_PER_GRANT = 180
         const val EXTENSION_MINUTES = 5
         const val MAX_EXTENSIONS = 2
 
@@ -70,10 +71,10 @@ data class Session(
 
         /**
          * Parses minutes typed on a prompt screen, or null when the text is not a whole
-         * number inside the grant range ([MIN_MINUTES]..[MAX_MINUTES_PER_GRANT]).
+         * number inside the grant range ([MIN_MINUTES]..[maxMinutes]).
          */
-        fun promptMinutes(text: String): Int? =
-            text.toIntOrNull()?.takeIf { it in MIN_MINUTES..MAX_MINUTES_PER_GRANT }
+        fun promptMinutes(text: String, maxMinutes: Int = MAX_MINUTES_PER_GRANT): Int? =
+            text.toIntOrNull()?.takeIf { it in MIN_MINUTES..maxMinutes }
 
         /** `MM:SS` countdown text for a duration in whole seconds: 3600 -> "60:00", 59 -> "00:59". */
         fun formatClock(seconds: Long): String {

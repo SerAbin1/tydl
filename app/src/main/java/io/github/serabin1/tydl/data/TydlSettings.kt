@@ -33,6 +33,8 @@ data class TydlSettings(
     // productive time (27 == 0.27) and is clamped/validated by LazyTime later.
     val lazyTimeEnabled: Boolean = DEFAULT_LAZY_TIME,
     val lazyTimeRatioPercent: Int = DEFAULT_LAZY_TIME_RATIO_PERCENT,
+    /** Maximum minutes per session grant (1-180, default 60). */
+    val maxSessionMinutes: Int = DEFAULT_MAX_SESSION_MINUTES,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -53,6 +55,7 @@ data class TydlSettings(
 
         const val DEFAULT_LAZY_TIME = true
         const val DEFAULT_LAZY_TIME_RATIO_PERCENT = 27
+        const val DEFAULT_MAX_SESSION_MINUTES = 60
 
         fun defaults() = TydlSettings()
     }
@@ -91,6 +94,7 @@ class TydlSettingsStore(context: Context) {
         quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
         lazyTimeEnabled = prefs.getBoolean(KEY_LAZY_TIME_ENABLED, TydlSettings.DEFAULT_LAZY_TIME),
         lazyTimeRatioPercent = prefs.getInt(KEY_LAZY_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LAZY_TIME_RATIO_PERCENT),
+        maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
     )
 
     fun save(settings: TydlSettings) {
@@ -114,6 +118,7 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
             putBoolean(KEY_LAZY_TIME_ENABLED, settings.lazyTimeEnabled)
             putInt(KEY_LAZY_TIME_RATIO_PERCENT, settings.lazyTimeRatioPercent)
+            putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
         }
     }
 
@@ -138,5 +143,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_QUOTES = "quotes"
         const val KEY_LAZY_TIME_ENABLED = "lazy_time_enabled"
         const val KEY_LAZY_TIME_RATIO_PERCENT = "lazy_time_ratio_percent"
+        const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
     }
 }

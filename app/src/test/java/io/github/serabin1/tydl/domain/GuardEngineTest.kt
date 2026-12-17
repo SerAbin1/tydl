@@ -469,7 +469,7 @@ class GuardEngineTest {
     @Test
     fun `extending with an out-of-range minute count is clamped`() {
         val huge = GuardEngine.reduce(started(), GuardEvent.Extend(t0, minutes = 999, reason = "one more lap right now"))
-        assertEquals(t0 + 5 * minute + 60 * minute, huge.state.session!!.endsAt)
+        assertEquals(t0 + 5 * minute + 180 * minute, huge.state.session!!.endsAt)
 
         val tiny = GuardEngine.reduce(started(), GuardEvent.Extend(t0, minutes = 0, reason = "one more lap right now"))
         assertEquals(t0 + 5 * minute + 1 * minute, tiny.state.session!!.endsAt)
