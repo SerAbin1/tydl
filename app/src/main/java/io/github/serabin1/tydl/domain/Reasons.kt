@@ -14,7 +14,7 @@ object Reasons {
 
     fun typed(text: String, minWords: Int = DEFAULT_MIN_WORDS): String? {
         val n = normalize(text)
-        return if (minWords <= 0) n.ifBlank { null } else n.takeIf { words(n) >= minWords }
+        return if (minWords <= 0) n else n.takeIf { words(n) >= minWords }
     }
 
     fun picked(text: String): String? = normalize(text).ifBlank { null }

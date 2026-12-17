@@ -125,7 +125,6 @@ fun LazyTimeEntry(
                     value = reasonText,
                     onValueChange = { reasonText = it },
                     label = { Text("Reason") },
-                    supportingText = { Text(if (minReasonWords <= 0) "Optional: why you're taking a break." else "At least $minReasonWords words: why you're taking a break.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,

@@ -37,7 +37,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 /**
  * The unlock prompt: one continuous list of [actions]. Task buttons keep their Obsidian order;
  * Lazy, Add task and Just 1 min sit at random positions among them, so none has a memorisable
- * spot. The Lazy and Add task popup state lives here.
+ * spot. The Lazy, Add task and Reason+Time popup state lives here.
  */
 @Composable
 fun TasksScreen(
@@ -45,13 +45,15 @@ fun TasksScreen(
     lazyTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     maxExtensions: Int = Session.MAX_EXTENSIONS,
-    onTask: (Task) -> Unit,
+    onTask: (Task, String, Int, Boolean) -> Unit,
     onAddTask: (String) -> Unit,
     onLazy: (minutes: Int, reason: String) -> Unit,
     onJustAMinute: () -> Unit,
 ) {
     var showLazy by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
+    var showReasonTime by remember { mutableStateOf(false) }
+    var pendingTask by remember { mutableStateOf<Task?>(null) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -68,7 +70,10 @@ fun TasksScreen(
             Spacer(Modifier.height(48.dp))
             actions.forEach { action ->
                 when (action) {
-                    is PromptAction.TaskAction -> PromptActionButton(onClick = { onTask(action.task) }) {
+                    is PromptAction.TaskAction -> PromptActionButton(onClick = {
+                        pendingTask = action.task
+                        showReasonTime = true
+                    }) {
                         Text(
                             text = TaskDisplay.display(action.task),
                             style = MaterialTheme.typography.titleMedium,
@@ -121,6 +126,22 @@ fun TasksScreen(
             open = showAddTask,
             onDismiss = { showAddTask = false },
             onAdd = onAddTask,
+        )
+        ReasonTimeEntry(
+            open = showReasonTime,
+            initialReason = pendingTask?.let { TaskDisplay.display(it) } ?: "",
+            maxMinutes = maxMinutes,
+            minReasonWords = 0,
+            onDismiss = {
+                showReasonTime = false
+                pendingTask = null
+            },
+            onStart = { reason, minutes, lockIn ->
+                val task = pendingTask ?: return@ReasonTimeEntry
+                onTask(task, reason, minutes, lockIn)
+                showReasonTime = false
+                pendingTask = null
+            },
         )
     }
 }

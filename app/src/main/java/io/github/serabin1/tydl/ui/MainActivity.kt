@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 maxMinutes = obsidianSettings.maxSessionMinutes,
                                 doneTextRequired = obsidianSettings.doneTextRequired,
+                                minReasonWords = obsidianSettings.minReasonWords,
                                 )
                             }
 

@@ -2,7 +2,6 @@ package io.github.serabin1.tydl.guard
 
 import io.github.serabin1.tydl.domain.PromptAction
 import io.github.serabin1.tydl.domain.Session
-import io.github.serabin1.tydl.domain.obsidian.Task
 
 /**
  * Everything the guard can put over the phone.
@@ -16,16 +15,6 @@ sealed interface OverlayScreen {
         val actions: List<PromptAction>,
         /** Signed lazy balance including carry-over: positive = credit, negative = debt. */
         val lazyTime: Int,
-        /** Maximum minutes per session grant (user-configured). */
-        val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-        /** Maximum extensions per session (user-configured). */
-        val maxExtensions: Int = Session.MAX_EXTENSIONS,
-    ) : OverlayScreen
-
-    data class ReasonTime(
-        val initialReason: String,
-        val task: Task?,
-        val showBack: Boolean,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
         /** Maximum extensions per session (user-configured). */

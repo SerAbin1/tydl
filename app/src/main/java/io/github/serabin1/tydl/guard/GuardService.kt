@@ -22,7 +22,6 @@ import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.PromptPlanner
-import io.github.serabin1.tydl.domain.PromptScreen
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
@@ -44,7 +43,6 @@ import io.github.serabin1.tydl.ui.DoneScreen
 import io.github.serabin1.tydl.ui.ExpiryScreen
 import io.github.serabin1.tydl.ui.LockInScreen
 import io.github.serabin1.tydl.ui.MainActivity
-import io.github.serabin1.tydl.ui.ReasonTimeScreen
 import io.github.serabin1.tydl.ui.TasksScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -468,46 +466,26 @@ class GuardService : Service() {
     private fun showReasonTime() {
         whenUnlocked("prompt") {
             scope.launch(Dispatchers.IO) {
-                // A picked task only needs the reason/time form; no vault read at all.
                 if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
-                    // Note already exists since rollover ran on unlock
                     val todayName = vault.todayFileName()
                     val content = vault.readNote(todayName)
                     val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
                     suggestedTasks = loadPendingTasks(snapshot)
                 }
                 withContext(Dispatchers.Main) {
-                    when (PromptPlanner.screen(hasPendingTask = pendingTask != null)) {
-                        PromptScreen.Tasks -> showTasks(suggestedTasks)
-                        PromptScreen.ReasonTime -> showReasonTimeForm()
+                    val settings = settingsStore.load()
+                    if (!Settings.canDrawOverlays(this@GuardService)) {
+                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, using notification")
+                        notifyAlert(
+                            title = "State your reason",
+                            text = "Tap to tell Tydl why you unlocked.",
+                            extra = GuardActions.EXTRA_SHOW_REASON_TIME,
+                        )
+                    } else {
+                        showTasks(suggestedTasks)
                     }
                 }
             }
-        }
-    }
-
-    private fun showReasonTimeForm() {
-        val settings = settingsStore.load()
-        if (!Settings.canDrawOverlays(this)) {
-            TydlLog.i(LogTag.REASON_TIME, "no overlay permission, using notification")
-            notifyAlert(
-                title = "State your reason",
-                text = "Tap to tell Tydl why you unlocked.",
-                extra = GuardActions.EXTRA_SHOW_REASON_TIME,
-            )
-        } else {
-            val task = pendingTask
-            val showBack = task != null || suggestedTasks.isNotEmpty()
-            overlays.show(
-                OverlayScreen.ReasonTime(
-                    initialReason = task?.let { TaskDisplay.display(it) } ?: "",
-                    task = task,
-                    showBack = showBack,
-                    maxMinutes = settings.maxSessionMinutes,
-                    maxExtensions = settings.maxExtensions,
-                )
-            )
-            TydlLog.i(LogTag.REASON_TIME, "overlay shown")
         }
     }
 
@@ -532,13 +510,21 @@ class GuardService : Service() {
     }
 
     /**
-     * User tapped a task in the Tasks list: pre-fill the reason/time form for it.
-     *
-     * The suggestion list stays, so Back returns to the Tasks list without reloading.
+     * User confirmed the reason/time form (from the Reason+Time popup in TasksScreen):
+     * starts the session for [task] with the given [reason], [minutes], and [lockIn].
      */
-    private fun pickTask(task: Task) {
-        pendingTask = task
-        showReasonTimeForm()
+    private fun pickTask(task: Task, reason: String, minutes: Int, lockIn: Boolean) {
+        overlays.dismissIf { it is OverlayScreen.Tasks }
+        GuardActions.startSession(
+            this@GuardService,
+            reason,
+            minutes,
+            taskText = task.text,
+            taskDisplay = TaskDisplay.display(task),
+            lockIn = lockIn,
+            lazyExempt = false,
+        )
+        clearPrompt()
     }
 
     private fun justAMinute() {
@@ -646,37 +632,6 @@ class GuardService : Service() {
                 onJustAMinute = ::justAMinute,
             )
 
-            is OverlayScreen.ReasonTime -> ReasonTimeScreen(
-                initialReason = screen.initialReason,
-                maxMinutes = screen.maxMinutes,
-                maxExtensions = screen.maxExtensions,
-                onStart = { reason, minutes, lockIn ->
-                    overlays.dismissIf { it is OverlayScreen.ReasonTime }
-                    val task = screen.task
-                    GuardActions.startSession(
-                        this@GuardService,
-                        reason,
-                        minutes,
-                        taskText = task?.text,
-                        taskDisplay = task?.let { TaskDisplay.display(it) },
-                        lockIn = lockIn,
-                        lazyExempt = screen.task == null && !screen.showBack,
-                    )
-                    pendingTask = null
-                },
-                onBack = if (screen.showBack) {
-                    {
-                        pendingTask = null
-                        // Re-show tasks with the same suggestions (or reload if empty)
-                        if (suggestedTasks.isNotEmpty()) {
-                            showTasks(suggestedTasks)
-                        } else {
-                            showReasonTime()
-                        }
-                    }
-                } else null,
-            )
-
             is OverlayScreen.LockIn -> LockInScreen(
                 session = screen.session,
                 onEndEarly = { handle(GuardEvent.EndEarly) },
@@ -711,6 +666,7 @@ class GuardService : Service() {
                 },
                 maxMinutes = screen.maxMinutes,
                 maxExtensions = screen.maxExtensions,
+                minReasonWords = settings.minReasonWords,
                 doneTextRequired = settings.doneTextRequired,
             )
 
@@ -902,8 +858,8 @@ class GuardService : Service() {
         }
     }
 
-    /** Clears only the prompt screen, so the reason/time form can be re-shown for another task. */
-    private fun dismissReasonTime() = overlays.dismissIf { it is OverlayScreen.ReasonTime }
+    /** Reason+Time is now a popup inside TasksScreen, so there is no overlay screen to dismiss. */
+    private fun dismissReasonTime() = Unit
 
     /** Clears only the expiry screen, so a re-show keeps whatever the user typed in. */
     private fun dismissExpiry() = overlays.dismissIf { it is OverlayScreen.Expiry }

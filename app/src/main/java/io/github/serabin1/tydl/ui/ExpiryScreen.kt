@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Ink
@@ -55,6 +56,7 @@ fun ExpiryScreen(
     onExtend: (String, Int) -> Unit,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     maxExtensions: Int = Session.MAX_EXTENSIONS,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     doneTextRequired: Boolean = true,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
@@ -70,6 +72,7 @@ fun ExpiryScreen(
             notice = notice,
             maxMinutes = maxMinutes,
             maxExtensions = maxExtensions,
+            minReasonWords = minReasonWords,
             onExtend = { reason, minutes ->
                 onExtend(reason, minutes)
             },
