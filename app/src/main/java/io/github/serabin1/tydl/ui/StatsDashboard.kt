@@ -46,6 +46,7 @@ internal fun StatsDashboard(
     onDaysWindowChange: (Int) -> Unit,
     lazyTimeEnabled: Boolean,
     lazyTimeRatioPercent: Int,
+    lazyCarriedOverMinutes: Int = 0,
 ) {
     val today = history.last()
     val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
@@ -55,7 +56,16 @@ internal fun StatsDashboard(
     val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
-    val lazyBalance = if (lazyTimeEnabled) LazyTime.balance(today, lazyTimeRatioPercent) else null
+    val lazySignedRemaining = if (lazyTimeEnabled) {
+        LazyTime.signedRemainingMinutesWithCarryOver(
+            lazyCarriedOverMinutes,
+            today.totalMinutes,
+            today.lazyMinutes,
+            lazyTimeRatioPercent,
+        )
+    } else {
+        null
+    }
     val lazyRemaining = if (lazyTimeEnabled) {
         StatsHistory.metricSummary(history) {
             LazyTime.remainingMinutes(it.totalMinutes, it.lazyMinutes, lazyTimeRatioPercent).toDouble()
@@ -86,12 +96,13 @@ internal fun StatsDashboard(
         StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
         StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
     }
-    if (lazyTimeEnabled && lazyBalance != null && lazyRemaining != null) {
+    if (lazyTimeEnabled && lazySignedRemaining != null && lazyRemaining != null) {
         Spacer(Modifier.height(10.dp))
         StatCard(
             "Lazy left",
-            // Signed, so overrun debt reads as e.g. -48m instead of an unexplained 0.
-            formatMinutes(lazyBalance.signedRemainingMinutes),
+            // Signed and carry-over aware: overrun debt reads as e.g. -48m, carried credit
+            // from earlier Tydl days is included instead of resetting at rollover.
+            formatMinutes(lazySignedRemaining),
             trendLabel(lazyRemaining),
             trendColor(lazyRemaining.trend),
             Modifier.fillMaxWidth(),

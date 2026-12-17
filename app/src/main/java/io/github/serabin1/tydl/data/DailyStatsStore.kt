@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.TydlDay
 
 /**
@@ -150,6 +151,31 @@ class DailyStatsStore(
             .sorted()
     }
 
+    /**
+     * The signed lazy-time balance carried into [today], advancing through any Tydl days skipped
+     * since the balance was last advanced. Days without a stats record contribute zero net, so a
+     * day with no activity neither adds nor subtracts from the carried balance.
+     *
+     * The result excludes [today]'s own stats — callers add today's earned/spent on top. This is
+     * what makes lazy time carry over to the next Tydl day instead of resetting at rollover hour.
+     */
+    fun lazyCarryInto(today: DayKey, ratioPercent: Int): Int {
+        val (balance, completedDay) = lazyCarryState()
+        val start = completedDay?.let { DayKey.of(it.toLocalDate().plusDays(1)) }
+        val foldFrom = if (start == null) dates().filter { it < today }.minOrNull() else start
+        val yesterday = DayKey.of(today.toLocalDate().minusDays(1))
+        var b = balance
+        dates().filter { date ->
+            val f = foldFrom ?: return@filter false
+            date in f..yesterday
+        }.forEach { date ->
+            val s = load(date)
+            b += LazyTime.earnedMinutes(s.totalMinutes, ratioPercent) - s.lazyMinutes.coerceAtLeast(0)
+        }
+        saveLazyCarryState(b, yesterday)
+        return b
+    }
+
     /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
     fun loadRecent(days: Int, now: Long = System.currentTimeMillis()): List<DailyStats> {
         val today = TydlDay.of(now, rolloverHour())
@@ -162,6 +188,14 @@ class DailyStatsStore(
     }
 
     private fun keyFor(date: DayKey) = "$PREFIX${date.value}"
+
+    private fun lazyCarryState(): Pair<Int, DayKey?> =
+        prefs.getInt(LAZY_CARRY_BALANCE, 0) to
+            prefs.getString(LAZY_CARRY_DAY, null)?.let { DayKey.parse(it) }
+
+    private fun saveLazyCarryState(balance: Int, day: DayKey) {
+        prefs.edit { putInt(LAZY_CARRY_BALANCE, balance); putString(LAZY_CARRY_DAY, day.value) }
+    }
 
     private fun encode(stats: DailyStats): String {
         return listOf(
@@ -224,5 +258,7 @@ class DailyStatsStore(
     private companion object {
         const val PREFS = "tydl_daily_stats"
         const val PREFIX = "stats_"
+        const val LAZY_CARRY_BALANCE = "lazy_carry_balance"
+        const val LAZY_CARRY_DAY = "lazy_carry_day"
     }
 }

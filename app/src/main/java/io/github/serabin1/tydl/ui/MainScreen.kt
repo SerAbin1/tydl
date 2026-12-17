@@ -69,6 +69,7 @@ fun MainScreen(
     habitGraphEnabled: Boolean,
     lazyTimeEnabled: Boolean,
     lazyTimeRatioPercent: Int,
+    lazyCarriedOverMinutes: Int = 0,
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
     onAllowOverlay: () -> Unit,
@@ -158,7 +159,14 @@ fun MainScreen(
         Spacer(Modifier.height(20.dp))
 
         if (statsEnabled && statsHistory.isNotEmpty()) {
-            StatsDashboard(history = statsHistory, daysWindow = daysWindow, onDaysWindowChange = onDaysWindowChange, lazyTimeEnabled = lazyTimeEnabled, lazyTimeRatioPercent = lazyTimeRatioPercent)
+            StatsDashboard(
+                history = statsHistory,
+                daysWindow = daysWindow,
+                onDaysWindowChange = onDaysWindowChange,
+                lazyTimeEnabled = lazyTimeEnabled,
+                lazyTimeRatioPercent = lazyTimeRatioPercent,
+                lazyCarriedOverMinutes = lazyCarriedOverMinutes,
+            )
         } else {
             Surface(
                 shape = RoundedCornerShape(16.dp),

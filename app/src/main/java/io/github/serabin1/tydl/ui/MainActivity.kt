@@ -264,7 +264,12 @@ class MainActivity : ComponentActivity() {
                                     session.isBreakSession && obsidianSettings.lazyTimeEnabled &&
                                     obsidianSettings.dailyStatsEnabled
                                 ) {
-                                    LazyTime.extensionAvailableMinutes(
+                                    val carried = dailyStatsStore.lazyCarryInto(
+                                        today.date,
+                                        obsidianSettings.lazyTimeRatioPercent,
+                                    )
+                                    LazyTime.extensionAvailableMinutesWithCarryOver(
+                                        carried,
                                         productiveMinutes = today.totalMinutes,
                                         lazyMinutes = today.lazyMinutes,
                                         ratioPercent = obsidianSettings.lazyTimeRatioPercent,
@@ -354,8 +359,11 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun MainContent() {
         var daysWindow by remember { mutableIntStateOf(7) }
-        val history = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
-            dailyStatsStore.loadRecent(daysWindow)
+        val todayKey = TydlDay.key(System.currentTimeMillis(), obsidianSettings.rolloverHour)
+        val (history, lazyCarriedOverMinutes) = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
+            val h = dailyStatsStore.loadRecent(daysWindow)
+            val carried = dailyStatsStore.lazyCarryInto(todayKey, obsidianSettings.lazyTimeRatioPercent)
+            h to carried
         }
         MainScreen(
             state = guardState,
@@ -369,6 +377,7 @@ class MainActivity : ComponentActivity() {
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             lazyTimeEnabled = obsidianSettings.lazyTimeEnabled,
             lazyTimeRatioPercent = obsidianSettings.lazyTimeRatioPercent,
+            lazyCarriedOverMinutes = lazyCarriedOverMinutes,
             onPause = { minutes, reason ->
                 GuardActions.pause(this, minutes)
                 GuardActions.appendReflection(this, Reflections.pause(minutes, reason))

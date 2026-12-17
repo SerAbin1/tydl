@@ -118,6 +118,34 @@ class LazyTimeTest {
     }
 
     @Test
+    fun `signed remaining with carry over adds carried balance to earned minus spent`() {
+        assertEquals(17, LazyTime.signedRemainingMinutesWithCarryOver(0, 100, 10, 27)) // 0 + 27 - 10
+        assertEquals(34, LazyTime.signedRemainingMinutesWithCarryOver(17, 100, 10, 27)) // 17 + 27 - 10
+        assertEquals(17, LazyTime.signedRemainingMinutesWithCarryOver(-10, 100, 0, 27)) // -10 + 27 - 0
+        assertEquals(27, LazyTime.signedRemainingMinutesWithCarryOver(0, 100, 0, 27)) // 0 + 27 - 0
+    }
+
+    @Test
+    fun `remaining with carry over floors at zero but tracks debt via signed`() {
+        // Overrun: 27 earned, 40 spent -> -13 signed, floored display 0.
+        assertEquals(0, LazyTime.remainingMinutesWithCarryOver(0, 100, 40, 27))
+        assertEquals(-13, LazyTime.signedRemainingMinutesWithCarryOver(0, 100, 40, 27))
+        // Carried credit offsets today's overrun.
+        assertEquals(7, LazyTime.remainingMinutesWithCarryOver(20, 100, 40, 27)) // 20 + 27 - 40
+        assertEquals(7, LazyTime.signedRemainingMinutesWithCarryOver(20, 100, 40, 27))
+    }
+
+    @Test
+    fun `extension availability with carry over reserves elapsed and includes carried credit`() {
+        // 100 productive earns 27, nothing spent, carried 17, 5 elapsed -> 39 left.
+        assertEquals(39, LazyTime.extensionAvailableMinutesWithCarryOver(17, 100, 0, 27, elapsedMinutes = 5))
+        // Carried 0: 41 productive earns 11, 11 elapsed -> 0 left.
+        assertEquals(0, LazyTime.extensionAvailableMinutesWithCarryOver(0, 41, 0, 27, elapsedMinutes = 11))
+        // Carried credit still available after today's earnings fully used.
+        assertEquals(10, LazyTime.extensionAvailableMinutesWithCarryOver(10, 41, 0, 27, elapsedMinutes = 11)) // 10 + 11 - 11
+    }
+
+    @Test
     fun `parseRatioPercent accepts in-range integers only`() {
         assertEquals(27, LazyTime.parseRatioPercent("27"))
         assertEquals(27, LazyTime.parseRatioPercent(" 27 "))

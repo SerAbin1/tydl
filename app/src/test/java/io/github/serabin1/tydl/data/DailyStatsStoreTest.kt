@@ -368,6 +368,65 @@ class DailyStatsStoreTest {
         assertEquals(3, recent[2].tasksDone)
     }
 
+    @Test
+    fun `lazyCarryInto carries zero when nothing has been recorded yet`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+
+        assertEquals(0, store.lazyCarryInto(day("2026-11-25"), 27))
+    }
+
+    @Test
+    fun `lazyCarryInto carries previous Tydl day's signed lazy balance into the next day`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th: 100 productive earns 27 at 27%, 10 lazy spent -> net +17 carried into the 25th.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
+    }
+
+    @Test
+    fun `lazyCarryInto carries debt when the previous day overran its lazy budget`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th: 100 productive earns 27, 40 lazy spent -> net -13 carried into the 25th.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 40))
+
+        assertEquals(-13, store.lazyCarryInto(day("2026-11-25"), 27))
+    }
+
+    @Test
+    fun `lazyCarryInto skips Tydl days that have no stats record`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th net +17, no record for the 25th, fresh on the 26th -> still 17 carried.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26"), 27))
+    }
+
+    @Test
+    fun `lazyCarryInto accumulates the net lazy position across multiple days`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th net +17, 25th: 100 productive earns 27, 20 lazy spent -> net +7.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-25")).copy(totalMinutes = 100, lazyMinutes = 20))
+
+        assertEquals(24, store.lazyCarryInto(day("2026-11-26"), 27)) // 17 + 7
+    }
+
+    @Test
+    fun `lazyCarryInto is idempotent within the same day`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
+    }
+
     // --- Suspected bugs (confirmed failing 2026-11 run; awaiting prod fix approval) ---
 
     @Ignore("BUG confirmed: record* reuses pendingStats regardless of date, so an unlock on the 26th merges into the 25th's pending record. Awaiting approval to fix DailyStatsStore.")

@@ -243,13 +243,17 @@ class GuardService : Service() {
                 val settings = settingsStore.load()
                 val requestedMinutes =
                     minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+                val at = now()
                 // The gate only applies when daily stats are enabled: stats are the ledger
                 // lazy time is earned/spent against, and with them off no earning is recorded.
                 val remainingMinutes = if (
                     lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt
                 ) {
+                    val todayKey = TydlDay.key(at, settings.rolloverHour)
+                    val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
                     val today = dailyStatsStore.loadToday()
-                    LazyTime.remainingMinutes(
+                    LazyTime.remainingMinutesWithCarryOver(
+                        carried,
                         today.totalMinutes,
                         today.lazyMinutes,
                         settings.lazyTimeRatioPercent,
@@ -746,15 +750,19 @@ class GuardService : Service() {
         if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
             val elapsedMinutes = live.elapsedMinutes(now())
+            val todayKey = TydlDay.key(now(), settings.rolloverHour)
+            val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
             val today = dailyStatsStore.loadToday()
-            val available = LazyTime.extensionAvailableMinutes(
+            val available = LazyTime.extensionAvailableMinutesWithCarryOver(
+                carried,
                 productiveMinutes = today.totalMinutes,
                 lazyMinutes = today.lazyMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
                 elapsedMinutes = elapsedMinutes,
             )
             if (!LazyTime.canAfford(available, safeMinutes)) {
-                val remaining = LazyTime.remainingMinutes(
+                val remaining = LazyTime.remainingMinutesWithCarryOver(
+                    carried,
                     today.totalMinutes,
                     today.lazyMinutes,
                     settings.lazyTimeRatioPercent,
@@ -820,8 +828,11 @@ class GuardService : Service() {
         val lazyAvailable = if (
             session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
         ) {
-            LazyTime.extensionAvailableMinutes(
-                productiveMinutes = todayStats!!.totalMinutes,
+            val todayKey = todayStats!!.date
+            val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
+            LazyTime.extensionAvailableMinutesWithCarryOver(
+                carried,
+                productiveMinutes = todayStats.totalMinutes,
                 lazyMinutes = todayStats.lazyMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
                 elapsedMinutes = session.elapsedMinutes(now()),

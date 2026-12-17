@@ -49,6 +49,46 @@ object LazyTime {
     fun signedRemainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
         earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0)
 
+    /**
+     * Lazy-time position for a day including [carriedOverMinutes] — the signed balance carried
+     * from earlier Tydl days. [carriedOverMinutes] may be negative (carried debt) or positive
+     * (carried credit). This is the building block for lazy time that does not reset at a new
+     * Tydl day.
+     */
+    fun signedRemainingMinutesWithCarryOver(
+        carriedOverMinutes: Int,
+        productiveMinutes: Int,
+        lazyMinutes: Int,
+        ratioPercent: Int,
+    ): Int =
+        carriedOverMinutes + earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0)
+
+    /**
+     * Same as [signedRemainingMinutesWithCarryOver] but floored at 0 for gating/display.
+     */
+    fun remainingMinutesWithCarryOver(
+        carriedOverMinutes: Int,
+        productiveMinutes: Int,
+        lazyMinutes: Int,
+        ratioPercent: Int,
+    ): Int =
+        signedRemainingMinutesWithCarryOver(carriedOverMinutes, productiveMinutes, lazyMinutes, ratioPercent)
+            .coerceAtLeast(0)
+
+    /**
+     * Lazy minutes still available to extend a running session by, including [carriedOverMinutes]
+     * from earlier Tydl days and reserving [elapsedMinutes] of the running session. Never negative.
+     */
+    fun extensionAvailableMinutesWithCarryOver(
+        carriedOverMinutes: Int,
+        productiveMinutes: Int,
+        lazyMinutes: Int,
+        ratioPercent: Int,
+        elapsedMinutes: Int,
+    ): Int =
+        (signedRemainingMinutesWithCarryOver(carriedOverMinutes, productiveMinutes, lazyMinutes, ratioPercent) -
+            elapsedMinutes.coerceAtLeast(0)).coerceAtLeast(0)
+
     fun balance(stats: DailyStats, ratioPercent: Int): Balance = Balance(
         earnedMinutes = earnedMinutes(stats.totalMinutes, ratioPercent),
         spentMinutes = stats.lazyMinutes.coerceAtLeast(0),
