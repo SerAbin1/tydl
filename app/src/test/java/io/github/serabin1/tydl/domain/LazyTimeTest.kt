@@ -27,11 +27,11 @@ class LazyTimeTest {
 
     @Test
     fun `remaining is earned minus spent and never negative`() {
-        assertEquals(17, LazyTime.remainingMinutes(100, 10, 27))
-        assertEquals(27, LazyTime.remainingMinutes(100, 0, 27))
-        assertEquals(0, LazyTime.remainingMinutes(100, 27, 27))
-        assertEquals(0, LazyTime.remainingMinutes(100, 40, 27)) // overrun debt floors display at 0
-        assertEquals(0, LazyTime.remainingMinutes(0, 5, 27))
+        assertEquals(17, LazyTime.lazyPosition(0, 100, 10, 27).remainingMinutes)
+        assertEquals(27, LazyTime.lazyPosition(0, 100, 0, 27).remainingMinutes)
+        assertEquals(0, LazyTime.lazyPosition(0, 100, 27, 27).remainingMinutes)
+        assertEquals(0, LazyTime.lazyPosition(0, 100, 40, 27).remainingMinutes) // overrun debt floors display at 0
+        assertEquals(0, LazyTime.lazyPosition(0, 0, 5, 27).remainingMinutes)
     }
 
     @Test
@@ -39,42 +39,42 @@ class LazyTimeTest {
         // On-device repro: 69 productive earns 18 at 27%, but 66 lazy already spent
         // (an 11-minute break that overran to 66 recorded minutes) -> -48 signed,
         // while the floored display remaining stays 0.
-        assertEquals(-48, LazyTime.signedRemainingMinutes(69, 66, 27))
-        assertEquals(0, LazyTime.remainingMinutes(69, 66, 27))
+        assertEquals(-48, LazyTime.lazyPosition(0, 69, 66, 27).signedRemaining)
+        assertEquals(0, LazyTime.lazyPosition(0, 69, 66, 27).remainingMinutes)
         // In credit, signed equals the floored remaining.
-        assertEquals(17, LazyTime.signedRemainingMinutes(100, 10, 27))
-        assertEquals(LazyTime.remainingMinutes(100, 10, 27), LazyTime.signedRemainingMinutes(100, 10, 27))
+        assertEquals(17, LazyTime.lazyPosition(0, 100, 10, 27).signedRemaining)
+        assertEquals(LazyTime.lazyPosition(0, 100, 10, 27).remainingMinutes, LazyTime.lazyPosition(0, 100, 10, 27).signedRemaining)
         // Exactly spent-to-zero is 0 either way; beyond that signed tracks the debt.
-        assertEquals(0, LazyTime.signedRemainingMinutes(100, 27, 27))
-        assertEquals(-13, LazyTime.signedRemainingMinutes(100, 40, 27))
+        assertEquals(0, LazyTime.lazyPosition(0, 100, 27, 27).signedRemaining)
+        assertEquals(-13, LazyTime.lazyPosition(0, 100, 40, 27).signedRemaining)
     }
 
     @Test
-    fun `balance bundles earned spent and remaining for a day`() {
+    fun `lazy position bundles earned spent and remaining for a day`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
             .withSessionStarted(100)
             .withLazySessionEnded(10)
 
-        val balance = LazyTime.balance(stats, 27)
+        val position = LazyTime.lazyPosition(0, stats.totalMinutes, stats.lazyMinutes, 27)
 
-        assertEquals(27, balance.earnedMinutes)
-        assertEquals(10, balance.spentMinutes)
-        assertEquals(17, balance.remainingMinutes)
-        assertEquals(17, balance.signedRemainingMinutes)
+        assertEquals(27, position.earnedMinutes)
+        assertEquals(10, position.spentMinutes)
+        assertEquals(17, position.remainingMinutes)
+        assertEquals(17, position.signedRemaining)
     }
 
     @Test
-    fun `balance signed remaining goes negative in debt`() {
+    fun `lazy position signed remaining goes negative in debt`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
             .withSessionStarted(69)
             .withLazySessionEnded(66)
 
-        val balance = LazyTime.balance(stats, 27)
+        val position = LazyTime.lazyPosition(0, stats.totalMinutes, stats.lazyMinutes, 27)
 
-        assertEquals(18, balance.earnedMinutes)
-        assertEquals(66, balance.spentMinutes)
-        assertEquals(0, balance.remainingMinutes)
-        assertEquals(-48, balance.signedRemainingMinutes)
+        assertEquals(18, position.earnedMinutes)
+        assertEquals(66, position.spentMinutes)
+        assertEquals(0, position.remainingMinutes)
+        assertEquals(-48, position.signedRemaining)
     }
 
     @Test
@@ -89,32 +89,32 @@ class LazyTimeTest {
     @Test
     fun `extension affordability subtracts elapsed so far`() {
         // 100 productive -> 27 earned, 0 spent: 20 elapsed leaves 7, a 5m extension fits, 8m does not.
-        assertTrue(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 20, extensionMinutes = 5))
-        assertFalse(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 20, extensionMinutes = 8))
+        assertTrue(LazyTime.canAfford(LazyTime.lazyPosition(0, 100, 0, 27, elapsedMinutes = 20).extensionAvailable, 5))
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 100, 0, 27, elapsedMinutes = 20).extensionAvailable, 8))
         // Elapsed beyond earned leaves nothing.
-        assertFalse(LazyTime.canAffordExtension(100, 0, 27, elapsedMinutes = 30, extensionMinutes = 1))
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 100, 0, 27, elapsedMinutes = 30).extensionAvailable, 1))
         // Already spent lazy time counts too: 27 earned, 20 spent, 0 elapsed -> 7 left.
-        assertTrue(LazyTime.canAffordExtension(100, 20, 27, elapsedMinutes = 0, extensionMinutes = 7))
-        assertFalse(LazyTime.canAffordExtension(100, 20, 27, elapsedMinutes = 0, extensionMinutes = 8))
+        assertTrue(LazyTime.canAfford(LazyTime.lazyPosition(0, 100, 20, 27, elapsedMinutes = 0).extensionAvailable, 7))
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 100, 20, 27, elapsedMinutes = 0).extensionAvailable, 8))
     }
 
     @Test
     fun `extension availability is remaining minus elapsed, floored at zero`() {
         // On-device repro: 41 productive at 27% earns 11, nothing spent yet.
         // An 11-minute break has consumed all of it: 0 left to extend with.
-        assertEquals(0, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 11))
-        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 11, extensionMinutes = 10))
-        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 11, extensionMinutes = 1))
+        assertEquals(0, LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 11).extensionAvailable)
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 11).extensionAvailable, 10))
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 11).extensionAvailable, 1))
         // Partially used: 3 elapsed of 11 leaves 8 — 8 fits, 9 does not.
-        assertEquals(8, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 3))
-        assertTrue(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 3, extensionMinutes = 8))
-        assertFalse(LazyTime.canAffordExtension(41, 0, 27, elapsedMinutes = 3, extensionMinutes = 9))
+        assertEquals(8, LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 3).extensionAvailable)
+        assertTrue(LazyTime.canAfford(LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 3).extensionAvailable, 8))
+        assertFalse(LazyTime.canAfford(LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 3).extensionAvailable, 9))
         // Elapsed beyond remaining floors at zero, never negative.
-        assertEquals(0, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = 30))
+        assertEquals(0, LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = 30).extensionAvailable)
         // Already-spent lazy time counts too: 27 earned, 20 spent, 0 elapsed -> 7 left.
-        assertEquals(7, LazyTime.extensionAvailableMinutes(100, 20, 27, elapsedMinutes = 0))
+        assertEquals(7, LazyTime.lazyPosition(0, 100, 20, 27, elapsedMinutes = 0).extensionAvailable)
         // Negative elapsed clamps to zero elapsed (full remaining available).
-        assertEquals(11, LazyTime.extensionAvailableMinutes(41, 0, 27, elapsedMinutes = -5))
+        assertEquals(11, LazyTime.lazyPosition(0, 41, 0, 27, elapsedMinutes = -5).extensionAvailable)
     }
 
     @Test
