@@ -50,44 +50,57 @@ object LazyTime {
         earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0)
 
     /**
-     * Lazy-time position for a day including [carriedOverMinutes] — the signed balance carried
-     * from earlier Tydl days. [carriedOverMinutes] may be negative (carried debt) or positive
-     * (carried credit). This is the building block for lazy time that does not reset at a new
-     * Tydl day.
+     * The complete lazy-time position for today, computed from a single source of truth:
+     * [carriedOverMinutes] (signed balance carried from earlier Tydl days) plus today's own
+     * earned/spent stats, reserving [elapsedMinutes] of any running session.
+     *
+     * Every caller derives every lazy number it needs (can-afford gate, extension availability,
+     * TasksScreen, StatsDashboard, expiry notice) from this one object so the guard, the app,
+     * and the logs can never disagree. All fields are whole minutes; only [signedRemaining]
+     * may be negative (debt); [remainingMinutes] and [extensionAvailable] floor at 0.
      */
-    fun signedRemainingMinutesWithCarryOver(
-        carriedOverMinutes: Int,
-        productiveMinutes: Int,
-        lazyMinutes: Int,
-        ratioPercent: Int,
-    ): Int =
-        carriedOverMinutes + earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0)
+    data class LazyPosition(
+        /** Signed balance carried from earlier Tydl days (negative = debt, positive = credit). */
+        val carriedOverMinutes: Int,
+        /** Productive (task-session) minutes earned against today. */
+        val earnedMinutes: Int,
+        /** Taskless (lazy/Break) minutes already spent today. */
+        val spentMinutes: Int,
+        /** Minutes already elapsed in the running session, reserved against the balance. */
+        val elapsedMinutes: Int,
+        /** carryOver + earned − spent; may be negative (in debt). */
+        val signedRemaining: Int,
+        /** signedRemaining floored at 0: lazy minutes left to spend/start with. */
+        val remainingMinutes: Int,
+        /** signedRemaining − elapsed, floored at 0: lazy minutes still available to extend by. */
+        val extensionAvailable: Int,
+    )
 
     /**
-     * Same as [signedRemainingMinutesWithCarryOver] but floored at 0 for gating/display.
+     * The single source of truth for today's lazy-time position. [carriedOverMinutes] may be
+     * negative (carried debt) or positive (carried credit). [elapsedMinutes] is reserved against
+     * the balance so a running session can't extend past what's left.
      */
-    fun remainingMinutesWithCarryOver(
+    fun lazyPosition(
         carriedOverMinutes: Int,
         productiveMinutes: Int,
         lazyMinutes: Int,
         ratioPercent: Int,
-    ): Int =
-        signedRemainingMinutesWithCarryOver(carriedOverMinutes, productiveMinutes, lazyMinutes, ratioPercent)
-            .coerceAtLeast(0)
-
-    /**
-     * Lazy minutes still available to extend a running session by, including [carriedOverMinutes]
-     * from earlier Tydl days and reserving [elapsedMinutes] of the running session. Never negative.
-     */
-    fun extensionAvailableMinutesWithCarryOver(
-        carriedOverMinutes: Int,
-        productiveMinutes: Int,
-        lazyMinutes: Int,
-        ratioPercent: Int,
-        elapsedMinutes: Int,
-    ): Int =
-        (signedRemainingMinutesWithCarryOver(carriedOverMinutes, productiveMinutes, lazyMinutes, ratioPercent) -
-            elapsedMinutes.coerceAtLeast(0)).coerceAtLeast(0)
+        elapsedMinutes: Int = 0,
+    ): LazyPosition {
+        val spent = lazyMinutes.coerceAtLeast(0)
+        val earned = earnedMinutes(productiveMinutes, ratioPercent)
+        val signedRemaining = carriedOverMinutes + earned - spent
+        return LazyPosition(
+            carriedOverMinutes = carriedOverMinutes,
+            earnedMinutes = earned,
+            spentMinutes = spent,
+            elapsedMinutes = elapsedMinutes.coerceAtLeast(0),
+            signedRemaining = signedRemaining,
+            remainingMinutes = signedRemaining.coerceAtLeast(0),
+            extensionAvailable = (signedRemaining - elapsedMinutes.coerceAtLeast(0)).coerceAtLeast(0),
+        )
+    }
 
     fun balance(stats: DailyStats, ratioPercent: Int): Balance = Balance(
         earnedMinutes = earnedMinutes(stats.totalMinutes, ratioPercent),

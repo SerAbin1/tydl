@@ -268,13 +268,13 @@ class MainActivity : ComponentActivity() {
                                         today.date,
                                         obsidianSettings.lazyTimeRatioPercent,
                                     )
-                                    LazyTime.extensionAvailableMinutesWithCarryOver(
-                                        carried,
+                                    LazyTime.lazyPosition(
+                                        carriedOverMinutes = carried,
                                         productiveMinutes = today.totalMinutes,
                                         lazyMinutes = today.lazyMinutes,
                                         ratioPercent = obsidianSettings.lazyTimeRatioPercent,
                                         elapsedMinutes = session.elapsedMinutes(nowMs),
-                                    )
+                                    ).extensionAvailable
                                 } else {
                                     null
                                 }
