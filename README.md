@@ -4,9 +4,9 @@ Tydl (pronounced tidal) lets you be intentional about your phone usage and helps
 
 It works by simply asking you for a Reason & Time when you open your app.
 
-In addition, you can connect it to your Obsidian vault to keep track of tasks, automatically mark them completed, track your sleep and daily stats, etc 
+In addition, you can connect it to your Obsidian vault to keep track of tasks, automatically mark them completed, track your sleep and daily stats, etc.
 
-It's simple and doesn't make you do stuff, but rather works by reminding of your own promises, helping keep you accountable and intentional about choices, whatever those choices may be
+It's simple and doesn't make you do stuff, but rather works by reminding of your own promises, helping keep you accountable and intentional about choices, whatever those choices may be.
 
 ## Installation
 
