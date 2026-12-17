@@ -262,7 +262,10 @@ class GuardService : Service() {
                     0
                 }
                 val remainingMinutes = lazyTime.coerceAtLeast(0)
+                // Productive (task) sessions are never gated; lazy time only applies to taskless
+                // sessions where lazy-time + daily-stats tracking are on and not exempt.
                 if (
+                    lazy && settings.lazyTimeEnabled && settings.dailyStatsEnabled && !lazyExempt &&
                     !LazyTime.canAfford(remainingMinutes, requestedMinutes)
                 ) {
                     TydlLog.i(
