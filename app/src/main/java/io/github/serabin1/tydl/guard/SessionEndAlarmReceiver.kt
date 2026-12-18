@@ -51,7 +51,7 @@ class SessionEndAlarmReceiver : BroadcastReceiver() {
         }
 
         try {
-            val started = SessionSoundPlayer.play(context) { finish() }
+            val started = SessionSoundPlayer.play(context, settings.sessionEndSound) { finish() }
             if (started) {
                 settingsStore.markSessionEndSounded()
                 TydlLog.i(LogTag.SESSION, "session-end alarm clanged at exact expiry")

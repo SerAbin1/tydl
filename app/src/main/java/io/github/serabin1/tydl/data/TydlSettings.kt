@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.data
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.serabin1.tydl.domain.SessionEndSound
 
 /**
  * The Obsidian integration settings plus Tydl behaviour toggles. The tasks folder is picked once
@@ -49,6 +50,8 @@ data class TydlSettings(
     val pauseMaxMinutes: Int = DEFAULT_PAUSE_MAX_MINUTES,
     /** Play a short tick/cling when the session timer ends. */
     val sessionEndSoundEnabled: Boolean = DEFAULT_SESSION_END_SOUND,
+    /** Which clang plays at session end. */
+    val sessionEndSound: SessionEndSound = SessionEndSound.DEFAULT,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -123,6 +126,7 @@ class TydlSettingsStore(context: Context) {
         minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
         pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
         sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
+        sessionEndSound = SessionEndSound.fromKey(prefs.getString(KEY_SESSION_END_SOUND_CHOICE, null)),
     )
 
     fun save(settings: TydlSettings) {
@@ -154,6 +158,7 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_MIN_SLEEP_GAP_HOURS, settings.minSleepGapHours)
             putInt(KEY_PAUSE_MAX_MINUTES, settings.pauseMaxMinutes)
             putBoolean(KEY_SESSION_END_SOUND, settings.sessionEndSoundEnabled)
+            putString(KEY_SESSION_END_SOUND_CHOICE, settings.sessionEndSound.key)
         }
     }
 
@@ -193,6 +198,7 @@ class TydlSettingsStore(context: Context) {
         const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"
         const val KEY_PAUSE_MAX_MINUTES = "pause_max_minutes"
         const val KEY_SESSION_END_SOUND = "session_end_sound"
+        const val KEY_SESSION_END_SOUND_CHOICE = "session_end_sound_choice"
         const val KEY_SESSION_END_SOUNDED = "session_end_sounded"
     }
 }

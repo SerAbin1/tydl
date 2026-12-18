@@ -46,6 +46,7 @@ class TydlSettingsStoreTest {
             lazyTimeEnabled = false,
             lazyTimeRatioPercent = 50,
             sessionEndSoundEnabled = false,
+            sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
         )
 
         store.save(settings)

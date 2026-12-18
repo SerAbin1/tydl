@@ -35,10 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.SessionEndSound
 import io.github.serabin1.tydl.domain.Streak
+import io.github.serabin1.tydl.guard.SessionSoundPlayer
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
@@ -296,6 +299,24 @@ private fun BehaviourSection(
         checked = settings.sessionEndSoundEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(sessionEndSoundEnabled = it)) },
     )
+    if (settings.sessionEndSoundEnabled) {
+        Spacer(Modifier.height(8.dp))
+        val context = LocalContext.current
+        Row(modifier = Modifier.fillMaxWidth()) {
+            SessionEndSound.entries.forEach { sound ->
+                ToggleSegment(
+                    label = sound.label,
+                    selected = settings.sessionEndSound == sound,
+                    onClick = {
+                        onSettingsChange(settings.copy(sessionEndSound = sound))
+                        // Audition the pick right away.
+                        SessionSoundPlayer.play(context, sound)
+                    },
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+    }
     Spacer(Modifier.height(16.dp))
 }
 

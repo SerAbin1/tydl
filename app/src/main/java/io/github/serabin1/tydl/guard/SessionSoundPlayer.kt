@@ -7,6 +7,7 @@ import android.os.PowerManager
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.GuardEvent
+import io.github.serabin1.tydl.domain.SessionEndSound
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.domain.log.LogTag
 
@@ -37,6 +38,13 @@ object SessionSoundPlayer {
     fun startsNewExpiryEpisode(event: GuardEvent): Boolean =
         event is GuardEvent.Start || event is GuardEvent.Extend
 
+    /** Shell mapping: the picked sound's raw audio resource. */
+    fun rawResFor(sound: SessionEndSound): Int = when (sound) {
+        SessionEndSound.ARPEGGIO -> R.raw.session_end
+        SessionEndSound.CHIME -> R.raw.session_end_chime
+        SessionEndSound.CLANG -> R.raw.session_end_clang
+    }
+
     /**
      * Plays the session-end sound once. Safe to call from any thread.
      *
@@ -46,7 +54,11 @@ object SessionSoundPlayer {
      *
      * @return true only if playback actually started; false if loading or starting failed.
      */
-    fun play(context: Context, onFinished: () -> Unit = {}): Boolean {
+    fun play(
+        context: Context,
+        sound: SessionEndSound = SessionEndSound.DEFAULT,
+        onFinished: () -> Unit = {},
+    ): Boolean {
         var finished = false
         fun finish() {
             if (finished) return
@@ -61,7 +73,7 @@ object SessionSoundPlayer {
 
         var player: MediaPlayer? = null
         try {
-            player = MediaPlayer.create(context, R.raw.session_end, attributes, 0)
+            player = MediaPlayer.create(context, rawResFor(sound), attributes, 0)
             if (player == null) {
                 TydlLog.w(LogTag.ERROR, "session end sound failed to load")
                 finish()

@@ -821,7 +821,7 @@ class GuardService : Service() {
     /** Plays the session-end tick/cling at most once per expiry episode, if enabled. */
     private fun maybePlaySessionEndSound(settings: TydlSettings) {
         if (!SessionSoundPlayer.shouldPlay(settings, settingsStore.isSessionEndSounded())) return
-        if (SessionSoundPlayer.play(this@GuardService)) {
+        if (SessionSoundPlayer.play(this@GuardService, settings.sessionEndSound)) {
             settingsStore.markSessionEndSounded()
         }
     }
