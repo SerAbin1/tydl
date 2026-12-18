@@ -14,36 +14,51 @@ import io.github.serabin1.tydl.domain.log.LogTag
  * dozing.
  *
  * A partial WakeLock is held for the duration of playback so the CPU doesn't drop back to sleep
- * mid-clang. The receiver is registered in the manifest so it works while the service is not
- * running.
+ * mid-clang, and [goAsync] keeps the broadcast active until playback finishes. The receiver is
+ * registered in the manifest so it works while the service is not running.
  */
 class SessionEndAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != "io.github.serabin1.tydl.action.SESSION_END_ALARM") return
+        if (intent.action != ACTION_SESSION_END_ALARM) return
 
-        val settings = TydlSettingsStore(context).load()
-        if (!settings.sessionEndSoundEnabled) {
-            // User turned the sound off after scheduling; skip.
-            return
-        }
-        if (TydlSettingsStore(context).isSessionEndSounded()) {
-            // The deadline path already clanged for this expiry episode; skip to avoid a double clang.
+        val settingsStore = TydlSettingsStore(context)
+        val settings = settingsStore.load()
+        if (!SessionSoundPlayer.shouldPlay(settings, settingsStore.isSessionEndSounded())) {
+            // Sound disabled, or the deadline path already clanged for this expiry episode.
             return
         }
 
+        val pendingResult = goAsync()
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tydl:session_end_sound")
-        wakeLock.acquire(5_000L) // ~5 s is far more than the ~300 ms sound
+        // Safety-net timeout; normally released as soon as playback finishes.
+        wakeLock.acquire(PLAYBACK_TIMEOUT_MS)
+
+        var finished = false
+        fun finish() {
+            if (finished) return
+            finished = true
+            if (wakeLock.isHeld) wakeLock.release()
+            pendingResult.finish()
+        }
 
         try {
-            SessionSoundPlayer.play(context)
-            TydlSettingsStore(context).markSessionEndSounded()
-            TydlLog.i(LogTag.SESSION, "session-end alarm clanged at exact expiry")
+            val started = SessionSoundPlayer.play(context) { finish() }
+            if (started) {
+                settingsStore.markSessionEndSounded()
+                TydlLog.i(LogTag.SESSION, "session-end alarm clanged at exact expiry")
+            } else {
+                finish()
+            }
         } catch (e: Exception) {
             TydlLog.w(LogTag.ERROR, "session-end alarm failed", e)
-        } finally {
-            wakeLock.release()
+            finish()
         }
+    }
+
+    private companion object {
+        const val ACTION_SESSION_END_ALARM = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+        const val PLAYBACK_TIMEOUT_MS = 10_000L
     }
 }

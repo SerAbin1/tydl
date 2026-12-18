@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.guard
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.os.PowerManager
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.log.TydlLog
@@ -25,18 +26,49 @@ object SessionSoundPlayer {
     fun shouldPlay(settings: TydlSettings, alreadySounded: Boolean): Boolean =
         settings.sessionEndSoundEnabled && !alreadySounded
 
-    /** Plays the session-end sound once. Safe to call from any thread; swallows failures. */
-    fun play(context: Context) {
+    /**
+     * Plays the session-end sound once. Safe to call from any thread.
+     *
+     * Holds a partial wake lock via [MediaPlayer.setWakeMode] for the duration of playback so
+     * the CPU stays awake with the screen off. [onFinished] is invoked exactly once: when
+     * playback completes, on playback error, or immediately if playback could not start.
+     *
+     * @return true only if playback actually started; false if loading or starting failed.
+     */
+    fun play(context: Context, onFinished: () -> Unit = {}): Boolean {
+        var finished = false
+        fun finish() {
+            if (finished) return
+            finished = true
+            onFinished()
+        }
+
         var player: MediaPlayer? = null
         try {
             player = MediaPlayer.create(context, R.raw.session_end)
-            player?.setOnCompletionListener { it.release() }
-            player?.start()
-            // If completion never fires (process killed mid-play), release on GC via the
-            // listener above; fire-and-forget is fine for a one-shot UI sound.
+            if (player == null) {
+                TydlLog.w(LogTag.ERROR, "session end sound failed to load")
+                finish()
+                return false
+            }
+            player.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+            player.setOnCompletionListener {
+                it.release()
+                finish()
+            }
+            player.setOnErrorListener { mp, what, extra ->
+                mp.release()
+                TydlLog.w(LogTag.ERROR, "session end sound failed during playback: $what/$extra")
+                finish()
+                true
+            }
+            player.start()
+            return true
         } catch (e: Exception) {
             player?.release()
             TydlLog.w(LogTag.ERROR, "session end sound failed to play", e)
+            finish()
+            return false
         }
     }
 }
