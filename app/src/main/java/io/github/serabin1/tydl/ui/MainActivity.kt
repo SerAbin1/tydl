@@ -179,11 +179,12 @@ class MainActivity : ComponentActivity() {
                         onViewLogs = { showLogs = true },
                         onSettingsChange = { s ->
                             logSettingsChange(obsidianSettings, s)
+                            val wasSoundOn = obsidianSettings.sessionEndSoundEnabled
                             obsidianSettings = s
                             settingsStore.save(s)
                             // The exact-alarm permission must be granted by the user before the
                             // session-end clang can fire while the phone is off.
-                            if (!obsidianSettings.sessionEndSoundEnabled && s.sessionEndSoundEnabled) {
+                            if (!wasSoundOn && s.sessionEndSoundEnabled) {
                                 requestExactAlarmPermission()
                             }
                         },
