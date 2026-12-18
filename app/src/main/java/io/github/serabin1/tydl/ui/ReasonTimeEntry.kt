@@ -183,7 +183,7 @@ internal fun ReasonTimePopup(
     }
 }
 
-/** Placeholder-only reason/minutes inputs shared by the popups and full-screen fallback. */
+/** Placeholder-only reason/minutes inputs shared by the task and lazy popups. */
 @Composable
 internal fun ReasonTimeFields(
     reasonText: String,

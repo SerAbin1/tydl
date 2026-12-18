@@ -266,11 +266,7 @@ class GuardService : Service() {
                     if (Settings.canDrawOverlays(this)) {
                         showReasonTime()
                     } else {
-                        notifyAlert(
-                            title = "Not enough lazy time",
-                            text = "Lazy time left: $remainingMinutes min. Earn more with a task session.",
-                            extra = GuardActions.EXTRA_SHOW_REASON_TIME,
-                        )
+                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused lazy prompt")
                     }
                 } else {
                     val sessionReason = NoteMutations.sessionReason(taskText, enteredReason)
@@ -497,12 +493,7 @@ class GuardService : Service() {
                 withContext(Dispatchers.Main) {
                     val settings = settingsStore.load()
                     if (!Settings.canDrawOverlays(this@GuardService)) {
-                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, using notification")
-                        notifyAlert(
-                            title = "State your reason",
-                            text = "Tap to tell Tydl why you unlocked.",
-                            extra = GuardActions.EXTRA_SHOW_REASON_TIME,
-                        )
+                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping reason prompt")
                     } else {
                         showTasks(suggestedTasks)
                     }

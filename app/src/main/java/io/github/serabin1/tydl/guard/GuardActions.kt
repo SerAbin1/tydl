@@ -112,7 +112,6 @@ object GuardActions {
     internal const val EXTRA_TASK_DISPLAY = "task_display"
     // Q13: set only for the no-tasks direct form so the gate can skip it.
     internal const val EXTRA_LAZY_EXEMPT = "lazy_exempt"
-    const val EXTRA_SHOW_REASON_TIME = "show_prompt"
     const val EXTRA_SHOW_EXPIRY = "show_expiry"
 
     fun start(context: Context) {

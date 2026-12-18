@@ -225,25 +225,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    fallback == GuardActions.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
-                        maxMinutes = obsidianSettings.maxSessionMinutes,
-                        maxExtensions = obsidianSettings.maxExtensions,
-                        minReasonWords = obsidianSettings.minReasonWords,
-                        onStart = { reason, minutes, lockIn ->
-                            GuardActions.startSession(
-                                this,
-                                reason,
-                                minutes,
-                                lockIn = lockIn,
-                                // No overlay/task context in this fallback (Q13): exempt.
-                                lazyExempt = true,
-                            )
-                            fallback = null
-                            refresh()
-                        },
-                    onBack = { fallback = null },
-                )
-
                     fallback == GuardActions.EXTRA_SHOW_EXPIRY -> {
                         val completed = guardState.completedSession
                         val session = guardState.session
@@ -344,8 +325,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun fallbackFrom(intent: Intent?): String? = when {
-        intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_REASON_TIME, false) == true ->
-            GuardActions.EXTRA_SHOW_REASON_TIME
         intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_EXPIRY, false) == true ->
             GuardActions.EXTRA_SHOW_EXPIRY
         else -> null
