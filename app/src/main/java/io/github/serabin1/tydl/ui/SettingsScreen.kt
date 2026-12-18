@@ -289,6 +289,14 @@ private fun BehaviourSection(
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
+
+    SettingsToggleRow(
+        title = "Session end sound",
+        subtitle = "Play a tick/cling when the session timer runs out",
+        checked = settings.sessionEndSoundEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(sessionEndSoundEnabled = it)) },
+    )
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable

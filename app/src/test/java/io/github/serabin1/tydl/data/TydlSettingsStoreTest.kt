@@ -45,6 +45,7 @@ class TydlSettingsStoreTest {
             quotesEnabled = false,
             lazyTimeEnabled = false,
             lazyTimeRatioPercent = 50,
+            sessionEndSoundEnabled = false,
         )
 
         store.save(settings)

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
+import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
@@ -80,6 +81,9 @@ class GuardService : Service() {
     private lateinit var keyguard: KeyguardManager
     private lateinit var power: PowerManager
     private var state = GuardState()
+
+    /** Ensures the session-end sound plays at most once per expiry episode. */
+    private var expiryAlreadySounded = false
 
     /** Debounces SCREEN_ON + USER_PRESENT arriving for the same unlock. */
     private var lastUnlockAt = 0L
@@ -419,6 +423,8 @@ class GuardService : Service() {
     private fun handle(event: GuardEvent) {
         reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
+        // A new session starts a fresh expiry episode: allow the end sound to clang again.
+        if (event is GuardEvent.Start) expiryAlreadySounded = false
         val step = GuardEngine.reduce(state, event, settings.minReasonWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
@@ -443,6 +449,7 @@ class GuardService : Service() {
             GuardEffect.ShowReasonTime -> showReasonTime()
             GuardEffect.ShowExpiry -> {
                 dismissLockIn()
+                maybePlaySessionEndSound(settings)
                 showExpiry()
             }
             GuardEffect.ShowDone -> {
@@ -760,6 +767,13 @@ class GuardService : Service() {
             applyExtend = { safeMinutes -> handle(GuardEvent.Extend(now(), safeMinutes, reason)) },
             sessionAfter = { state.session },
         )
+    }
+
+    /** Plays the session-end tick/cling at most once per expiry episode, if enabled. */
+    private fun maybePlaySessionEndSound(settings: TydlSettings) {
+        if (!SessionSoundPlayer.shouldPlay(settings, expiryAlreadySounded)) return
+        expiryAlreadySounded = true
+        SessionSoundPlayer.play(this@GuardService)
     }
 
     private fun showExpiry() = whenUnlocked("expiry") {

@@ -47,6 +47,8 @@ data class TydlSettings(
     val minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS,
     /** Maximum minutes for a manual pause (1-480, default 180). */
     val pauseMaxMinutes: Int = DEFAULT_PAUSE_MAX_MINUTES,
+    /** Play a short tick/cling when the session timer ends. */
+    val sessionEndSoundEnabled: Boolean = DEFAULT_SESSION_END_SOUND,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -74,6 +76,7 @@ data class TydlSettings(
         const val DEFAULT_QUICK_PAUSE_MINUTES = 1
         const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
         const val DEFAULT_PAUSE_MAX_MINUTES = 180
+        const val DEFAULT_SESSION_END_SOUND = true
 
         fun defaults() = TydlSettings()
     }
@@ -119,6 +122,7 @@ class TydlSettingsStore(context: Context) {
         quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
         minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
         pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
+        sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
     )
 
     fun save(settings: TydlSettings) {
@@ -149,6 +153,7 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_QUICK_PAUSE_MINUTES, settings.quickPauseMinutes)
             putInt(KEY_MIN_SLEEP_GAP_HOURS, settings.minSleepGapHours)
             putInt(KEY_PAUSE_MAX_MINUTES, settings.pauseMaxMinutes)
+            putBoolean(KEY_SESSION_END_SOUND, settings.sessionEndSoundEnabled)
         }
     }
 
@@ -180,5 +185,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_QUICK_PAUSE_MINUTES = "quick_pause_minutes"
         const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"
         const val KEY_PAUSE_MAX_MINUTES = "pause_max_minutes"
+        const val KEY_SESSION_END_SOUND = "session_end_sound"
     }
 }
