@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.serabin1.tydl.domain.PromptAction
+import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
@@ -44,7 +45,7 @@ fun TasksScreen(
     actions: List<PromptAction>,
     lazyTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-    maxExtensions: Int = Session.MAX_EXTENSIONS,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onTask: (Task, String, Int, Boolean) -> Unit,
     onAddTask: (String) -> Unit,
     onLazy: (minutes: Int, reason: String) -> Unit,
@@ -118,7 +119,7 @@ fun TasksScreen(
             open = showLazy,
             lazyTime = lazyTime,
             maxMinutes = maxMinutes,
-            maxExtensions = maxExtensions,
+            minReasonWords = minReasonWords,
             onDismiss = { showLazy = false },
             onStart = onLazy,
         )
@@ -131,7 +132,7 @@ fun TasksScreen(
             open = showReasonTime,
             initialReason = pendingTask?.let { TaskDisplay.display(it) } ?: "",
             maxMinutes = maxMinutes,
-            minReasonWords = 0,
+            minReasonWords = minReasonWords,
             onDismiss = {
                 showReasonTime = false
                 pendingTask = null

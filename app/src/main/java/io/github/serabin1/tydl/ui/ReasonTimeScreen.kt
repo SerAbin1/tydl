@@ -18,13 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.Reasons
+import io.github.serabin1.tydl.domain.ReasonTimeDraft
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Ink
@@ -64,9 +61,15 @@ fun ReasonTimeScreen(
     var minutesText by remember { mutableStateOf("") }
     var lockIn by remember { mutableStateOf(false) }
 
-    val preFilled = initialReason.isNotBlank()
-    val reason = Reasons.accepted(reasonText, preFilled = preFilled, minWords = minReasonWords)
-    val minutes = Session.promptMinutes(minutesText, maxMinutes)
+    val draft = ReasonTimeDraft(
+        reasonText = reasonText,
+        minutesText = minutesText,
+        preFilledReason = initialReason.isNotBlank(),
+        minReasonWords = minReasonWords,
+        maxMinutes = maxMinutes,
+    )
+    val reason = draft.reason
+    val minutes = draft.minutes
 
     Column(
         modifier = Modifier
@@ -132,28 +135,11 @@ fun ReasonTimeScreen(
             color = Mist,
         )
         Spacer(Modifier.height(36.dp))
-        OutlinedTextField(
-            value = reasonText,
-            onValueChange = { reasonText = it },
-            label = { Text("Reason") },
-            supportingText = { Text(if (minReasonWords <= 0) "Optional: why you're opening your phone." else "At least $minReasonWords words: why you're opening your phone.") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = minutesText,
-            onValueChange = { minutesText = it.filter(Char::isDigit).take(3) },
-            label = { Text("Minutes") },
-            supportingText = {
-                Text("${Session.MIN_MINUTES}-$maxMinutes minutes")
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
+        ReasonTimeFields(
+            reasonText = reasonText,
+            onReasonChange = { reasonText = it },
+            minutesText = minutesText,
+            onMinutesChange = { minutesText = it },
         )
         Spacer(Modifier.height(16.dp))
         // Lock-in toggle: timer-only session overlay instead of the usual R&T flow.

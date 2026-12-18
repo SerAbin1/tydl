@@ -611,7 +611,7 @@ class GuardService : Service() {
                 actions = actions,
                 lazyTime = lazyTime,
                 maxMinutes = settings.maxSessionMinutes,
-                maxExtensions = settings.maxExtensions,
+                minReasonWords = settings.minReasonWords,
             )
         )
     }
@@ -637,7 +637,7 @@ class GuardService : Service() {
                 actions = screen.actions,
                 lazyTime = screen.lazyTime,
                 maxMinutes = screen.maxMinutes,
-                maxExtensions = screen.maxExtensions,
+                minReasonWords = screen.minReasonWords,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
                 onLazy = { minutes, reason ->

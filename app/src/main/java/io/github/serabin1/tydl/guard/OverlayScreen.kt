@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.guard
 
 import io.github.serabin1.tydl.domain.PromptAction
+import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 
 /**
@@ -17,8 +18,8 @@ sealed interface OverlayScreen {
         val lazyTime: Int,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-        /** Maximum extensions per session (user-configured). */
-        val maxExtensions: Int = Session.MAX_EXTENSIONS,
+        /** Minimum words for a typed reason (user-configured, 0 = optional). */
+        val minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     ) : OverlayScreen
 
     data class LockIn(val session: Session) : OverlayScreen

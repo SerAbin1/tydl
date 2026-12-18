@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
                             EarlyEndScreen(
                                 session = session,
                                 task = guardState.selectedTask?.raw,
+                                doneTextRequired = obsidianSettings.doneTextRequired,
                                 onStartAnother = { reflection ->
                                     GuardActions.appendSessionDone(this, reflection)
                                     GuardActions.end(this)
@@ -225,6 +226,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     fallback == GuardActions.EXTRA_SHOW_REASON_TIME -> ReasonTimeScreen(
+                        maxMinutes = obsidianSettings.maxSessionMinutes,
+                        maxExtensions = obsidianSettings.maxExtensions,
+                        minReasonWords = obsidianSettings.minReasonWords,
                         onStart = { reason, minutes, lockIn ->
                             GuardActions.startSession(
                                 this,
@@ -248,6 +252,7 @@ class MainActivity : ComponentActivity() {
                             completed != null -> DoneScreen(
                                 session = completed,
                                 task = guardState.selectedTask?.raw,
+                                doneTextRequired = obsidianSettings.doneTextRequired,
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@DoneScreen
                                     GuardActions.completeTask(this)
@@ -313,6 +318,7 @@ class MainActivity : ComponentActivity() {
                                     GuardActions.extend(this, reason, minutes, maxMinutes = obsidianSettings.maxSessionMinutes)
                                 },
                                 maxMinutes = obsidianSettings.maxSessionMinutes,
+                                maxExtensions = obsidianSettings.maxExtensions,
                                 doneTextRequired = obsidianSettings.doneTextRequired,
                                 minReasonWords = obsidianSettings.minReasonWords,
                                 )
