@@ -181,6 +181,11 @@ class MainActivity : ComponentActivity() {
                             logSettingsChange(obsidianSettings, s)
                             obsidianSettings = s
                             settingsStore.save(s)
+                            // The exact-alarm permission must be granted by the user before the
+                            // session-end clang can fire while the phone is off.
+                            if (!obsidianSettings.sessionEndSoundEnabled && s.sessionEndSoundEnabled) {
+                                requestExactAlarmPermission()
+                            }
                         },
                         batteryExempt = batteryExempt,
                         onAllowBattery = ::requestBatteryExemption,
@@ -562,6 +567,16 @@ class MainActivity : ComponentActivity() {
                     "package:$packageName".toUri(),
                 ),
             )
+        } catch (e: ActivityNotFoundException) {
+            openAppSettings()
+        }
+    }
+
+    /** Sends the user to the "Alarms & reminders" settings so Tydl can fire exact alarms. */
+    private fun requestExactAlarmPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
         } catch (e: ActivityNotFoundException) {
             openAppSettings()
         }

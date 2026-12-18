@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Ask the user to exempt Tydl from OEM battery freezing. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Fire the session-end clang at the exact expiry instant, even when the phone is off. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".TydlApplication"
@@ -76,6 +78,14 @@
                 android:resource="@xml/device_admin_lock" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".guard.SessionEndAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="io.github.serabin1.tydl.action.SESSION_END_ALARM" />
             </intent-filter>
         </receiver>
     </application>

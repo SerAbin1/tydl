@@ -76,7 +76,7 @@ data class TydlSettings(
         const val DEFAULT_QUICK_PAUSE_MINUTES = 1
         const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
         const val DEFAULT_PAUSE_MAX_MINUTES = 180
-        const val DEFAULT_SESSION_END_SOUND = true
+        const val DEFAULT_SESSION_END_SOUND = false
 
         fun defaults() = TydlSettings()
     }
@@ -157,6 +157,13 @@ class TydlSettingsStore(context: Context) {
         }
     }
 
+    /** Runtime coordination flag: the exact alarm already clanged for this expiry episode. */
+    fun isSessionEndSounded(): Boolean = prefs.getBoolean(KEY_SESSION_END_SOUNDED, false)
+
+    fun markSessionEndSounded() = prefs.edit { putBoolean(KEY_SESSION_END_SOUNDED, true) }
+
+    fun resetSessionEndSounded() = prefs.edit { putBoolean(KEY_SESSION_END_SOUNDED, false) }
+
     private companion object {
         const val PREFS = "tydl_obsidian"
         const val KEY_VAULT_URI = "vault_uri"
@@ -186,5 +193,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"
         const val KEY_PAUSE_MAX_MINUTES = "pause_max_minutes"
         const val KEY_SESSION_END_SOUND = "session_end_sound"
+        const val KEY_SESSION_END_SOUNDED = "session_end_sounded"
     }
 }

@@ -1,6 +1,8 @@
 package io.github.serabin1.tydl.guard
 
+import android.app.AlarmManager
 import android.app.KeyguardManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -63,6 +65,7 @@ private const val KEYGUARD_RETRY_MS = 600L
 private const val MAX_UNLOCK_ATTEMPTS = 3
 private const val KEYGUARD_POLL_INTERVAL_MS = 500L
 private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
+private const val SESSION_END_ALARM_REQUEST_CODE = 42
 
 /**
  * Owns the only state that matters and turns [GuardEvent]s into screens.
@@ -81,9 +84,6 @@ class GuardService : Service() {
     private lateinit var keyguard: KeyguardManager
     private lateinit var power: PowerManager
     private var state = GuardState()
-
-    /** Ensures the session-end sound plays at most once per expiry episode. */
-    private var expiryAlreadySounded = false
 
     /** Debounces SCREEN_ON + USER_PRESENT arriving for the same unlock. */
     private var lastUnlockAt = 0L
@@ -424,12 +424,27 @@ class GuardService : Service() {
         reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
         // A new session starts a fresh expiry episode: allow the end sound to clang again.
-        if (event is GuardEvent.Start) expiryAlreadySounded = false
+        if (event is GuardEvent.Start) settingsStore.resetSessionEndSounded()
         val step = GuardEngine.reduce(state, event, settings.minReasonWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
             state = step.state
             store.save(state)
+        }
+        // Schedule / reschedule the exact alarm when a session starts or is extended.
+        if (settings.sessionEndSoundEnabled) {
+            when (event) {
+                is GuardEvent.Start -> state.session?.let { scheduleSessionEndAlarm(it) }
+                is GuardEvent.Extend -> {
+                    cancelSessionEndAlarm()
+                    state.session?.let { scheduleSessionEndAlarm(it) }
+                }
+                else -> Unit
+            }
+        }
+        // Cancel the alarm when the session is closed (manually or to done).
+        if (event is GuardEvent.End || event is GuardEvent.EndEarly) {
+            cancelSessionEndAlarm()
         }
         val nonTaskSession = state.session?.isBreakSession == true
         if (event is GuardEvent.Start && nonTaskSession && settingsStore.load().quotesEnabled) {
@@ -769,10 +784,48 @@ class GuardService : Service() {
         )
     }
 
+    /** Schedules an exact alarm to clang at the session's expiry instant, even if the phone is off. */
+    private fun scheduleSessionEndAlarm(session: Session) {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, SessionEndAlarmReceiver::class.java).apply {
+            action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            this,
+            SESSION_END_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarmManager.setExactAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            session.endsAt,
+            pendingIntent,
+        )
+        TydlLog.i(LogTag.SESSION, "session-end alarm scheduled at ${session.endsAt}")
+    }
+
+    /** Cancels any pending session-end alarm (session closed or extended). */
+    private fun cancelSessionEndAlarm() {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(this, SessionEndAlarmReceiver::class.java).apply {
+            action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            this,
+            SESSION_END_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        pendingIntent?.let {
+            alarmManager.cancel(it)
+            TydlLog.i(LogTag.SESSION, "session-end alarm cancelled")
+        }
+    }
+
     /** Plays the session-end tick/cling at most once per expiry episode, if enabled. */
     private fun maybePlaySessionEndSound(settings: TydlSettings) {
-        if (!SessionSoundPlayer.shouldPlay(settings, expiryAlreadySounded)) return
-        expiryAlreadySounded = true
+        if (!settings.sessionEndSoundEnabled || settingsStore.isSessionEndSounded()) return
+        settingsStore.markSessionEndSounded()
         SessionSoundPlayer.play(this@GuardService)
     }
 

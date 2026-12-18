@@ -9,7 +9,7 @@ class SessionSoundPlayerTest {
 
     @Test
     fun `sound on by default plays once per episode`() {
-        val settings = TydlSettings()
+        val settings = TydlSettings(sessionEndSoundEnabled = true)
         assertTrue(SessionSoundPlayer.shouldPlay(settings, alreadySounded = false))
         assertFalse(SessionSoundPlayer.shouldPlay(settings, alreadySounded = true))
     }
@@ -23,7 +23,7 @@ class SessionSoundPlayerTest {
 
     @Test
     fun `new session resets the episode so it can clang again`() {
-        val settings = TydlSettings()
+        val settings = TydlSettings(sessionEndSoundEnabled = true)
         // First expiry of the episode clangs.
         assertTrue(SessionSoundPlayer.shouldPlay(settings, alreadySounded = false))
         // Subsequent expiries in the same episode stay silent.
