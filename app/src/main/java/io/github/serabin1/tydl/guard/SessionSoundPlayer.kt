@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.guard
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.PowerManager
 import io.github.serabin1.tydl.R
@@ -43,9 +44,14 @@ object SessionSoundPlayer {
             onFinished()
         }
 
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
         var player: MediaPlayer? = null
         try {
-            player = MediaPlayer.create(context, R.raw.session_end)
+            player = MediaPlayer.create(context, R.raw.session_end, attributes, 0)
             if (player == null) {
                 TydlLog.w(LogTag.ERROR, "session end sound failed to load")
                 finish()
