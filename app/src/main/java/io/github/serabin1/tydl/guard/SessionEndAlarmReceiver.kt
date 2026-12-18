@@ -22,10 +22,17 @@ class SessionEndAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_SESSION_END_ALARM) return
 
+        val now = System.currentTimeMillis()
+        val scheduledAt = intent.getLongExtra(EXTRA_ENDS_AT, 0L)
+        val lateness = if (scheduledAt > 0L) " (scheduled=$scheduledAt, ${now - scheduledAt}ms late)" else ""
+        TydlLog.i(LogTag.SESSION, "session-end alarm received$lateness")
+
         val settingsStore = TydlSettingsStore(context)
         val settings = settingsStore.load()
-        if (!SessionSoundPlayer.shouldPlay(settings, settingsStore.isSessionEndSounded())) {
-            // Sound disabled, or the deadline path already clanged for this expiry episode.
+        val alreadySounded = settingsStore.isSessionEndSounded()
+        if (!SessionSoundPlayer.shouldPlay(settings, alreadySounded)) {
+            val why = if (!settings.sessionEndSoundEnabled) "sound disabled" else "already sounded"
+            TydlLog.i(LogTag.SESSION, "session-end alarm skipped: $why")
             return
         }
 
@@ -57,8 +64,9 @@ class SessionEndAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private companion object {
+    companion object {
         const val ACTION_SESSION_END_ALARM = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
-        const val PLAYBACK_TIMEOUT_MS = 10_000L
+        const val EXTRA_ENDS_AT = "ends_at"
+        private const val PLAYBACK_TIMEOUT_MS = 10_000L
     }
 }

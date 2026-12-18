@@ -419,8 +419,8 @@ class GuardService : Service() {
     private fun handle(event: GuardEvent) {
         reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
-        // A new session starts a fresh expiry episode: allow the end sound to clang again.
-        if (event is GuardEvent.Start) settingsStore.resetSessionEndSounded()
+        // A start or extend opens a fresh expiry episode: allow the end sound to clang again.
+        if (SessionSoundPlayer.startsNewExpiryEpisode(event)) settingsStore.resetSessionEndSounded()
         val step = GuardEngine.reduce(state, event, settings.minReasonWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
@@ -779,7 +779,8 @@ class GuardService : Service() {
     private fun scheduleSessionEndAlarm(session: Session) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(this, SessionEndAlarmReceiver::class.java).apply {
-            action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+            action = SessionEndAlarmReceiver.ACTION_SESSION_END_ALARM
+            putExtra(SessionEndAlarmReceiver.EXTRA_ENDS_AT, session.endsAt)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             this,
@@ -787,12 +788,16 @@ class GuardService : Service() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        if (!alarmManager.canScheduleExactAlarms()) {
+            TydlLog.w(LogTag.SESSION, "exact-alarm permission revoked; session-end alarm NOT scheduled")
+            return
+        }
         alarmManager.setExactAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             session.endsAt,
             pendingIntent,
         )
-        TydlLog.i(LogTag.SESSION, "session-end alarm scheduled at ${session.endsAt}")
+        TydlLog.i(LogTag.SESSION, "session-end alarm scheduled at ${session.endsAt} (in ${session.endsAt - now()}ms)")
     }
 
     /** Cancels any pending session-end alarm (session closed or extended). */

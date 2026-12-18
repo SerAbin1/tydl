@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.os.PowerManager
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
+import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.domain.log.LogTag
 
@@ -26,6 +27,15 @@ object SessionSoundPlayer {
      */
     fun shouldPlay(settings: TydlSettings, alreadySounded: Boolean): Boolean =
         settings.sessionEndSoundEnabled && !alreadySounded
+
+    /**
+     * Pure decision: does this event open a new expiry episode (i.e. reset the sounded flag)?
+     *
+     * A start creates a fresh deadline; an extend moves the deadline later, so the clang must
+     * re-arm for the new instant even if the previous deadline already sounded.
+     */
+    fun startsNewExpiryEpisode(event: GuardEvent): Boolean =
+        event is GuardEvent.Start || event is GuardEvent.Extend
 
     /**
      * Plays the session-end sound once. Safe to call from any thread.
