@@ -16,7 +16,6 @@ data class ReconstructedDayStats(
 private data class SessionEntry(
     val startMinutes: Int,
     val endMinutes: Int,
-    val reason: String,
     val isBreak: Boolean,
     val extensionCount: Int,
     val extensionMinutes: Int,
@@ -56,6 +55,20 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
     )
 }
 
+private fun sessionEntry(
+    startMinutes: Int,
+    endMinutes: Int,
+    reasonText: String,
+    isComplete: Boolean,
+) = SessionEntry(
+    startMinutes = startMinutes,
+    endMinutes = endMinutes,
+    isBreak = reasonText.startsWith("Break:", ignoreCase = true),
+    extensionCount = 0,
+    extensionMinutes = 0,
+    isComplete = isComplete,
+)
+
 private fun parseSessions(content: String): List<SessionEntry> {
     val lines = content.lines()
     val start = separatorIndex(lines, 2)
@@ -73,14 +86,10 @@ private fun parseSessions(content: String): List<SessionEntry> {
         if (sessionMatch != null) {
             flush()
             val (sh, sm, eh, em, reason) = sessionMatch.destructured
-            val reasonText = reason.trim()
-            current = SessionEntry(
+            current = sessionEntry(
                 startMinutes = sh.toInt() * 60 + sm.toInt(),
                 endMinutes = eh.toInt() * 60 + em.toInt(),
-                reason = reasonText,
-                isBreak = reasonText.startsWith("Break:", ignoreCase = true),
-                extensionCount = 0,
-                extensionMinutes = 0,
+                reasonText = reason.trim(),
                 isComplete = true,
             )
             continue
@@ -91,14 +100,10 @@ private fun parseSessions(content: String): List<SessionEntry> {
             flush()
             val (sh, sm, reason) = startMatch.destructured
             val startMinutes = sh.toInt() * 60 + sm.toInt()
-            val reasonText = reason.trim()
-            current = SessionEntry(
+            current = sessionEntry(
                 startMinutes = startMinutes,
                 endMinutes = startMinutes,
-                reason = reasonText,
-                isBreak = reasonText.startsWith("Break:", ignoreCase = true),
-                extensionCount = 0,
-                extensionMinutes = 0,
+                reasonText = reason.trim(),
                 isComplete = false,
             )
             continue
