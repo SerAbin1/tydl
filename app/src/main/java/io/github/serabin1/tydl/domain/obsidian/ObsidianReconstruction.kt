@@ -20,6 +20,7 @@ private data class SessionEntry(
     val isBreak: Boolean,
     val extensionCount: Int,
     val extensionMinutes: Int,
+    val isComplete: Boolean,
 ) {
     val durationMinutes: Int = ((endMinutes - startMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
     val startHour: Int = (startMinutes / 60) % 24
@@ -27,13 +28,15 @@ private data class SessionEntry(
 }
 
 private val sessionRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+to\s+(\d{1,2}):(\d{2})\s+→\s+(.+)$""")
+private val sessionStartRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+→\s*(.*)$""")
 private val extensionMinutesRegex = Regex("""^(\d+)\s*m\b""", RegexOption.IGNORE_CASE)
 
 fun reconstructDayStats(content: String): ReconstructedDayStats {
     val sessions = parseSessions(content)
+    val completedSessions = sessions.filter { it.isComplete }
 
     val taskDoneByHour = linkedMapOf<Int, Int>()
-    sessions.forEach { session ->
+    completedSessions.forEach { session ->
         if (session.isBreak) return@forEach
         // Count start and end hour (fixture 4 rule). Same hour counts once.
         val hours = linkedSetOf(session.startHour, session.endHour)
@@ -44,11 +47,11 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
 
     return ReconstructedDayStats(
         tasksDone = ObsidianNotes.checkedTaskCount(content),
-        sessionsCompleted = sessions.size,
+        sessionsCompleted = completedSessions.size,
         extensionsCount = sessions.sumOf { it.extensionCount },
         extensionsMinutes = sessions.sumOf { it.extensionMinutes },
-        totalMinutes = sessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
-        lazyMinutes = sessions.filter { it.isBreak }.sumOf { it.durationMinutes },
+        totalMinutes = completedSessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
+        lazyMinutes = completedSessions.filter { it.isBreak }.sumOf { it.durationMinutes },
         taskDoneByHour = taskDoneByHour.toSortedMap(),
     )
 }
@@ -78,6 +81,25 @@ private fun parseSessions(content: String): List<SessionEntry> {
                 isBreak = reasonText.startsWith("Break:", ignoreCase = true),
                 extensionCount = 0,
                 extensionMinutes = 0,
+                isComplete = true,
+            )
+            continue
+        }
+
+        val startMatch = sessionStartRegex.matchEntire(line.trim())
+        if (startMatch != null) {
+            flush()
+            val (sh, sm, reason) = startMatch.destructured
+            val startMinutes = sh.toInt() * 60 + sm.toInt()
+            val reasonText = reason.trim()
+            current = SessionEntry(
+                startMinutes = startMinutes,
+                endMinutes = startMinutes,
+                reason = reasonText,
+                isBreak = reasonText.startsWith("Break:", ignoreCase = true),
+                extensionCount = 0,
+                extensionMinutes = 0,
+                isComplete = false,
             )
             continue
         }
