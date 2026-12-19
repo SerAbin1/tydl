@@ -152,34 +152,23 @@ class DailyStatsStore(
     }
 
     /**
-     * The signed lazy-time balance carried into [today], advancing through any Tydl days skipped
-     * since the balance was last advanced. Days without a stats record contribute zero net, so a
-     * day with no activity neither adds nor subtracts from the carried balance.
-     *
-     * The result excludes [today]'s own stats — callers add today's earned/spent on top. This is
-     * what makes lazy time carry over to the next Tydl day instead of resetting at rollover hour.
-     */
-    /**
-     * The signed lazy-time balance carried into [today], folding every Tydl day before [today]
-     * (earliest recorded day up to yesterday). Pure — no SharedPreferences state is read or
-     * written; the fold is over at most a month of days so recomputation is cheap and
-     * deterministic, which is what keeps every caller agreeing on one number.
+     * The signed lazy-time balance carried into [today], folding every Tydl day before [today].
+     * Days without a stats record contribute zero net, so a skipped day neither adds nor
+     * subtracts from the carried balance. Carrying over instead of resetting at rollover hour is
+     * what lets lazy time cross Tydl days. The fold spans at most a month of days, so
+     * recomputing it on every call is cheap and keeps every caller agreeing on one number.
      *
      * The result excludes [today]'s own stats — callers add today's earned/spent on top via
      * [LazyTime.lazyTime].
      */
     fun lazyCarryInto(today: DayKey, ratioPercent: Int): Int {
-        val yesterday = DayKey.of(today.toLocalDate().minusDays(1))
-        val start = dates().filter { it < today }.minOrNull()
-        var b = 0
-        dates().filter { date ->
-            val f = start ?: return@filter false
-            date in f..yesterday
-        }.forEach { date ->
-            val s = load(date)
-            b += LazyTime.earnedMinutes(s.focusMinutes, ratioPercent) - s.lazySessionMinutes.coerceAtLeast(0)
+        var carried = 0
+        for (date in dates().filter { it < today }) {
+            val stats = load(date)
+            carried += LazyTime.earnedMinutes(stats.focusMinutes, ratioPercent) -
+                stats.lazySessionMinutes.coerceAtLeast(0)
         }
-        return b
+        return carried
     }
 
     /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
