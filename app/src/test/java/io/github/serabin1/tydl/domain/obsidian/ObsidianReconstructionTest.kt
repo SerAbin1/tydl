@@ -122,6 +122,31 @@ class ObsidianReconstructionTest {
     // ---------------------------------------------------------------------
 
     @Test
+    fun `extensions under a start-only session are counted`() {
+        val content = """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 09:00 → Study Rust
+            	- 10m → Still studying
+            - 09:30 to 10:00 → Study Rust
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(1, stats.sessionsCompleted)
+        assertEquals(1, stats.extensionsCount)
+        assertEquals(10, stats.extensionsMinutes)
+        assertEquals(30, stats.totalMinutes)
+    }
+
+    @Test
     fun `a session crossing midnight counts its minutes across the wrap`() {
         val content = """
             
