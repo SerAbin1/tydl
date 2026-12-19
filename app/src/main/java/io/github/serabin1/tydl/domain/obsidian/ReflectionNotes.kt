@@ -30,17 +30,9 @@ fun withSessionStarted(content: String, header: String): String =
 fun withExtension(content: String, header: String, bullet: String): String {
     val lines = content.split("\n").toMutableList()
     val bounds = reflectionBounds(lines) ?: return content
-    val start = bounds[0]
-    val end = bounds[1]
-    val region = lines.subList(start, end)
-    val headerIdx = region.indexOfFirst { it.trim() == header }
+    val headerIdx = lines.subList(bounds[0], bounds[1]).indexOfFirst { it.trim() == header }
     if (headerIdx < 0) return withReflectionBullets(content, listOf(bullet))
-    val absHeader = start + headerIdx
-    // Insert after the header and any nested bullets already belonging to this session.
-    var insertAt = absHeader + 1
-    while (insertAt < end && (lines[insertAt].startsWith(" ") || lines[insertAt].startsWith("\t"))) {
-        insertAt++
-    }
+    val insertAt = insertionPointAfter(lines, bounds, bounds[0] + headerIdx)
     lines.add(insertAt, bullet)
     return lines.joinToString("\n")
 }
@@ -53,19 +45,23 @@ fun withExtension(content: String, header: String, bullet: String): String {
 fun withSessionDone(content: String, startedHeader: String, endedHeader: String, doneBullet: String): String {
     val lines = content.split("\n").toMutableList()
     val bounds = reflectionBounds(lines) ?: return content
-    val start = bounds[0]
-    val end = bounds[1]
-    val region = lines.subList(start, end)
-    val headerIdx = region.indexOfFirst { it.trim() == startedHeader }
+    val headerIdx = lines.subList(bounds[0], bounds[1]).indexOfFirst { it.trim() == startedHeader }
     if (headerIdx < 0) return withReflectionBullets(content, listOf(endedHeader, doneBullet))
-    val absHeader = start + headerIdx
+    val absHeader = bounds[0] + headerIdx
     lines[absHeader] = endedHeader
-    var insertAt = absHeader + 1
-    while (insertAt < end && (lines[insertAt].startsWith(" ") || lines[insertAt].startsWith("\t"))) {
+    lines.add(insertionPointAfter(lines, bounds, absHeader), doneBullet)
+    return lines.joinToString("\n")
+}
+
+/** First index after the header line and any nested bullets already belonging to that session. */
+private fun insertionPointAfter(lines: List<String>, bounds: IntArray, headerIndex: Int): Int {
+    var insertAt = headerIndex + 1
+    while (insertAt < bounds[1] &&
+        (lines[insertAt].startsWith(" ") || lines[insertAt].startsWith("\t"))
+    ) {
         insertAt++
     }
-    lines.add(insertAt, doneBullet)
-    return lines.joinToString("\n")
+    return insertAt
 }
 
 }
