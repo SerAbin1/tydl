@@ -432,7 +432,7 @@ class GuardService : Service() {
             cancelSessionEndAlarm()
         }
         val nonTaskSession = state.session?.isBreakSession == true
-        if (event is GuardEvent.Start && nonTaskSession && settingsStore.load().quotesEnabled) {
+        if (event is GuardEvent.Start && nonTaskSession && settings.quotesEnabled) {
             if (kotlin.random.Random.nextFloat() < 0.7f) {
                 quoteStore.load().randomOrNull()?.let { q ->
                     GuardNotifications.reminder(this, title = "Quote", text = q)
@@ -541,19 +541,7 @@ class GuardService : Service() {
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
-        val lazyTime = if (settings.lazyTimeEnabled) {
-            val todayKey = TydlDay.key(now(), settings.rolloverHour)
-            val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
-            val today = dailyStatsStore.loadToday()
-            LazyTime.lazyTime(
-                carriedOverMinutes = carried,
-                productiveMinutes = today.focusMinutes,
-                lazySessionMinutes = today.lazySessionMinutes,
-                ratioPercent = settings.lazyTimeRatioPercent,
-            )
-        } else {
-            0
-        }
+        val lazyTime = if (settings.lazyTimeEnabled) currentLazyTime(settings) else 0
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
@@ -683,15 +671,7 @@ class GuardService : Service() {
         if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
-            val todayKey = TydlDay.key(now(), settings.rolloverHour)
-            val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
-            val today = dailyStatsStore.loadToday()
-            val lazyTime = LazyTime.lazyTime(
-                carriedOverMinutes = carried,
-                productiveMinutes = today.focusMinutes,
-                lazySessionMinutes = today.lazySessionMinutes,
-                ratioPercent = settings.lazyTimeRatioPercent,
-            )
+            val lazyTime = currentLazyTime(settings)
             val extensionAvailable = (lazyTime - elapsedMinutes).coerceAtLeast(0)
             if (!LazyTime.canAfford(extensionAvailable, safeMinutes)) {
                 TydlLog.i(
@@ -806,15 +786,8 @@ class GuardService : Service() {
         val lazyAvailable = if (
             session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
         ) {
-            val todayStats = dailyStatsStore.loadToday()
-            val carried = dailyStatsStore.lazyCarryInto(todayStats.date, settings.lazyTimeRatioPercent)
-            val lazyTime = LazyTime.lazyTime(
-                carriedOverMinutes = carried,
-                productiveMinutes = todayStats.focusMinutes,
-                lazySessionMinutes = todayStats.lazySessionMinutes,
-                ratioPercent = settings.lazyTimeRatioPercent,
-            )
             val elapsedMinutes = session.elapsedMinutes(now())
+            val lazyTime = currentLazyTime(settings)
             (lazyTime - elapsedMinutes).coerceAtLeast(0)
         } else {
             null
@@ -902,6 +875,18 @@ class GuardService : Service() {
     }
 
     private fun now(): Long = System.currentTimeMillis()
+
+    /** Today's signed lazy-time balance, folding earlier Tydl days in. */
+    private fun currentLazyTime(settings: TydlSettings): Int {
+        val today = dailyStatsStore.loadToday()
+        val carried = dailyStatsStore.lazyCarryInto(today.date, settings.lazyTimeRatioPercent)
+        return LazyTime.lazyTime(
+            carriedOverMinutes = carried,
+            productiveMinutes = today.focusMinutes,
+            lazySessionMinutes = today.lazySessionMinutes,
+            ratioPercent = settings.lazyTimeRatioPercent,
+        )
+    }
 
     /** Never includes the reason or task text: the log is for decisions, not user prose. */
     private fun stateLabel(): String = when {

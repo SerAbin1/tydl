@@ -45,16 +45,14 @@ class Reminders(
 
     /** Hours with zero task check-offs over the habit window, reminded about once each. */
     private fun checkDeadSlots() {
-        val settings = settingsLoader()
-        if (!settings.deadSlotsEnabled) return
         val deadHours = HabitInsights.deadHours(dailyStatsStore.loadRecent(HABIT_WINDOW_DAYS, now()))
         if (deadHours.isEmpty()) return
+        val hour = currentWallClockHour(now())
         // Only nudge when the user is currently inside one of their dead hours.
-        if (!deadHours.contains(currentWallClockHour(now()))) return
-        val fresh = deadHours.filterNot { it in deadSlotNotifiedHours }
+        if (hour !in deadHours) return
         // The current hour must be fresh for us to notify now.
-        if (currentWallClockHour(now()) !in fresh) return
-        deadSlotNotifiedHours.add(currentWallClockHour(now()))
+        if (hour in deadSlotNotifiedHours) return
+        deadSlotNotifiedHours.add(hour)
         val range = HabitInsights.deadHourRange(deadHours)
         TydlLog.i(LogTag.DEAD_SLOT, "dead hours: $range")
         GuardNotifications.reminder(
@@ -69,11 +67,12 @@ class Reminders(
         val settings = settingsLoader()
         if (!settings.endOfDaySummaryEnabled) return
         dailyStatsStore.flush()
-        val dayKey = TydlDay.key(now(), settings.rolloverHour).value
-        if (dayKey == lastSummaryDayKey) return
-        lastSummaryDayKey = dayKey
-        val todayStats = dailyStatsStore.load(TydlDay.key(now(), settings.rolloverHour))
-        val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(now(), settings.rolloverHour))
+        val at = now()
+        val todayKey = TydlDay.key(at, settings.rolloverHour)
+        if (todayKey.value == lastSummaryDayKey) return
+        lastSummaryDayKey = todayKey.value
+        val todayStats = dailyStatsStore.load(todayKey)
+        val yesterdayStats = dailyStatsStore.load(TydlDay.previousKey(at, settings.rolloverHour))
         val summary = DaySummary.text(todayStats, yesterdayStats) ?: return
         TydlLog.i(LogTag.SUMMARY, "day summary: $summary")
         GuardNotifications.reminder(context, title = "Day summary", text = summary)
