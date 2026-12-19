@@ -7,7 +7,6 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class SleepTrackerTest {
-
     private val hour = 60 * 60 * 1000L
     private val minute = 60 * 1000L
     private val bedtime = at(23, 0)
@@ -300,6 +299,20 @@ class SleepTrackerTest {
         )
 
         assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 8 * hour), sleep)
+    }
+
+    @Test
+    fun `reducer - first observed screen-off opens the sleep gap`() {
+        // A recreated service can miss the unlock that preceded bedtime; the
+        // first screen-off it sees must still open the overnight gap.
+        val sleep = simulate(
+            off(bedtime),
+            lockedOn(bedtime + 8 * hour),
+            off(bedtime + 8 * hour + minute),
+            unlockedOn(bedtime + 9 * hour),
+        )
+
+        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 9 * hour), sleep)
     }
 
     @Test
