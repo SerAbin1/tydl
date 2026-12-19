@@ -25,7 +25,6 @@ internal class FakeDailyNoteVault(
     val unwritable: MutableSet<String> = mutableSetOf(),
     var dropNextWrite: String? = null,
 ) : DailyNoteVault {
-
     /** Alias kept for tests written against the older fakes' `notes` name. */
     val notes: LinkedHashMap<String, String> get() = files
 
@@ -33,6 +32,12 @@ internal class FakeDailyNoteVault(
     val writes = mutableListOf<String>()
     val writtenNotes = mutableListOf<Pair<String, String>>()
     val createdTemplates = mutableListOf<String>()
+
+    /** Runs before a write stores its content, so a test can hold the write mid-flight. */
+    var beforeWriteStore: ((name: String, content: String) -> Unit)? = null
+
+    /** Mirrors `openOutputStream("wt")`: clear the note before the new content lands. */
+    var truncateBeforeWrite: Boolean = false
 
     override fun isConfigured(): Boolean = configured
 
@@ -63,6 +68,8 @@ internal class FakeDailyNoteVault(
             dropNextWrite = null
             return true
         }
+        if (truncateBeforeWrite) files[name] = ""
+        beforeWriteStore?.invoke(name, content)
         files[name] = content
         return true
     }
