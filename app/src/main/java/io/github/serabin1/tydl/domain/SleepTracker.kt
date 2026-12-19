@@ -42,13 +42,11 @@ object SleepTracker {
 
     /**
      * Streaming sleep-tracking state: the variables the guard holds between screen events.
-     * [screenOffAt] is when the current candidate gap opened, [wasUnlocked] whether the screen
-     * was last fully unlocked (so the next screen-off ends a genuine unlocked session), and
-     * [lastSleepWakeDay] the wake day sleep was last recorded for (one sleep per wake day).
+     * [screenOffAt] is when the current candidate gap opened and [lastSleepWakeDay] is the wake
+     * day sleep was last recorded for (one sleep per wake day).
      */
     data class State(
         val screenOffAt: Long? = null,
-        val wasUnlocked: Boolean = false,
         val lastSleepWakeDay: String? = null,
     )
 
@@ -60,19 +58,18 @@ object SleepTracker {
      * event (the guard passes `TydlDay.key(at, rolloverHour)`); it only matters when an
      * unlocked screen-on closes a candidate gap, which [computeSleep] then evaluates on the
      * off/wake pair. A wake day already recorded short-circuits before that evaluation, so
-     * repeated complete unlocks on the same wake day never recompute.
+     * repeated complete unlocks on the same wake day never recompute. The first observed
+     * screen-off opens the candidate gap even without a prior unlock event, because a recreated
+     * service may start while the screen is already unlocked.
      */
     fun reduce(state: State, event: ScreenEvent, wakeDay: String, minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS): Step = when (event.state) {
         ScreenState.OFF -> Step(
-            state.copy(
-                screenOffAt = if (state.wasUnlocked) event.at else state.screenOffAt,
-                wasUnlocked = false,
-            ),
+            state.copy(screenOffAt = state.screenOffAt ?: event.at),
         )
-        ScreenState.LOCKED_ON -> Step(state.copy(wasUnlocked = false)) // Alarm glow; ignore.
+        ScreenState.LOCKED_ON -> Step(state) // Alarm glow; ignore.
         ScreenState.UNLOCKED_ON -> {
             val off = state.screenOffAt
-            val cleared = state.copy(screenOffAt = null, wasUnlocked = true)
+            val cleared = state.copy(screenOffAt = null)
             val sleep = if (off != null && wakeDay != state.lastSleepWakeDay) {
                 computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event), minSleepGapHours)
             } else {
