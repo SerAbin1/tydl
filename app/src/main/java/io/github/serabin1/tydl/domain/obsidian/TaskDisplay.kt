@@ -1,9 +1,11 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-/** Human-facing task text: wikilinks and markdown links rendered as their display text. */
+/**
+ * Human-facing task text: wikilinks and markdown links rendered as their display text.
+ * `[[Project]]: task` shows as "Project: task".
+ */
 object TaskDisplay {
 
-/** Human-facing task text: wikilink alias, link text, or plain text. `[[Project]]: task` shows as "Project: task". */
 fun display(task: Task): String {
     var text = task.text
 
@@ -46,24 +48,20 @@ fun display(task: Task): String {
         if (bracketStart < 0) break
         val bracketEnd = text.indexOf("]", bracketStart + 1)
         if (bracketEnd < 0) break
-        val afterBracket = text.substring(bracketEnd + 1)
-        val parenStart = afterBracket.indexOf("(")
-        if (parenStart < 0 || parenStart != 0) {
-            // Not a markdown link (no `(` immediately after `]`)
+        // Not a markdown link unless `(` immediately follows `]`.
+        if (text.getOrNull(bracketEnd + 1) != '(') {
             pos = bracketEnd + 1
             continue
         }
-        val closeParenEnd = afterBracket.indexOf(")")
-        if (closeParenEnd < 0) {
+        val closeParen = text.indexOf(')', bracketEnd + 2)
+        if (closeParen < 0) {
             pos = bracketEnd + 1
             continue
         }
         val linkText = text.substring(bracketStart + 1, bracketEnd)
 
         // Remove [linkText](url) and keep just linkText, preserving surrounding text
-        val beforeBracket = text.substring(0, bracketStart)
-        val afterCloseParen = text.substring(bracketEnd + 1 + closeParenEnd + 1)
-        text = beforeBracket + linkText + afterCloseParen
+        text = text.substring(0, bracketStart) + linkText + text.substring(closeParen + 1)
         pos = bracketStart + linkText.length
     }
 

@@ -110,13 +110,14 @@ private fun parseSessions(content: String): List<SessionEntry> {
         }
 
         // Nested extension/detail bullet belongs to current session.
-        if (current != null && line.isNotEmpty() && line[0].isWhitespace() && line.trimStart().startsWith("- ")) {
+        val session = current
+        if (session != null && line.isNotEmpty() && line[0].isWhitespace() && line.trimStart().startsWith("- ")) {
             val bullet = line.trim().removePrefix("- ").trim()
             val minutes = extensionMinutesRegex.find(bullet)?.groupValues?.get(1)?.toIntOrNull()
             if (minutes != null) {
-                current = current!!.copy(
-                    extensionCount = current!!.extensionCount + 1,
-                    extensionMinutes = current!!.extensionMinutes + minutes,
+                current = session.copy(
+                    extensionCount = session.extensionCount + 1,
+                    extensionMinutes = session.extensionMinutes + minutes,
                 )
             }
             // Non-minute bullets are session notes/reflection details, not extensions.
