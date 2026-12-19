@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam

@@ -737,8 +737,9 @@ class GuardService : Service() {
                 )
                 // The session is unchanged and still overrun, so the expiry stays up —
                 // refreshed with the corrected availability and an inline explanation,
-                // rather than dismissing into a false success. The typed reason/minutes
-                // survive the same-window swap. (In the activity fallback there is no
+                // rather than dismissing into a false success. The extend popup closes
+                // on confirm, so any typed reason/minutes are discarded and the notice is
+                // shown on the Choice screen. (In the activity fallback there is no
                 // overlay to refresh; state-derived visibility there keeps it up.)
                 if (overlays.isShowing { it is OverlayScreen.Expiry }) {
                     overlays.show(

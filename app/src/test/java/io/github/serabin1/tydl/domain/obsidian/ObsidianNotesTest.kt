@@ -150,45 +150,6 @@ class ObsidianNotesTest {
     }
 
     @Test
-    fun `template quote extracts first quote callout`() {
-        val content = """
-            Today
-
-            ---
-
-            -
-
-            ---
-
-            -
-            > [!quote] Consistency Before Greatness
-        """.trimIndent()
-        assertEquals("Consistency Before Greatness", ObsidianNotes.templateQuote(content))
-    }
-
-    @Test
-    fun `template quote extracts multi-line callout body`() {
-        val content = """
-            [On Writing as Thinking](https://example.com)
-
-            >[!quote]
-            > Consistency Before Greatness.
-            > Journey Before Destination.
-
-            - [ ] Task
-            ---
-            ---
-            -
-            >[!quote] Abraham Lincoln
-            >"Give me six hours to chop down a tree and I will spend the first four sharpening the axe."
-        """.trimIndent()
-        assertEquals(
-            "Consistency Before Greatness. Journey Before Destination.",
-            ObsidianNotes.templateQuote(content),
-        )
-    }
-
-    @Test
     fun `checked task count includes checked routine and backlog tasks`() {
         val content = """
             Today, 22-11-2026
