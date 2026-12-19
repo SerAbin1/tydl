@@ -102,10 +102,6 @@ class GuardService : Service() {
     /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
     private var pendingTask: Task? = null
 
-    /** The template quote, read once; the template is a single file. */
-    private var templateQuote: String? = null
-    private var templateQuoteLoaded = false
-
     /** Daily-note rollover; runs once per day on first unlock after rollover hour. */
     private lateinit var rollover: DailyNoteRollover
 
@@ -514,14 +510,6 @@ class GuardService : Service() {
         return tasks
     }
 
-    private fun templateQuoteOrDefault(): String {
-        if (!templateQuoteLoaded) {
-            templateQuote = vault.readTemplate()?.let { ObsidianNotes.templateQuote(it) }
-            templateQuoteLoaded = true
-        }
-        return templateQuote ?: "Consistency Before Greatness"
-    }
-
     /**
      * User confirmed the reason/time form (from the Reason+Time popup in TasksScreen):
      * starts the session for [task] with the given [reason], [minutes], and [lockIn].
@@ -653,9 +641,6 @@ class GuardService : Service() {
             is OverlayScreen.Expiry -> ExpiryScreen(
                 session = screen.session,
                 now = screen.now,
-                extensionsTodayCount = screen.extensionsTodayCount,
-                extensionsTodayMinutes = screen.extensionsTodayMinutes,
-                quote = screen.quote,
                 task = screen.task,
                 lazyExtensionAvailableMinutes = screen.lazyExtensionAvailableMinutes,
                 notice = screen.notice,
@@ -853,12 +838,11 @@ class GuardService : Service() {
      */
     private fun expiryScreen(session: Session, notice: String? = null): OverlayScreen.Expiry {
         val settings = settingsStore.load()
-        val todayStats = if (settings.dailyStatsEnabled) dailyStatsStore.loadToday() else null
         val lazyAvailable = if (
             session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
         ) {
-            val todayKey = todayStats!!.date
-            val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
+            val todayStats = dailyStatsStore.loadToday()
+            val carried = dailyStatsStore.lazyCarryInto(todayStats.date, settings.lazyTimeRatioPercent)
             val lazyTime = LazyTime.lazyTime(
                 carriedOverMinutes = carried,
                 productiveMinutes = todayStats.focusMinutes,
@@ -873,9 +857,6 @@ class GuardService : Service() {
         return OverlayScreen.Expiry(
             session = session,
             now = now(),
-            extensionsTodayCount = todayStats?.extensionsCount ?: 0,
-            extensionsTodayMinutes = todayStats?.extensionsMinutes ?: 0,
-            quote = templateQuoteOrDefault(),
             task = state.selectedTask?.raw,
             lazyExtensionAvailableMinutes = lazyAvailable,
             notice = notice,

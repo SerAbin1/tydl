@@ -78,6 +78,7 @@ internal fun ReasonTimePopup(
     minReasonWords: Int,
     lockInAllowed: Boolean = false,
     lazyBalance: Int? = null,
+    confirmLabel: String = "Start",
     onDismiss: () -> Unit,
     onStart: (reason: String, minutes: Int, lockIn: Boolean) -> Unit,
 ) {
@@ -175,7 +176,7 @@ internal fun ReasonTimePopup(
                             onDismiss()
                         },
                     ) {
-                        Text("Start")
+                        Text(confirmLabel)
                     }
                 }
             }

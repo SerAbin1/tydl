@@ -274,8 +274,6 @@ class MainActivity : ComponentActivity() {
                                 ExpiryScreen(
                                 session = session,
                                 now = nowMs,
-                                extensionsTodayCount = today.extensionsCount,
-                                extensionsTodayMinutes = today.extensionsMinutes,
                                 task = guardState.selectedTask?.raw,
                                 lazyExtensionAvailableMinutes = lazyAvailable,
                                 onTaskFinished = {

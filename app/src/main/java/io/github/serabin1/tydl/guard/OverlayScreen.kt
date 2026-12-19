@@ -27,9 +27,6 @@ sealed interface OverlayScreen {
     data class Expiry(
         val session: Session,
         val now: Long,
-        val extensionsTodayCount: Int,
-        val extensionsTodayMinutes: Int,
-        val quote: String,
         val task: String?,
         /** Lazy minutes still available to extend by; null when the extension is ungated. */
         val lazyExtensionAvailableMinutes: Int? = null,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -36,15 +37,12 @@ import io.github.serabin1.tydl.ui.theme.Ink
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
 
-private enum class ExpiryMode { Choice, Extend, Done }
+private enum class ExpiryMode { Choice, Done }
 
 @Composable
 fun ExpiryScreen(
     session: Session,
     now: Long,
-    extensionsTodayCount: Int,
-    extensionsTodayMinutes: Int,
-    quote: String = "Consistency Before Greatness",
     task: String? = null,
     /** Lazy minutes a Break session may still extend by; null when ungated. */
     lazyExtensionAvailableMinutes: Int? = null,
@@ -60,25 +58,9 @@ fun ExpiryScreen(
     doneTextRequired: Boolean = true,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
+    var showExtend by remember { mutableStateOf(false) }
 
     when (mode) {
-        ExpiryMode.Extend -> ExtensionScreen(
-            session = session,
-            extensionsTodayCount = extensionsTodayCount,
-            extensionsTodayMinutes = extensionsTodayMinutes,
-            quote = quote,
-            initialReason = "",
-            lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
-            notice = notice,
-            maxMinutes = maxMinutes,
-            maxExtensions = maxExtensions,
-            minReasonWords = minReasonWords,
-            onExtend = { reason, minutes ->
-                onExtend(reason, minutes)
-            },
-            onCancel = { mode = ExpiryMode.Choice },
-        )
-
         ExpiryMode.Done -> DoneScreen(
             session = session,
             task = task,
@@ -88,14 +70,19 @@ fun ExpiryScreen(
             doneTextRequired = doneTextRequired,
         )
 
-        ExpiryMode.Choice -> Column(
+        ExpiryMode.Choice -> Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+                .imePadding(),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp),
+            ) {
             Spacer(Modifier.height(56.dp))
             Text(
                 text = "Time's up",
@@ -170,7 +157,7 @@ fun ExpiryScreen(
             } else if (session.canExtend(maxExtensions)) {
                 val left = maxExtensions - session.extensionsUsed
                 OutlinedButton(
-                    onClick = { mode = ExpiryMode.Extend },
+                    onClick = { showExtend = true },
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -193,6 +180,15 @@ fun ExpiryScreen(
                 )
             }
             Spacer(Modifier.height(40.dp))
+        }
+            ExtensionEntry(
+                open = showExtend,
+                maxMinutes = maxMinutes,
+                minReasonWords = minReasonWords,
+                lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
+                onDismiss = { showExtend = false },
+                onExtend = onExtend,
+            )
         }
     }
 }
