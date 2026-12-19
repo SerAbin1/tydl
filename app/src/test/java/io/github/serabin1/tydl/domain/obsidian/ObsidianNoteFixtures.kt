@@ -140,3 +140,76 @@ internal val note04 = """
         >[!quote] Abraham Lincoln
         >"Give me six hours to chop down a tree and I will spend the first four sharpening the axe."
     """.trimIndent()
+
+internal val note05 = """
+        [[Writing]]
+        [[Learning]]
+
+        >[!quote]
+        > Consistency Before Greatness.
+        > Journey Before Destination.
+
+        - [ ] [LeetCode](https://leetcode.com) [Spiral 50](https://ntree.ai/studies/spiral-50/) [Advent of Code](https://adventofcode.com/2026) [Rustfinity](https://www.rustfinity.com/)
+        - [ ] [[Redis-rs]], [[Browser]], [[Text_Editor]], [[Shell]], [[Memory_Allocator]]
+        - [x] Breakfast
+        - [x] Lunch
+        - [x] Evening Retrospective
+        - [ ] Reading
+        - [ ] Write A Blog
+        ---
+        - [x] Need to reset debt
+        - [x] [[Heydu]]: test
+        - [x] 4 word reason is needed to start lazy time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/lazy has divergence. They should only diverge on their core logic and reuse the rest. Lazy reflection is also required. Find the root cause of this divergence and fix.
+        - [x] Tydl: finally fix the clang
+        ---
+        - 08:40 to 09:33 → LeetCode Spiral 50 Advent of Code Rustfinity
+        	- 17m → I was looking into OpenCode
+        	- 5m →
+        - 09:33 to 11:09 → Breakfast
+        	- 45m →
+        	- Good
+        - 11:10 to 11:58 → Need to reset debt
+        	- 30m →
+        - 11:59 to 12:24 → Break: Nothing yet u t
+        	- Good
+        - 12:24 → Lunch
+        - 15:34 to 15:51 → Lunch
+        	- .
+        - 15:51 to 16:09 → 4 word reason is needed to start lazy time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/lazy has divergence. They should only diverge on their core logic and reuse the rest. Lazy reflection is also required. Find the root cause of this divergence and fix.
+        - 16:10 to 16:13 → Break:
+        - 16:13 to 16:39 → Break:
+        	- 5m →
+        	- 7m →
+        - 16:40 → Evening Retrospective
+        	- 30m →
+        	- 17m →
+        - 19:33 to 19:39 → Evening Retrospective
+        - 19:42 to 21:12 → Break:
+        	- 5m → Well why not
+        	- 10m →
+        - 21:12 to 21:39 → Tydl: finally fix the clang
+        	- 2m →
+        	- Bad
+        - 21:40 to 21:41 → Tydl: finally fix the clang
+        	- Bad
+        - 21:41 to 21:45 → Tydl: finally fix the clang
+        	- Yay
+        - 21:45 to 22:24 → Break: Heydu: test
+        - 22:24 to 22:34 → Heydu: test
+        	- 2m →
+        	- 3m →
+        - 22:34 to 22:38 → Heydu: test
+        	- 3m →
+        - 22:38 to 22:54 → Break:
+        	- 3m →
+        	- 2m →
+        - 22:54 to 22:56 → Heydu: test
+        - 22:56 to 23:22 → Heydu: test
+        	- 2m →
+        	- 30m →
+        - 23:22 to 00:46 → Break:
+        	- 60m →
+        	- 
+        >[!quote] Abraham Lincoln
+        >"Give me six hours to chop down a tree and I will spend the first four sharpening the axe."
+    """.trimIndent()

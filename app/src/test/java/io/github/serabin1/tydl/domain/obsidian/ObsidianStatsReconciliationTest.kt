@@ -295,6 +295,39 @@ class ObsidianStatsReconciliationTest {
     }
 
     // ---------------------------------------------------------------------
+    // 7c. Optional reasons (real 18-12-2026 note shape)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `fixture 18-12-2026 with optional reasons still reconciles correctly`() {
+        val ctx = FakeContext()
+        val dailyStatsStore = store(ctx)
+
+        val result = reconcile(
+            vault = vault("18-12-2026.md" to note05),
+            store = dailyStatsStore,
+            today = localDate("2026-12-18"),
+            windowDays = 7,
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(day("2026-12-18")), result.getOrThrow().reconciledDates)
+        assertEquals(1, result.getOrThrow().replaced)
+
+        val stats = dailyStatsStore.load(day("2026-12-18"))
+        assertEquals(7, stats.tasksDone)
+        assertEquals(20, stats.sessions)
+        assertEquals(19, stats.extensionsCount)
+        assertEquals(278, stats.extensionsMinutes)
+        assertEquals(312, stats.totalMinutes)
+        assertEquals(283, stats.lazyMinutes)
+        assertEquals(
+            mapOf(8 to 1, 9 to 2, 11 to 2, 15 to 2, 16 to 1, 19 to 1, 21 to 3, 22 to 4, 23 to 1),
+            stats.taskDoneByHour,
+        )
+    }
+
+    // ---------------------------------------------------------------------
     // 8. Retention settings
     // ---------------------------------------------------------------------
 
