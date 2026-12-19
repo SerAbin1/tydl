@@ -24,7 +24,6 @@ import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
-import io.github.serabin1.tydl.domain.PromptPlanner
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
@@ -95,12 +94,6 @@ class GuardService : Service() {
             OverlayContent(screen)
         }
     }
-
-    /** Every unchecked task in today's note, shown on the prompt for the current prompt. */
-    private var suggestedTasks: List<Task> = emptyList()
-
-    /** A task the user tapped; pre-fills reason but keeps friction (time still required). */
-    private var pendingTask: Task? = null
 
     /** Daily-note rollover; runs once per day on first unlock after rollover hour. */
     private lateinit var rollover: DailyNoteRollover
@@ -467,11 +460,6 @@ class GuardService : Service() {
             GuardEffect.None -> Unit
         }
         val now = now()
-        if (state.session != null) {
-            dismissReasonTime()
-            // The prompt is over once a session is live: its loaded suggestions are stale.
-            clearPrompt()
-        }
         if (state.session?.isOverrun(now) != true) dismissExpiry()
         if (state.completedSession == null) dismissDone()
         if (changed) wakeSignal.trySend(Unit)
@@ -480,32 +468,27 @@ class GuardService : Service() {
     private fun showReasonTime() {
         whenUnlocked("prompt") {
             scope.launch(Dispatchers.IO) {
-                if (PromptPlanner.needsVault(hasPendingTask = pendingTask != null)) {
-                    val todayName = vault.todayFileName()
-                    val content = vault.readNote(todayName)
-                    val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
-                    suggestedTasks = loadPendingTasks(snapshot)
-                }
+                val tasks = readTodayPendingTasks()
                 withContext(Dispatchers.Main) {
-                    val settings = settingsStore.load()
                     if (!Settings.canDrawOverlays(this@GuardService)) {
                         TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping reason prompt")
                     } else {
-                        showTasks(suggestedTasks)
+                        showTasks(tasks)
                     }
                 }
             }
         }
     }
 
-    private fun loadPendingTasks(snapshot: RolloverSnapshot): List<Task> {
-        val content = snapshot.content ?: run {
-            TydlLog.i(LogTag.TASKS, "no today note (result=${snapshot.result})")
+    /** Reads today's note and returns its unchecked tasks, or empty when there is no note. */
+    private fun readTodayPendingTasks(): List<Task> {
+        val today = vault.todayFileName()
+        val content = vault.readNote(today)
+        if (content == null) {
+            TydlLog.i(LogTag.TASKS, "no today note")
             return emptyList()
         }
-        val today = snapshot.fileName ?: ""
-        val note = ObsidianNotes.parse(content, today)
-        val tasks = note.pendingTasks
+        val tasks = ObsidianNotes.parse(content, today).pendingTasks
         TydlLog.i(LogTag.TASKS, "${tasks.size} tasks from $today")
         return tasks
     }
@@ -525,22 +508,13 @@ class GuardService : Service() {
             lockIn = lockIn,
             lazyExempt = false,
         )
-        clearPrompt()
     }
 
     private fun justAMinute() {
-        clearPrompt()
-        dismissReasonTime()
         dismissTasks()
         val settings = settingsStore.load()
         GuardActions.quickPause(this@GuardService, settings.quickPauseMinutes)
         TydlLog.i(LogTag.SESSION, "just ${settings.quickPauseMinutes} min requested")
-    }
-
-    /** The prompt session is over: its loaded tasks and picked task are gone. */
-    private fun clearPrompt() {
-        suggestedTasks = emptyList()
-        pendingTask = null
     }
 
     /**
@@ -551,13 +525,9 @@ class GuardService : Service() {
         scope.launch(Dispatchers.IO) {
             val added = noteWriter.mutex.withLock { vault.addTask(text) }
             TydlLog.i(LogTag.TASKS, "task added=$added")
-            val todayName = vault.todayFileName()
-            val content = vault.readNote(todayName)
-            val snapshot = RolloverSnapshot(RolloverResult.AlreadyCarried(0), todayName, content)
-            val tasks = loadPendingTasks(snapshot)
+            val tasks = readTodayPendingTasks()
             withContext(Dispatchers.Main) {
                 if (overlays.isShowing { it is OverlayScreen.Tasks }) {
-                    suggestedTasks = tasks
                     showTasks(tasks)
                 }
             }
@@ -566,7 +536,6 @@ class GuardService : Service() {
 
     private fun showTasks(tasks: List<Task>) {
         val settings = settingsStore.load()
-        suggestedTasks = tasks
         val actions = PromptActions.build(
             tasks = tasks,
             lazyEnabled = settings.lazyTimeEnabled,
@@ -628,7 +597,6 @@ class GuardService : Service() {
                         taskText = null,
                         lazyExempt = false,
                     )
-                    clearPrompt()
                 },
                 onJustAMinute = ::justAMinute,
             )
@@ -693,10 +661,6 @@ class GuardService : Service() {
     /** Appends the session start header `- HH:MM → reason` to today's note. */
     private fun appendSessionStarted(startedAt: Long, reason: String) =
         noteWriter.appendSessionStarted(startedAt, reason)
-
-    /** Appends an extension note `\t- Nm → note` nested under its session header. */
-    private fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) =
-        noteWriter.appendExtension(startedAt, sessionReason, minutes, extensionNote)
 
     /**
      * Appends the end-of-session reflection. Snapshots the live (or completed) session
@@ -903,9 +867,6 @@ class GuardService : Service() {
             }
         }
     }
-
-    /** Reason+Time is now a popup inside TasksScreen, so there is no overlay screen to dismiss. */
-    private fun dismissReasonTime() = Unit
 
     /** Clears only the expiry screen, so a re-show keeps whatever the user typed in. */
     private fun dismissExpiry() = overlays.dismissIf { it is OverlayScreen.Expiry }
