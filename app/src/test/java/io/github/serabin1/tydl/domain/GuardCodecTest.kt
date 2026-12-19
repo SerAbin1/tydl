@@ -73,6 +73,26 @@ class GuardCodecTest {
     }
 
     @Test
+    fun `sleep state round-trips`() {
+        val state = SleepTracker.State(
+            screenOffAt = 1_700_000_000_000L,
+            lastSleepWakeDay = "2026-12-19",
+        )
+
+        assertEquals(state, GuardCodec.decodeSleep(GuardCodec.encodeSleep(state)))
+    }
+
+    @Test
+    fun `empty sleep state round-trips`() {
+        assertEquals(SleepTracker.State(), GuardCodec.decodeSleep(GuardCodec.encodeSleep(SleepTracker.State())))
+    }
+
+    @Test
+    fun `garbage sleep state decodes to the default state`() {
+        assertEquals(SleepTracker.State(), GuardCodec.decodeSleep("not|a|sleep|state"))
+    }
+
+    @Test
     fun `an older state string decodes to the default state`() {
         // No migration: a state written before the quick-pause flag is intentionally dropped.
         assertEquals(GuardState(), GuardCodec.decode("v6" + "|".repeat(16)))
