@@ -1,16 +1,16 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (focusMinutes and Break-session lazyMinutes), and per-hour check-offs. */
+/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (focusMinutes and Break-session lazySessionMinutes), and per-hour check-offs. */
 object ObsidianReconstruction {
 
 data class ReconstructedDayStats(
-    val tasksDone: Int = 0,
+    val checkedTasks: Int = 0,
     val allSessionsCompleted: Int = 0,
     val extensionsCount: Int = 0,
     val extensionsMinutes: Int = 0,
     val focusMinutes: Int = 0,
-    val lazyMinutes: Int = 0,
-    val taskDoneByHour: Map<Int, Int> = emptyMap(),
+    val lazySessionMinutes: Int = 0,
+    val taskCheckOffsBySessionHour: Map<Int, Int> = emptyMap(),
 )
 
 private data class SessionEntry(
@@ -35,24 +35,24 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
     val sessions = parseSessions(content)
     val completedSessions = sessions.filter { it.isComplete }
 
-    val taskDoneByHour = linkedMapOf<Int, Int>()
+    val taskCheckOffsBySessionHour = linkedMapOf<Int, Int>()
     completedSessions.forEach { session ->
         if (session.isBreak) return@forEach
         // Count start and end hour (fixture 4 rule). Same hour counts once.
         val hours = linkedSetOf(session.startHour, session.endHour)
         hours.forEach { hour ->
-            taskDoneByHour[hour] = (taskDoneByHour[hour] ?: 0) + 1
+            taskCheckOffsBySessionHour[hour] = (taskCheckOffsBySessionHour[hour] ?: 0) + 1
         }
     }
 
     return ReconstructedDayStats(
-        tasksDone = ObsidianNotes.checkedTaskCount(content),
+        checkedTasks = ObsidianNotes.checkedTaskCount(content),
         allSessionsCompleted = completedSessions.size,
         extensionsCount = sessions.sumOf { it.extensionCount },
         extensionsMinutes = sessions.sumOf { it.extensionMinutes },
         focusMinutes = completedSessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
-        lazyMinutes = completedSessions.filter { it.isBreak }.sumOf { it.durationMinutes },
-        taskDoneByHour = taskDoneByHour.toSortedMap(),
+        lazySessionMinutes = completedSessions.filter { it.isBreak }.sumOf { it.durationMinutes },
+        taskCheckOffsBySessionHour = taskCheckOffsBySessionHour.toSortedMap(),
     )
 }
 

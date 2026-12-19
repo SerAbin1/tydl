@@ -49,18 +49,18 @@ internal fun StatsDashboard(
     lazyCarriedOverMinutes: Int = 0,
 ) {
     val today = history.last()
-    val tasks = StatsHistory.metricSummary(history) { it.tasksDone.toDouble() }
+    val tasks = StatsHistory.metricSummary(history) { it.checkedTasks.toDouble() }
     val sleep = StatsHistory.metricSummaryNullable(history) { it.sleepDurationHours() }
     val sleepDisplay = StatsHistory.sleepDisplaySummary(history)
-    val minutes = StatsHistory.metricSummary(history) { it.totalMinutes.toDouble() }
-    val sessions = StatsHistory.metricSummary(history) { it.sessions.toDouble() }
+    val minutes = StatsHistory.metricSummary(history) { it.focusMinutes.toDouble() }
+    val allSessions = StatsHistory.metricSummary(history) { it.allSessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
     val lazyTime = if (lazyTimeEnabled) {
         LazyTime.lazyTime(
             carriedOverMinutes = lazyCarriedOverMinutes,
-            productiveMinutes = today.totalMinutes,
-            lazyMinutes = today.lazyMinutes,
+            productiveMinutes = today.focusMinutes,
+            lazySessionMinutes = today.lazySessionMinutes,
             ratioPercent = lazyTimeRatioPercent,
         )
     } else {
@@ -68,7 +68,7 @@ internal fun StatsDashboard(
     }
     val lazyRemaining = if (lazyTimeEnabled) {
         StatsHistory.metricSummary(history) {
-            LazyTime.remainingMinutes(it.totalMinutes, it.lazyMinutes, lazyTimeRatioPercent).toDouble()
+            LazyTime.remainingMinutes(it.focusMinutes, it.lazySessionMinutes, lazyTimeRatioPercent).toDouble()
         }
     } else {
         null
@@ -77,7 +77,7 @@ internal fun StatsDashboard(
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Tasks done", today.tasksDone.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
+        StatCard("Tasks done", today.checkedTasks.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
         StatCard(
             "Sleep",
             sleepDisplay.sleepHours?.let { formatHours(it) } ?: "—",
@@ -88,8 +88,8 @@ internal fun StatsDashboard(
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Focus time", formatMinutes(today.totalMinutes), trendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
-        StatCard("Sessions", today.sessions.toString(), trendLabel(sessions), trendColor(sessions.trend), Modifier.weight(1f))
+        StatCard("Focus time", formatMinutes(today.focusMinutes), trendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
+        StatCard("Sessions", today.allSessions.toString(), trendLabel(allSessions), trendColor(allSessions.trend), Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -242,8 +242,8 @@ private fun DayRow(day: DailyStats, lazyTimeEnabled: Boolean) {
                 Text(day.date.value, style = MaterialTheme.typography.bodyMedium, color = Foam, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${day.tasksDone} tasks • ${formatMinutes(day.totalMinutes)} • ${day.sessions} sessions" +
-                        if (lazyTimeEnabled) " • ${formatMinutes(day.lazyMinutes)} lazy" else "",
+                    "${day.checkedTasks} tasks • ${formatMinutes(day.focusMinutes)} • ${day.allSessions} sessions" +
+                        if (lazyTimeEnabled) " • ${formatMinutes(day.lazySessionMinutes)} lazy" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )

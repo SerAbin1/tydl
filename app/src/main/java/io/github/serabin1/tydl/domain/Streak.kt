@@ -15,9 +15,9 @@ object Streak {
     fun compute(days: List<DailyStats>): Int {
         if (days.isEmpty()) return 0
         var streak = 0
-        var nextTasks: Int? = null // tasksDone of the day closer to today
+        var nextTasks: Int? = null // checkedTasks of the day closer to today
         for (i in (days.size - 2) downTo 0) {
-            val tasks = days[i].tasksDone
+            val tasks = days[i].checkedTasks
             if (nextTasks == null || tasks <= nextTasks) {
                 streak++
                 nextTasks = tasks
@@ -27,8 +27,8 @@ object Streak {
         }
         // Live update: if today's count meets/exceeds yesterday's, today extends the streak.
         if (days.size >= 2) {
-            val today = days.last().tasksDone
-            val yesterday = days[days.size - 2].tasksDone
+            val today = days.last().checkedTasks
+            val yesterday = days[days.size - 2].checkedTasks
             if (today >= yesterday) streak++
         }
         return streak

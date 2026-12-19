@@ -37,10 +37,10 @@ object LazyTime {
     fun lazyTime(
         carriedOverMinutes: Int,
         productiveMinutes: Int,
-        lazyMinutes: Int,
+        lazySessionMinutes: Int,
         ratioPercent: Int,
     ): Int {
-        val spent = lazyMinutes.coerceAtLeast(0)
+        val spent = lazySessionMinutes.coerceAtLeast(0)
         val earned = earnedMinutes(productiveMinutes, ratioPercent)
         return carriedOverMinutes + earned - spent
     }
@@ -49,8 +49,8 @@ object LazyTime {
      * Today's lazy minutes available to start a new session (no carry-over).
      * Floors at 0 — callers use this for per-day trend charts where carry-over doesn't apply.
      */
-    fun remainingMinutes(productiveMinutes: Int, lazyMinutes: Int, ratioPercent: Int): Int =
-        (earnedMinutes(productiveMinutes, ratioPercent) - lazyMinutes.coerceAtLeast(0))
+    fun remainingMinutes(productiveMinutes: Int, lazySessionMinutes: Int, ratioPercent: Int): Int =
+        (earnedMinutes(productiveMinutes, ratioPercent) - lazySessionMinutes.coerceAtLeast(0))
             .coerceAtLeast(0)
 
     /** A new lazy session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */

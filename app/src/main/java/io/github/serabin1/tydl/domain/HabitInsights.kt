@@ -42,7 +42,7 @@ object HabitInsights {
     fun taskCheckOffsByHour(days: List<DailyStats>): Map<Int, Int> {
         val totals = HashMap<Int, Int>()
         days.forEach { day ->
-            day.taskDoneByHour.forEach { (hour, count) ->
+            day.taskCheckOffsBySessionHour.forEach { (hour, count) ->
                 totals[hour] = (totals[hour] ?: 0) + count
             }
         }

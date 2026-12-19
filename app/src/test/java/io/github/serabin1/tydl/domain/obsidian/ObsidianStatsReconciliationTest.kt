@@ -107,22 +107,22 @@ class ObsidianStatsReconciliationTest {
 
         assertDay(
             dailyStatsStore.load(day("2026-12-01")),
-            tasksDone = 3,
-            sessions = 3,
+            checkedTasks = 3,
+            allSessions = 3,
             extensionsCount = 0,
             byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1),
         )
         assertDay(
             dailyStatsStore.load(day("2026-12-02")),
-            tasksDone = 1,
-            sessions = 1,
+            checkedTasks = 1,
+            allSessions = 1,
             extensionsCount = 0,
             byHour = mapOf(10 to 1, 11 to 1),
         )
         assertDay(
             dailyStatsStore.load(day("2026-12-03")),
-            tasksDone = 3,
-            sessions = 3,
+            checkedTasks = 3,
+            allSessions = 3,
             extensionsCount = 0,
             byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1),
         )
@@ -136,9 +136,9 @@ class ObsidianStatsReconciliationTest {
     fun `reconciliation replaces incorrect Obsidian-owned data and is idempotent`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(tasksDone = 8, taskDoneByHour = mapOf(9 to 8), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(tasksDone = 7, taskDoneByHour = mapOf(14 to 7), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-03")).copy(tasksDone = 12, taskDoneByHour = mapOf(17 to 12), sessions = 99, extensionsCount = 99, lazyMinutes = 99, totalMinutes = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(checkedTasks = 8, taskCheckOffsBySessionHour = mapOf(9 to 8), allSessions = 99, extensionsCount = 99, lazySessionMinutes = 99, focusMinutes = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(checkedTasks = 7, taskCheckOffsBySessionHour = mapOf(14 to 7), allSessions = 99, extensionsCount = 99, lazySessionMinutes = 99, focusMinutes = 99))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-03")).copy(checkedTasks = 12, taskCheckOffsBySessionHour = mapOf(17 to 12), allSessions = 99, extensionsCount = 99, lazySessionMinutes = 99, focusMinutes = 99))
 
         val vault = vault(
             "01-12-2026.md" to note01,
@@ -152,9 +152,9 @@ class ObsidianStatsReconciliationTest {
         assertEquals(3, first.getOrThrow().replaced)
 
         val afterFirst = snapshot(dailyStatsStore, "2026-12-01", "2026-12-02", "2026-12-03")
-        assertDay(afterFirst[0], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
-        assertDay(afterFirst[1], tasksDone = 1, sessions = 1, extensionsCount = 0, byHour = mapOf(10 to 1, 11 to 1))
-        assertDay(afterFirst[2], tasksDone = 3, sessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1))
+        assertDay(afterFirst[0], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
+        assertDay(afterFirst[1], checkedTasks = 1, allSessions = 1, extensionsCount = 0, byHour = mapOf(10 to 1, 11 to 1))
+        assertDay(afterFirst[2], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1))
 
         val second = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
         assertTrue(second.isSuccess)
@@ -171,13 +171,13 @@ class ObsidianStatsReconciliationTest {
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(
             DailyStats.forDate(day("2026-12-01")).copy(
-                tasksDone = 99,
-                sessions = 99,
+                checkedTasks = 99,
+                allSessions = 99,
                 extensionsCount = 99,
-                taskDoneByHour = mapOf(0 to 99),
+                taskCheckOffsBySessionHour = mapOf(0 to 99),
                 unlocks = 12,
-                lazyMinutes = 99,
-                totalMinutes = 99,
+                lazySessionMinutes = 99,
+                focusMinutes = 99,
                 sleepStart = 1_700_000_000_000,
                 wakeTime = 1_700_028_800_000,
             ),
@@ -185,12 +185,12 @@ class ObsidianStatsReconciliationTest {
         // Outside the 7-day window (today=2026-12-04 => oldest included is 2026-11-28).
         dailyStatsStore.save(
             DailyStats.forDate(day("2026-11-20")).copy(
-                tasksDone = 5,
-                sessions = 4,
+                checkedTasks = 5,
+                allSessions = 4,
                 unlocks = 77,
                 sleepStart = 100L,
                 wakeTime = 200L,
-                taskDoneByHour = mapOf(6 to 1),
+                taskCheckOffsBySessionHour = mapOf(6 to 1),
             ),
         )
 
@@ -203,13 +203,13 @@ class ObsidianStatsReconciliationTest {
 
         assertTrue(result.isSuccess)
         val updated = dailyStatsStore.load(day("2026-12-01"))
-        assertEquals(3, updated.tasksDone)
-        assertEquals(3, updated.sessions)
+        assertEquals(3, updated.checkedTasks)
+        assertEquals(3, updated.allSessions)
         assertEquals(0, updated.extensionsCount)
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), updated.taskDoneByHour)
+        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), updated.taskCheckOffsBySessionHour)
         // Obsidian-owned lazy/total are rebuilt from the note (task-only => lazy 0), not preserved.
-        assertEquals(0, updated.lazyMinutes)
-        assertEquals(130, updated.totalMinutes) // 45 + 55 + 30
+        assertEquals(0, updated.lazySessionMinutes)
+        assertEquals(130, updated.focusMinutes) // 45 + 55 + 30
         // Tydl-owned fields preserved.
         assertEquals(12, updated.unlocks)
         assertEquals(1_700_000_000_000, updated.sleepStart)
@@ -217,12 +217,12 @@ class ObsidianStatsReconciliationTest {
 
         // Out-of-window record untouched.
         val untouched = dailyStatsStore.load(day("2026-11-20"))
-        assertEquals(5, untouched.tasksDone)
-        assertEquals(4, untouched.sessions)
+        assertEquals(5, untouched.checkedTasks)
+        assertEquals(4, untouched.allSessions)
         assertEquals(77, untouched.unlocks)
         assertEquals(100L, untouched.sleepStart)
         assertEquals(200L, untouched.wakeTime)
-        assertEquals(mapOf(6 to 1), untouched.taskDoneByHour)
+        assertEquals(mapOf(6 to 1), untouched.taskCheckOffsBySessionHour)
     }
 
     // ---------------------------------------------------------------------
@@ -230,11 +230,11 @@ class ObsidianStatsReconciliationTest {
     // ---------------------------------------------------------------------
 
     @Test
-    fun `reconciliation rebuilds lazyMinutes for a mixed day from fixture 04`() {
+    fun `reconciliation rebuilds lazySessionMinutes for a mixed day from fixture 04`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(
-            DailyStats.forDate(day("2026-12-04")).copy(lazyMinutes = 999, totalMinutes = 999),
+            DailyStats.forDate(day("2026-12-04")).copy(lazySessionMinutes = 999, focusMinutes = 999),
         )
 
         val result = reconcile(
@@ -246,14 +246,14 @@ class ObsidianStatsReconciliationTest {
 
         assertTrue(result.isSuccess)
         val updated = dailyStatsStore.load(day("2026-12-04"))
-        assertEquals(91, updated.totalMinutes)
-        assertEquals(300, updated.lazyMinutes)
-        assertEquals(11, updated.sessions)
-        assertEquals(7, updated.tasksDone)
+        assertEquals(91, updated.focusMinutes)
+        assertEquals(300, updated.lazySessionMinutes)
+        assertEquals(11, updated.allSessions)
+        assertEquals(7, updated.checkedTasks)
     }
 
     @Test
-    fun `reconciliation rebuilds lazyMinutes for break-only and task-only days`() {
+    fun `reconciliation rebuilds lazySessionMinutes for break-only and task-only days`() {
         val breakOnly = """
             
             - [ ] Study Rust
@@ -269,8 +269,8 @@ class ObsidianStatsReconciliationTest {
         """.trimIndent()
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(lazyMinutes = 999, totalMinutes = 999))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(lazyMinutes = 999, totalMinutes = 999))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(lazySessionMinutes = 999, focusMinutes = 999))
+        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(lazySessionMinutes = 999, focusMinutes = 999))
 
         val result = reconcile(
             vault = vault(
@@ -284,14 +284,14 @@ class ObsidianStatsReconciliationTest {
 
         assertTrue(result.isSuccess)
         val breakDay = dailyStatsStore.load(day("2026-12-01"))
-        assertEquals(0, breakDay.totalMinutes)
-        assertEquals(75, breakDay.lazyMinutes) // 45 + 30 across midnight wrap
-        assertEquals(2, breakDay.sessions)
+        assertEquals(0, breakDay.focusMinutes)
+        assertEquals(75, breakDay.lazySessionMinutes) // 45 + 30 across midnight wrap
+        assertEquals(2, breakDay.allSessions)
 
         val taskDay = dailyStatsStore.load(day("2026-12-02"))
-        assertEquals(45, taskDay.totalMinutes) // 10:20 to 11:05
-        assertEquals(0, taskDay.lazyMinutes)
-        assertEquals(1, taskDay.sessions)
+        assertEquals(45, taskDay.focusMinutes) // 10:20 to 11:05
+        assertEquals(0, taskDay.lazySessionMinutes)
+        assertEquals(1, taskDay.allSessions)
     }
 
     // ---------------------------------------------------------------------
@@ -315,15 +315,15 @@ class ObsidianStatsReconciliationTest {
         assertEquals(1, result.getOrThrow().replaced)
 
         val stats = dailyStatsStore.load(day("2026-12-18"))
-        assertEquals(7, stats.tasksDone)
-        assertEquals(20, stats.sessions)
+        assertEquals(7, stats.checkedTasks)
+        assertEquals(20, stats.allSessions)
         assertEquals(19, stats.extensionsCount)
         assertEquals(278, stats.extensionsMinutes)
-        assertEquals(312, stats.totalMinutes)
-        assertEquals(283, stats.lazyMinutes)
+        assertEquals(312, stats.focusMinutes)
+        assertEquals(283, stats.lazySessionMinutes)
         assertEquals(
             mapOf(8 to 1, 9 to 2, 11 to 2, 15 to 2, 16 to 1, 19 to 1, 21 to 3, 22 to 4, 23 to 1),
-            stats.taskDoneByHour,
+            stats.taskCheckOffsBySessionHour,
         )
     }
 
@@ -372,8 +372,8 @@ class ObsidianStatsReconciliationTest {
         assertEquals(2, result.getOrThrow().replaced)
         assertEquals(listOf(day("2026-11-28"), day("2026-12-04")), dailyStatsStore.dates())
         // excluded day must not be created/replaced
-        assertEquals(0, dailyStatsStore.load(day("2026-11-27")).tasksDone)
-        assertTrue(dailyStatsStore.load(day("2026-11-27")).taskDoneByHour.isEmpty())
+        assertEquals(0, dailyStatsStore.load(day("2026-11-27")).checkedTasks)
+        assertTrue(dailyStatsStore.load(day("2026-11-27")).taskCheckOffsBySessionHour.isEmpty())
     }
 
     @Test
@@ -392,7 +392,7 @@ class ObsidianStatsReconciliationTest {
         assertEquals(listOf(day("2026-11-21"), day("2026-12-04")), result.getOrThrow().reconciledDates)
         assertEquals(2, result.getOrThrow().replaced)
         assertEquals(listOf(day("2026-11-21"), day("2026-12-04")), dailyStatsStore.dates())
-        assertEquals(0, dailyStatsStore.load(day("2026-11-20")).tasksDone)
+        assertEquals(0, dailyStatsStore.load(day("2026-11-20")).checkedTasks)
     }
 
     @Test
@@ -461,10 +461,10 @@ class ObsidianStatsReconciliationTest {
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(
             DailyStats.forDate(day("2026-12-01")).copy(
-                tasksDone = 99,
-                sessions = 88,
+                checkedTasks = 99,
+                allSessions = 88,
                 extensionsCount = 77,
-                taskDoneByHour = mapOf(1 to 1),
+                taskCheckOffsBySessionHour = mapOf(1 to 1),
                 unlocks = 5,
                 sleepStart = 10L,
                 wakeTime = 20L,
@@ -487,10 +487,10 @@ class ObsidianStatsReconciliationTest {
         assertEquals("Unreadable daily note: 02-12-2026.md", result.exceptionOrNull()?.message)
         // No partial rebuild: existing record remains exactly as before.
         val unchanged = dailyStatsStore.load(day("2026-12-01"))
-        assertEquals(99, unchanged.tasksDone)
-        assertEquals(88, unchanged.sessions)
+        assertEquals(99, unchanged.checkedTasks)
+        assertEquals(88, unchanged.allSessions)
         assertEquals(77, unchanged.extensionsCount)
-        assertEquals(mapOf(1 to 1), unchanged.taskDoneByHour)
+        assertEquals(mapOf(1 to 1), unchanged.taskCheckOffsBySessionHour)
         assertEquals(5, unchanged.unlocks)
         assertEquals(10L, unchanged.sleepStart)
         assertEquals(20L, unchanged.wakeTime)
@@ -557,30 +557,30 @@ class ObsidianStatsReconciliationTest {
     private fun dayStats(date: String, content: String): DailyStats {
         val r = ObsidianReconstruction.reconstructDayStats(content)
         return DailyStats.forDate(day(date)).copy(
-            tasksDone = r.tasksDone,
-            sessions = r.allSessionsCompleted,
-            totalMinutes = r.focusMinutes,
+            checkedTasks = r.checkedTasks,
+            allSessions = r.allSessionsCompleted,
+            focusMinutes = r.focusMinutes,
             extensionsCount = r.extensionsCount,
-            lazyMinutes = r.lazyMinutes,
-            taskDoneByHour = r.taskDoneByHour,
+            lazySessionMinutes = r.lazySessionMinutes,
+            taskCheckOffsBySessionHour = r.taskCheckOffsBySessionHour,
         )
     }
 
     private fun assertDay(
         actual: DailyStats,
-        tasksDone: Int,
-        sessions: Int,
+        checkedTasks: Int,
+        allSessions: Int,
         extensionsCount: Int,
         byHour: Map<Int, Int>,
-        lazyMinutes: Int = 0,
-        totalMinutes: Int? = null,
+        lazySessionMinutes: Int = 0,
+        focusMinutes: Int? = null,
     ) {
-        assertEquals(tasksDone, actual.tasksDone)
-        assertEquals(sessions, actual.sessions)
+        assertEquals(checkedTasks, actual.checkedTasks)
+        assertEquals(allSessions, actual.allSessions)
         assertEquals(extensionsCount, actual.extensionsCount)
-        assertEquals(byHour, actual.taskDoneByHour)
-        assertEquals(lazyMinutes, actual.lazyMinutes)
-        if (totalMinutes != null) assertEquals(totalMinutes, actual.totalMinutes)
+        assertEquals(byHour, actual.taskCheckOffsBySessionHour)
+        assertEquals(lazySessionMinutes, actual.lazySessionMinutes)
+        if (focusMinutes != null) assertEquals(focusMinutes, actual.focusMinutes)
     }
 
     private fun snapshot(store: DailyStatsStore, vararg dates: String): List<DailyStats> =

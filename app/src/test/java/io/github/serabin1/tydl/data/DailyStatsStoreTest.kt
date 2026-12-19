@@ -36,13 +36,13 @@ class DailyStatsStoreTest {
         val store = DailyStatsStore(ctx) { 4 }
         val stats = DailyStats(
             date = day("2026-11-25"),
-            tasksDone = 3,
-            sessions = 2,
-            totalMinutes = 45,
+            checkedTasks = 3,
+            allSessions = 2,
+            focusMinutes = 45,
             extensionsCount = 1,
             extensionsMinutes = 5,
             unlocks = 7,
-            taskDoneByHour = mapOf(14 to 2, 9 to 1),
+            taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
             sleepStart = 1_000_000L,
             wakeTime = 1_000_000L + 8 * 60 * 60 * 1000L,
         )
@@ -70,7 +70,7 @@ class DailyStatsStoreTest {
 
     @Test
     fun `a legacy record with the hour map at index 9 still loads`() {
-        // Older records kept taskDoneByHour after a since-removed slot at
+        // Older records kept taskCheckOffsBySessionHour after a since-removed slot at
         // index 8; decode must fall back to index 9 when present.
         val ctx = FakeContext()
         raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|0|9=2;10=1")
@@ -78,25 +78,25 @@ class DailyStatsStoreTest {
 
         val loaded = store.load(day("2026-11-25"))
 
-        assertEquals(1, loaded.tasksDone)
-        assertEquals(2, loaded.sessions)
-        assertEquals(mapOf(9 to 2, 10 to 1), loaded.taskDoneByHour)
+        assertEquals(1, loaded.checkedTasks)
+        assertEquals(2, loaded.allSessions)
+        assertEquals(mapOf(9 to 2, 10 to 1), loaded.taskCheckOffsBySessionHour)
     }
 
     @Test
-    fun `a record with lazyMinutes round-trips through save and load`() {
+    fun `a record with lazySessionMinutes round-trips through save and load`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val stats = DailyStats(
             date = day("2026-11-25"),
-            tasksDone = 1,
-            sessions = 2,
-            totalMinutes = 45,
+            checkedTasks = 1,
+            allSessions = 2,
+            focusMinutes = 45,
             extensionsCount = 1,
             extensionsMinutes = 5,
             unlocks = 7,
-            taskDoneByHour = mapOf(14 to 2, 9 to 1),
-            lazyMinutes = 12,
+            taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
+            lazySessionMinutes = 12,
         )
 
         store.save(stats)
@@ -105,19 +105,19 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `encode writes taskDoneByHour at pipe index 9 and lazyMinutes at pipe index 10`() {
+    fun `encode writes taskCheckOffsBySessionHour at pipe index 9 and lazySessionMinutes at pipe index 10`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val stats = DailyStats(
             date = day("2026-11-25"),
-            tasksDone = 3,
-            sessions = 2,
-            totalMinutes = 45,
+            checkedTasks = 3,
+            allSessions = 2,
+            focusMinutes = 45,
             extensionsCount = 1,
             extensionsMinutes = 5,
             unlocks = 7,
-            taskDoneByHour = mapOf(14 to 1),
-            lazyMinutes = 9,
+            taskCheckOffsBySessionHour = mapOf(14 to 1),
+            lazySessionMinutes = 9,
         )
 
         store.save(stats)
@@ -127,27 +127,27 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `a legacy record without index 10 decodes lazyMinutes as 0`() {
+    fun `a legacy record without index 10 decodes lazySessionMinutes as 0`() {
         val ctx = FakeContext()
         raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|0|9=2;14=1")
         val store = DailyStatsStore(ctx) { 4 }
 
         val loaded = store.load(day("2026-11-25"))
 
-        assertEquals(0, loaded.lazyMinutes)
-        assertEquals(mapOf(9 to 2, 14 to 1), loaded.taskDoneByHour)
+        assertEquals(0, loaded.lazySessionMinutes)
+        assertEquals(mapOf(9 to 2, 14 to 1), loaded.taskCheckOffsBySessionHour)
     }
 
     @Test
-    fun `a legacy record with taskDoneByHour at index 8 still decodes`() {
+    fun `a legacy record with taskCheckOffsBySessionHour at index 8 still decodes`() {
         val ctx = FakeContext()
         raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|14=1")
         val store = DailyStatsStore(ctx) { 4 }
 
         val loaded = store.load(day("2026-11-25"))
 
-        assertEquals(mapOf(14 to 1), loaded.taskDoneByHour)
-        assertEquals(0, loaded.lazyMinutes)
+        assertEquals(mapOf(14 to 1), loaded.taskCheckOffsBySessionHour)
+        assertEquals(0, loaded.lazySessionMinutes)
     }
 
     @Test
@@ -211,12 +211,12 @@ class DailyStatsStoreTest {
 
         assertEquals(1, prefs(ctx).applyCount)
         val loaded = store.load(day("2026-11-25"))
-        assertEquals(1, loaded.sessions)
-        assertEquals(10, loaded.totalMinutes)
+        assertEquals(1, loaded.allSessions)
+        assertEquals(10, loaded.focusMinutes)
         assertEquals(1, loaded.extensionsCount)
         assertEquals(5, loaded.extensionsMinutes)
-        assertEquals(1, loaded.tasksDone)
-        assertEquals(mapOf(14 to 1), loaded.taskDoneByHour)
+        assertEquals(1, loaded.checkedTasks)
+        assertEquals(mapOf(14 to 1), loaded.taskCheckOffsBySessionHour)
         assertEquals(1, loaded.unlocks)
     }
 
@@ -240,13 +240,13 @@ class DailyStatsStoreTest {
         store.flush()
 
         val started = store.load(day("2026-11-25"))
-        assertEquals(1, started.sessions)
-        assertEquals(10, started.totalMinutes)
+        assertEquals(1, started.allSessions)
+        assertEquals(10, started.focusMinutes)
         assertEquals(DailyStats.forDate(day("2026-11-26")), store.load(day("2026-11-26")))
     }
 
     @Test
-    fun `lazy recordSessionEnd with lazy=true increments sessions and lazyMinutes only, batched like today`() {
+    fun `lazy recordSessionEnd with lazy=true increments sessions and lazySessionMinutes only, batched like today`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
 
@@ -257,9 +257,9 @@ class DailyStatsStoreTest {
         store.flush()
 
         val started = store.load(day("2026-11-25"))
-        assertEquals(1, started.sessions)
-        assertEquals(20, started.lazyMinutes)
-        assertEquals(0, started.totalMinutes)
+        assertEquals(1, started.allSessions)
+        assertEquals(20, started.lazySessionMinutes)
+        assertEquals(0, started.focusMinutes)
         assertEquals(0, started.extensionsCount)
         assertEquals(0, started.unlocks)
         assertEquals(DailyStats.forDate(day("2026-11-26")), store.load(day("2026-11-26")))
@@ -273,13 +273,13 @@ class DailyStatsStoreTest {
         store.flush()
 
         val loaded = store.load(day("2026-11-25"))
-        assertEquals(1, loaded.sessions)
-        assertEquals(15, loaded.totalMinutes)
-        assertEquals(0, loaded.lazyMinutes)
+        assertEquals(1, loaded.allSessions)
+        assertEquals(15, loaded.focusMinutes)
+        assertEquals(0, loaded.lazySessionMinutes)
     }
 
     @Test
-    fun `replaceObsidianStats sets lazyMinutes and preserves unlocks and sleep`() {
+    fun `replaceObsidianStats sets lazySessionMinutes and preserves unlocks and sleep`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val date = day("2026-11-25")
@@ -290,42 +290,42 @@ class DailyStatsStoreTest {
 
         store.replaceObsidianStats(
             date = date,
-            tasksDone = 2,
-            sessions = 1,
-            totalMinutes = 40,
+            checkedTasks = 2,
+            allSessions = 1,
+            focusMinutes = 40,
             extensionsCount = 1,
             extensionsMinutes = 5,
-            lazyMinutes = 9,
-            taskDoneByHour = mapOf(14 to 1),
+            lazySessionMinutes = 9,
+            taskCheckOffsBySessionHour = mapOf(14 to 1),
         )
 
         val loaded = store.load(date)
-        assertEquals(9, loaded.lazyMinutes)
-        assertEquals(2, loaded.tasksDone)
-        assertEquals(1, loaded.sessions)
-        assertEquals(40, loaded.totalMinutes)
-        assertEquals(mapOf(14 to 1), loaded.taskDoneByHour)
+        assertEquals(9, loaded.lazySessionMinutes)
+        assertEquals(2, loaded.checkedTasks)
+        assertEquals(1, loaded.allSessions)
+        assertEquals(40, loaded.focusMinutes)
+        assertEquals(mapOf(14 to 1), loaded.taskCheckOffsBySessionHour)
         assertEquals(1, loaded.unlocks)
         assertEquals(1_000_000L, loaded.sleepStart)
         assertEquals(1_000_000L + 8 * 60 * 60 * 1000L, loaded.wakeTime)
     }
 
     @Test
-    fun `replaceObsidianStats with lazyMinutes 0 stores zero lazyMinutes`() {
+    fun `replaceObsidianStats with lazySessionMinutes 0 stores zero lazySessionMinutes`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val date = day("2026-11-25")
         store.replaceObsidianStats(
             date = date,
-            tasksDone = 1,
-            sessions = 1,
-            totalMinutes = 10,
+            checkedTasks = 1,
+            allSessions = 1,
+            focusMinutes = 10,
             extensionsCount = 0,
             extensionsMinutes = 0,
-            lazyMinutes = 0,
-            taskDoneByHour = emptyMap(),
+            lazySessionMinutes = 0,
+            taskCheckOffsBySessionHour = emptyMap(),
         )
-        assertEquals(0, store.load(date).lazyMinutes)
+        assertEquals(0, store.load(date).lazySessionMinutes)
     }
 
     @Test
@@ -336,19 +336,19 @@ class DailyStatsStoreTest {
         store.recordTaskDone(at(25, 9, 45))
         store.flush()
 
-        assertEquals(mapOf(9 to 1), store.load(day("2026-11-25")).taskDoneByHour)
+        assertEquals(mapOf(9 to 1), store.load(day("2026-11-25")).taskCheckOffsBySessionHour)
     }
 
     @Test
     fun `loadToday returns the Tydl day containing now`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        store.save(DailyStats.forDate(day("2026-11-25")).copy(tasksDone = 3))
+        store.save(DailyStats.forDate(day("2026-11-25")).copy(checkedTasks = 3))
 
-        assertEquals(3, store.loadToday(at(25, 12)).tasksDone)
+        assertEquals(3, store.loadToday(at(25, 12)).checkedTasks)
         // 03:00 with a 04:00 rollover still belongs to the 25th (Tydl day),
         // even though the calendar day is already the 26th.
-        assertEquals(3, store.loadToday(at(26, 3)).tasksDone)
+        assertEquals(3, store.loadToday(at(26, 3)).checkedTasks)
         assertEquals(DailyStats.forDate(day("2026-11-26")), store.loadToday(at(26, 12)))
     }
 
@@ -356,16 +356,16 @@ class DailyStatsStoreTest {
     fun `loadRecent fills missing days oldest-first`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        store.save(DailyStats.forDate(day("2026-11-23")).copy(tasksDone = 1))
-        store.save(DailyStats.forDate(day("2026-11-25")).copy(tasksDone = 3))
+        store.save(DailyStats.forDate(day("2026-11-23")).copy(checkedTasks = 1))
+        store.save(DailyStats.forDate(day("2026-11-25")).copy(checkedTasks = 3))
 
         val recent = store.loadRecent(3, now = at(25, 12))
 
         assertEquals(3, recent.size)
         assertEquals(listOf("2026-11-23", "2026-11-24", "2026-11-25"), recent.map { it.date.value })
-        assertEquals(1, recent[0].tasksDone)
-        assertEquals(0, recent[1].tasksDone) // filled
-        assertEquals(3, recent[2].tasksDone)
+        assertEquals(1, recent[0].checkedTasks)
+        assertEquals(0, recent[1].checkedTasks) // filled
+        assertEquals(3, recent[2].checkedTasks)
     }
 
     @Test
@@ -381,7 +381,7 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 24th: 100 productive earns 27 at 27%, 10 lazy spent -> net +17 carried into the 25th.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
 
         assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
     }
@@ -391,7 +391,7 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 24th: 100 productive earns 27, 40 lazy spent -> net -13 carried into the 25th.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 40))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 40))
 
         assertEquals(-13, store.lazyCarryInto(day("2026-11-25"), 27))
     }
@@ -401,7 +401,7 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 24th net +17, no record for the 25th, fresh on the 26th -> still 17 carried.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
 
         assertEquals(17, store.lazyCarryInto(day("2026-11-26"), 27))
     }
@@ -411,8 +411,8 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 24th net +17, 25th: 100 productive earns 27, 20 lazy spent -> net +7.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
-        store.save(DailyStats.forDate(day("2026-11-25")).copy(totalMinutes = 100, lazyMinutes = 20))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-25")).copy(focusMinutes = 100, lazySessionMinutes = 20))
 
         assertEquals(24, store.lazyCarryInto(day("2026-11-26"), 27)) // 17 + 7
     }
@@ -421,7 +421,7 @@ class DailyStatsStoreTest {
     fun `lazyCarryInto is idempotent within the same day`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(totalMinutes = 100, lazyMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
 
         assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
         assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
@@ -443,7 +443,7 @@ class DailyStatsStoreTest {
 
         assertEquals(0, store.load(day("2026-11-25")).unlocks)
         assertEquals(1, store.load(day("2026-11-26")).unlocks)
-        assertEquals(1, store.load(day("2026-11-25")).sessions)
+        assertEquals(1, store.load(day("2026-11-25")).allSessions)
     }
 
     @Ignore("BUG confirmed: one bad hour=count pair throws in decode and the whole day record is silently reset to empty. Awaiting approval to fix DailyStatsStore.")
@@ -456,7 +456,7 @@ class DailyStatsStoreTest {
 
         val loaded = store.load(day("2026-11-25"))
 
-        assertEquals(3, loaded.tasksDone)
-        assertEquals(mapOf(15 to 2), loaded.taskDoneByHour)
+        assertEquals(3, loaded.checkedTasks)
+        assertEquals(mapOf(15 to 2), loaded.taskCheckOffsBySessionHour)
     }
 }

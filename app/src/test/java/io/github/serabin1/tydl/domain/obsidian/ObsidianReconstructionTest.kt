@@ -10,46 +10,46 @@ class ObsidianReconstructionTest {
     fun `fixture 01 reconstructs Obsidian-owned stats`() {
         val stats = ObsidianReconstruction.reconstructDayStats(note01)
 
-        assertEquals(3, stats.tasksDone) // includes checked task with no session note (Buy groceries)
+        assertEquals(3, stats.checkedTasks) // includes checked task with no session note (Buy groceries)
         assertEquals(3, stats.allSessionsCompleted)
         assertEquals(0, stats.extensionsCount)
         // start or end hour counts (non-break/task sessions; Clean the desk session does not count because task is unchecked)
-        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
     fun `fixture 02 reconstructs Obsidian-owned stats`() {
         val stats = ObsidianReconstruction.reconstructDayStats(note02)
 
-        assertEquals(1, stats.tasksDone)
+        assertEquals(1, stats.checkedTasks)
         assertEquals(1, stats.allSessionsCompleted)
         assertEquals(0, stats.extensionsCount)
-        assertEquals(mapOf(10 to 1, 11 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(10 to 1, 11 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
     fun `fixture 03 reconstructs Obsidian-owned stats`() {
         val stats = ObsidianReconstruction.reconstructDayStats(note03)
 
-        assertEquals(3, stats.tasksDone)
+        assertEquals(3, stats.checkedTasks)
         assertEquals(3, stats.allSessionsCompleted)
         assertEquals(0, stats.extensionsCount)
-        assertEquals(mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
     fun `fixture 04 reconstructs Obsidian-owned stats`() {
         val stats = ObsidianReconstruction.reconstructDayStats(note04)
 
-        assertEquals(7, stats.tasksDone)
+        assertEquals(7, stats.checkedTasks)
         assertEquals(11, stats.allSessionsCompleted)
         assertEquals(4, stats.extensionsCount)
         assertEquals(65, stats.extensionsMinutes) // 30m + 15m + 15m + 5m nested bullets
         // Non-break: 32 + 21 + 27 + 11. Break: 32 + 93 + 60 + 33 + 31 + 19 + 32.
         assertEquals(91, stats.focusMinutes)
-        assertEquals(300, stats.lazyMinutes)
+        assertEquals(300, stats.lazySessionMinutes)
         // start or end hour counts, non-break sessions only
-        assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
@@ -57,7 +57,7 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(note04)
 
         // No bullet/link/count pollution from top-of-note content.
-        assertEquals(7, stats.tasksDone)
+        assertEquals(7, stats.checkedTasks)
         assertEquals(11, stats.allSessionsCompleted)
     }
 
@@ -79,9 +79,9 @@ class ObsidianReconstructionTest {
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
-        assertEquals(1, stats.tasksDone)
+        assertEquals(1, stats.checkedTasks)
         // Both matching non-break sessions contribute their start/end hours.
-        assertEquals(mapOf(9 to 1, 10 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(9 to 1, 10 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
@@ -103,18 +103,18 @@ class ObsidianReconstructionTest {
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
-        assertEquals(2, stats.tasksDone)
-        assertEquals(2, stats.taskDoneByHour[9])
+        assertEquals(2, stats.checkedTasks)
+        assertEquals(2, stats.taskCheckOffsBySessionHour[9])
     }
 
     @Test
     fun `empty note produces zero completed tasks and an empty hour map`() {
         val stats = ObsidianReconstruction.reconstructDayStats("")
 
-        assertEquals(0, stats.tasksDone)
+        assertEquals(0, stats.checkedTasks)
         assertEquals(0, stats.allSessionsCompleted)
         assertEquals(0, stats.extensionsCount)
-        assertTrue(stats.taskDoneByHour.isEmpty())
+        assertTrue(stats.taskCheckOffsBySessionHour.isEmpty())
     }
 
     // ---------------------------------------------------------------------
@@ -167,7 +167,7 @@ class ObsidianReconstructionTest {
         assertEquals(30, stats.focusMinutes)
         assertEquals(1, stats.extensionsCount)
         assertEquals(10, stats.extensionsMinutes)
-        assertEquals(mapOf(23 to 1, 0 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(23 to 1, 0 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
@@ -212,7 +212,7 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(0, stats.allSessionsCompleted)
-        assertEquals(1, stats.tasksDone)
+        assertEquals(1, stats.checkedTasks)
     }
 
     @Test
@@ -236,7 +236,7 @@ class ObsidianReconstructionTest {
 
         assertEquals(1, stats.allSessionsCompleted)
         assertEquals(60, stats.focusMinutes)
-        assertEquals(mapOf(1 to 1, 2 to 1), stats.taskDoneByHour)
+        assertEquals(mapOf(1 to 1, 2 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
@@ -258,12 +258,12 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(15, stats.focusMinutes)
-        assertEquals(30, stats.lazyMinutes)
+        assertEquals(30, stats.lazySessionMinutes)
         assertEquals(2, stats.allSessionsCompleted)
     }
 
     @Test
-    fun `mixed day splits focusMinutes and lazyMinutes`() {
+    fun `mixed day splits focusMinutes and lazySessionMinutes`() {
         val content = """
             
             - [x] Study Rust
@@ -283,7 +283,7 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(50, stats.focusMinutes)
-        assertEquals(60, stats.lazyMinutes)
+        assertEquals(60, stats.lazySessionMinutes)
         assertEquals(4, stats.allSessionsCompleted)
     }
 
@@ -306,13 +306,13 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(0, stats.focusMinutes)
-        assertEquals(75, stats.lazyMinutes) // 45 + 30 across midnight wrap
+        assertEquals(75, stats.lazySessionMinutes) // 45 + 30 across midnight wrap
         assertEquals(2, stats.allSessionsCompleted)
-        assertTrue(stats.taskDoneByHour.isEmpty())
+        assertTrue(stats.taskCheckOffsBySessionHour.isEmpty())
     }
 
     @Test
-    fun `task-only day has zero lazyMinutes`() {
+    fun `task-only day has zero lazySessionMinutes`() {
         val content = """
             
             - [x] Study Rust
@@ -329,7 +329,7 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(30, stats.focusMinutes)
-        assertEquals(0, stats.lazyMinutes)
+        assertEquals(0, stats.lazySessionMinutes)
         assertEquals(1, stats.allSessionsCompleted)
     }
 }

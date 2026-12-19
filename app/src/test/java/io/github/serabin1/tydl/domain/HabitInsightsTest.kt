@@ -7,7 +7,7 @@ import org.junit.Test
 class HabitInsightsTest {
 
     private fun day(date: String, checkOffs: Map<Int, Int>) =
-        DailyStats.forDate(DayKey.parse(date)).copy(taskDoneByHour = checkOffs)
+        DailyStats.forDate(DayKey.parse(date)).copy(taskCheckOffsBySessionHour = checkOffs)
 
     @Test
     fun `task check offs are aggregated per hour across the window`() {

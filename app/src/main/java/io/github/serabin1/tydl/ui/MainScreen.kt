@@ -151,8 +151,8 @@ fun MainScreen(
         }
 
         if (statsEnabled) {
-            val todayTasks = statsHistory.lastOrNull()?.tasksDone ?: 0
-            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].tasksDone else 0
+            val todayTasks = statsHistory.lastOrNull()?.checkedTasks ?: 0
+            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].checkedTasks else 0
             StreakCircle(
                 streak = streak,
                 todayTasks = todayTasks,

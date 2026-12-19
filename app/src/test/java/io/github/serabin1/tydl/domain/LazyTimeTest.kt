@@ -60,10 +60,10 @@ class LazyTimeTest {
             .withSessionStarted(100)
             .withLazySessionEnded(10)
 
-        val lazyTime = LazyTime.lazyTime(0, stats.totalMinutes, stats.lazyMinutes, 27)
+        val lazyTime = LazyTime.lazyTime(0, stats.focusMinutes, stats.lazySessionMinutes, 27)
 
-        assertEquals(27, LazyTime.earnedMinutes(stats.totalMinutes, 27))
-        assertEquals(10, stats.lazyMinutes)
+        assertEquals(27, LazyTime.earnedMinutes(stats.focusMinutes, 27))
+        assertEquals(10, stats.lazySessionMinutes)
         assertEquals(17, lazyTime)
     }
 
@@ -73,10 +73,10 @@ class LazyTimeTest {
             .withSessionStarted(69)
             .withLazySessionEnded(66)
 
-        val lazyTime = LazyTime.lazyTime(0, stats.totalMinutes, stats.lazyMinutes, 27)
+        val lazyTime = LazyTime.lazyTime(0, stats.focusMinutes, stats.lazySessionMinutes, 27)
 
-        assertEquals(18, LazyTime.earnedMinutes(stats.totalMinutes, 27))
-        assertEquals(66, stats.lazyMinutes)
+        assertEquals(18, LazyTime.earnedMinutes(stats.focusMinutes, 27))
+        assertEquals(66, stats.lazySessionMinutes)
         assertEquals(-48, lazyTime)
     }
 
@@ -172,8 +172,8 @@ class LazyTimeTest {
             .withLazySessionEnded(5)
             .withLazySessionEnded(10)
 
-        assertEquals(2, stats.sessions)
-        assertEquals(15, stats.lazyMinutes)
-        assertEquals(0, stats.totalMinutes)
+        assertEquals(2, stats.allSessions)
+        assertEquals(15, stats.lazySessionMinutes)
+        assertEquals(0, stats.focusMinutes)
     }
 }

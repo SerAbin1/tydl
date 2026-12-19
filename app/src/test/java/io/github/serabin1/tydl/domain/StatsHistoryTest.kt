@@ -9,9 +9,9 @@ import org.junit.Test
 class StatsHistoryTest {
 
     private fun day(s: String) = DayKey.parse(s)
-    private fun stats(date: String, tasks: Int = 0, sleepHrs: Double? = null, minutes: Int = 0, sessions: Int = 0, unlocks: Int = 0, extensions: Int = 0): DailyStats {
+    private fun stats(date: String, tasks: Int = 0, sleepHrs: Double? = null, minutes: Int = 0, allSessions: Int = 0, unlocks: Int = 0, extensions: Int = 0): DailyStats {
         val base = DailyStats.forDate(day(date))
-            .copy(tasksDone = tasks, totalMinutes = minutes, sessions = sessions, unlocks = unlocks, extensionsCount = extensions)
+            .copy(checkedTasks = tasks, focusMinutes = minutes, allSessions = allSessions, unlocks = unlocks, extensionsCount = extensions)
         return if (sleepHrs != null) {
             val start = 1_000_000L
             base.withSleep(start, start + (sleepHrs * 60 * 60 * 1000).toLong())
@@ -36,11 +36,11 @@ class StatsHistoryTest {
 
         assertEquals(3, history.size)
         assertEquals(day("2026-11-23"), history[0].date)
-        assertEquals(1, history[0].tasksDone)
+        assertEquals(1, history[0].checkedTasks)
         assertEquals(day("2026-11-24"), history[1].date)
-        assertEquals(0, history[1].tasksDone) // missing filled
+        assertEquals(0, history[1].checkedTasks) // missing filled
         assertEquals(day("2026-11-25"), history[2].date)
-        assertEquals(3, history[2].tasksDone)
+        assertEquals(3, history[2].checkedTasks)
     }
 
     @Test
@@ -59,7 +59,7 @@ class StatsHistoryTest {
             stats("2026-11-24", tasks = 2),
             stats("2026-11-25", tasks = 4),
         )
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(7.0, summary.total, 0.001)
         assertEquals(7.0 / 3.0, summary.average, 0.001)
@@ -72,7 +72,7 @@ class StatsHistoryTest {
     @Test
     fun `metricSummary handles missing previous`() {
         val days = listOf(stats("2026-11-25", tasks = 4))
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(4.0, summary.latest, 0.001)
         assertNull(summary.previous)
@@ -87,7 +87,7 @@ class StatsHistoryTest {
             stats("2026-11-24", tasks = 2),
             stats("2026-11-25", tasks = 4),
         )
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(2.0, summary.delta!!, 0.001)
         assertEquals(Trend.UP, summary.trend)
@@ -100,7 +100,7 @@ class StatsHistoryTest {
             stats("2026-11-24", tasks = 7),
             stats("2026-11-25", tasks = 1),
         )
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(-6.0, summary.delta!!, 0.001)
         assertEquals(Trend.DOWN, summary.trend)
@@ -113,7 +113,7 @@ class StatsHistoryTest {
             stats("2026-11-24", tasks = 3),
             stats("2026-11-25", tasks = 3),
         )
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(0.0, summary.delta!!, 0.001)
         assertEquals(Trend.FLAT, summary.trend)
@@ -132,7 +132,7 @@ class StatsHistoryTest {
             stats("2026-11-24", tasks = 7),
             stats("2026-11-25", tasks = 1),
         )
-        val summary = StatsHistory.metricSummary(days) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(days) { it.checkedTasks.toDouble() }
 
         assertEquals(Trend.UP, StatsHistory.trend(summary.values)) // window direction really does disagree
         assertEquals(-6.0, summary.delta!!, 0.001)
@@ -317,7 +317,7 @@ class StatsHistoryTest {
 
     @Test
     fun `metricSummary of an empty window is all zero and flat`() {
-        val summary = StatsHistory.metricSummary(emptyList()) { it.tasksDone.toDouble() }
+        val summary = StatsHistory.metricSummary(emptyList()) { it.checkedTasks.toDouble() }
 
         assertEquals(0.0, summary.total, 0.001)
         assertEquals(0.0, summary.average, 0.001)
@@ -371,7 +371,7 @@ class StatsHistoryTest {
 
         assertEquals(1, history.size)
         assertEquals(day("2026-11-25"), history[0].date)
-        assertEquals(3, history[0].tasksDone)
+        assertEquals(3, history[0].checkedTasks)
     }
 
     @Test
@@ -385,6 +385,6 @@ class StatsHistoryTest {
         )
 
         assertEquals(listOf(day("2026-11-24"), day("2026-11-25")), history.map { it.date })
-        assertEquals(2, history[1].tasksDone)
+        assertEquals(2, history[1].checkedTasks)
     }
 }

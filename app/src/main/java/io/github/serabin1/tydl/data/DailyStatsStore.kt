@@ -35,8 +35,8 @@ class DailyStatsStore(
      *
      * The minutes are attributed to the Tydl day containing [sessionStartedAt], so a session that
      * crosses the rollover boundary counts toward the day it began. The session counts as
-     * productive (minutes go to [DailyStats.totalMinutes]) unless [lazy] is set, in which case the
-     * minutes go to [DailyStats.lazyMinutes] instead.
+     * productive (minutes go to [DailyStats.focusMinutes]) unless [lazy] is set, in which case the
+     * minutes go to [DailyStats.lazySessionMinutes] instead.
      */
     fun recordSessionEnd(
         actualMinutes: Int,
@@ -67,27 +67,27 @@ class DailyStatsStore(
 
     /**
      * Replaces Obsidian-owned stats for [date], preserving Tydl-owned fields (unlocks, sleep),
-     * including [DailyStats.lazyMinutes].
+     * including [DailyStats.lazySessionMinutes].
      */
     fun replaceObsidianStats(
         date: DayKey,
-        tasksDone: Int,
-        sessions: Int,
-        totalMinutes: Int,
+        checkedTasks: Int,
+        allSessions: Int,
+        focusMinutes: Int,
         extensionsCount: Int,
         extensionsMinutes: Int,
-        lazyMinutes: Int,
-        taskDoneByHour: Map<Int, Int>,
+        lazySessionMinutes: Int,
+        taskCheckOffsBySessionHour: Map<Int, Int>,
     ) {
         save(
             load(date).copy(
-                tasksDone = tasksDone,
-                sessions = sessions,
-                totalMinutes = totalMinutes,
+                checkedTasks = checkedTasks,
+                allSessions = allSessions,
+                focusMinutes = focusMinutes,
                 extensionsCount = extensionsCount,
                 extensionsMinutes = extensionsMinutes,
-                lazyMinutes = lazyMinutes,
-                taskDoneByHour = taskDoneByHour,
+                lazySessionMinutes = lazySessionMinutes,
+                taskCheckOffsBySessionHour = taskCheckOffsBySessionHour,
             ),
         )
     }
@@ -177,7 +177,7 @@ class DailyStatsStore(
             date in f..yesterday
         }.forEach { date ->
             val s = load(date)
-            b += LazyTime.earnedMinutes(s.totalMinutes, ratioPercent) - s.lazyMinutes.coerceAtLeast(0)
+            b += LazyTime.earnedMinutes(s.focusMinutes, ratioPercent) - s.lazySessionMinutes.coerceAtLeast(0)
         }
         return b
     }
@@ -197,18 +197,18 @@ class DailyStatsStore(
 
     private fun encode(stats: DailyStats): String {
         return listOf(
-            stats.tasksDone.toString(),
-            stats.sessions.toString(),
-            stats.totalMinutes.toString(),
+            stats.checkedTasks.toString(),
+            stats.allSessions.toString(),
+            stats.focusMinutes.toString(),
             stats.extensionsCount.toString(),
             stats.extensionsMinutes.toString(),
             stats.unlocks.toString(),
             stats.sleepStart?.toString() ?: "-",
             stats.wakeTime?.toString() ?: "-",
             "-", // taskless slot removed; placeholder keeps pipe indices stable
-            stats.taskDoneByHour.entries.sortedBy { it.key }
+            stats.taskCheckOffsBySessionHour.entries.sortedBy { it.key }
                 .joinToString(";") { "${it.key}=${it.value}" },
-            stats.lazyMinutes.toString(),
+            stats.lazySessionMinutes.toString(),
         ).joinToString("|")
     }
 
@@ -218,17 +218,17 @@ class DailyStatsStore(
         return try {
             DailyStats(
                 date = date,
-                tasksDone = parts.getOrNull(0)?.toInt() ?: 0,
-                sessions = parts.getOrNull(1)?.toInt() ?: 0,
-                totalMinutes = parts.getOrNull(2)?.toInt() ?: 0,
+                checkedTasks = parts.getOrNull(0)?.toInt() ?: 0,
+                allSessions = parts.getOrNull(1)?.toInt() ?: 0,
+                focusMinutes = parts.getOrNull(2)?.toInt() ?: 0,
                 extensionsCount = parts.getOrNull(3)?.toInt() ?: 0,
                 extensionsMinutes = parts.getOrNull(4)?.toInt() ?: 0,
                 unlocks = parts.getOrNull(5)?.toInt() ?: 0,
-                // Older records kept taskDoneByHour after the removed taskless slot at index 8.
-                taskDoneByHour = decodeTaskDoneByHour(parts.getOrNull(9) ?: parts.getOrNull(8)),
+                // Older records kept taskCheckOffsBySessionHour after the removed taskless slot at index 8.
+                taskCheckOffsBySessionHour = decodeTaskCheckOffsBySessionHour(parts.getOrNull(9) ?: parts.getOrNull(8)),
                 sleepStart = parts.getOrNull(6)?.takeIf { it != "-" }?.toLong(),
                 wakeTime = parts.getOrNull(7)?.takeIf { it != "-" }?.toLong(),
-                lazyMinutes = parts.getOrNull(10)?.toInt() ?: 0,
+                lazySessionMinutes = parts.getOrNull(10)?.toInt() ?: 0,
             )
         } catch (e: Exception) {
             null
@@ -236,7 +236,7 @@ class DailyStatsStore(
     }
 
     /** Task check-offs per wall-clock hour, as `hour=count` pairs; empty when nothing was recorded. */
-    private fun decodeTaskDoneByHour(raw: String?): Map<Int, Int> {
+    private fun decodeTaskCheckOffsBySessionHour(raw: String?): Map<Int, Int> {
         if (raw.isNullOrBlank()) return emptyMap()
         return raw.split(";").mapNotNull { pair ->
             val separator = pair.indexOf('=')

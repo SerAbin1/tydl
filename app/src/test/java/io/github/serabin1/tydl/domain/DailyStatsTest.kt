@@ -11,10 +11,10 @@ class DailyStatsTest {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
 
         assertEquals(DayKey.parse("2026-11-25"), stats.date)
-        assertEquals(0, stats.tasksDone)
-        assertEquals(0, stats.sessions)
-        assertEquals(0, stats.totalMinutes)
-        assertEquals(0, stats.lazyMinutes)
+        assertEquals(0, stats.checkedTasks)
+        assertEquals(0, stats.allSessions)
+        assertEquals(0, stats.focusMinutes)
+        assertEquals(0, stats.lazySessionMinutes)
         assertEquals(0, stats.extensionsCount)
         assertEquals(0, stats.extensionsMinutes)
         assertEquals(0, stats.unlocks)
@@ -28,8 +28,8 @@ class DailyStatsTest {
             .withSessionStarted(5)
             .withSessionStarted(10)
 
-        assertEquals(2, stats.sessions)
-        assertEquals(15, stats.totalMinutes)
+        assertEquals(2, stats.allSessions)
+        assertEquals(15, stats.focusMinutes)
     }
 
     @Test
@@ -49,7 +49,7 @@ class DailyStatsTest {
             .withTaskDone()
             .withTaskDone()
 
-        assertEquals(3, stats.tasksDone)
+        assertEquals(3, stats.checkedTasks)
     }
 
     @Test
@@ -79,7 +79,7 @@ class DailyStatsTest {
         assertNull(stats.sleepStart)
         assertNull(stats.wakeTime)
         assertEquals(DayKey.parse("2026-11-25"), stats.date) // date unchanged
-        assertEquals(emptyMap<Int, Int>(), stats.taskDoneByHour)
+        assertEquals(emptyMap<Int, Int>(), stats.taskCheckOffsBySessionHour)
     }
 
     @Test

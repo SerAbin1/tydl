@@ -60,6 +60,32 @@ android {
 // Test logging configuration
 tasks.withType<Test>().configureEach {
     outputs.upToDateWhen { false }
+    val failedTests = mutableListOf<Pair<String, Throwable?>>()
+    addTestListener(object : org.gradle.api.tasks.testing.TestListener {
+        override fun beforeSuite(suite: org.gradle.api.tasks.testing.TestDescriptor) {
+            if (suite.parent == null) failedTests.clear()
+        }
+        override fun afterSuite(suite: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {
+            if (suite.parent == null && failedTests.isNotEmpty()) {
+                logger.lifecycle("FAILED TESTS (${failedTests.size}):")
+                failedTests.forEach { (name, error) ->
+                    logger.lifecycle("  $name")
+                    if (error != null) {
+                        logger.lifecycle("    ${error.javaClass.name}: ${error.message}")
+                        error.stackTrace.take(6).forEach { frame ->
+                            logger.lifecycle("      at $frame")
+                        }
+                    }
+                }
+            }
+        }
+        override fun beforeTest(testDescriptor: org.gradle.api.tasks.testing.TestDescriptor) = Unit
+        override fun afterTest(desc: org.gradle.api.tasks.testing.TestDescriptor, result: org.gradle.api.tasks.testing.TestResult) {
+            if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.FAILURE) {
+                failedTests += "${desc.className} > ${desc.displayName}" to result.exception
+            }
+        }
+    })
     testLogging {
         events("passed", "skipped", "failed", "standardOut", "standardError")
         showStandardStreams = true

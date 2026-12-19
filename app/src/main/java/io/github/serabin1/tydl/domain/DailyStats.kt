@@ -9,26 +9,26 @@ package io.github.serabin1.tydl.domain
  */
 data class DailyStats(
     val date: DayKey,
-    val tasksDone: Int = 0,
-    val sessions: Int = 0,
-    val totalMinutes: Int = 0,
+    val checkedTasks: Int = 0,
+    val allSessions: Int = 0,
+    val focusMinutes: Int = 0,
     val extensionsCount: Int = 0,
     val extensionsMinutes: Int = 0,
     val unlocks: Int = 0,
-    val taskDoneByHour: Map<Int, Int> = emptyMap(),
+    val taskCheckOffsBySessionHour: Map<Int, Int> = emptyMap(),
     val sleepStart: Long? = null,
     val wakeTime: Long? = null,
-    /** Taskless (lazy/Break) session minutes today; productive time is [totalMinutes]. */
-    val lazyMinutes: Int = 0,
+    /** Taskless (lazy/Break) session minutes today; productive time is [focusMinutes]. */
+    val lazySessionMinutes: Int = 0,
 ) {
     fun withSessionStarted(minutes: Int) = copy(
-        sessions = sessions + 1,
-        totalMinutes = totalMinutes + minutes,
+        allSessions = allSessions + 1,
+        focusMinutes = focusMinutes + minutes,
     )
 
     fun withLazySessionEnded(minutes: Int) = copy(
-        sessions = sessions + 1,
-        lazyMinutes = lazyMinutes + minutes,
+        allSessions = allSessions + 1,
+        lazySessionMinutes = lazySessionMinutes + minutes,
     )
 
     fun withExtensionAdded(minutes: Int) = copy(
@@ -36,15 +36,15 @@ data class DailyStats(
         extensionsMinutes = extensionsMinutes + minutes,
     )
 
-    fun withTaskDone() = copy(tasksDone = tasksDone + 1)
+    fun withTaskDone() = copy(checkedTasks = checkedTasks + 1)
 
     fun withTaskDoneAtHour(hour: Int): DailyStats {
-        val updated = HashMap<Int, Int>(taskDoneByHour)
+        val updated = HashMap<Int, Int>(taskCheckOffsBySessionHour)
         updated[hour] = (updated[hour] ?: 0) + 1
-        return copy(taskDoneByHour = updated)
+        return copy(taskCheckOffsBySessionHour = updated)
     }
 
-    fun taskDoneCountAtHour(hour: Int): Int = taskDoneByHour[hour] ?: 0
+    fun taskDoneCountAtHour(hour: Int): Int = taskCheckOffsBySessionHour[hour] ?: 0
 
     fun withUnlock() = copy(unlocks = unlocks + 1)
 

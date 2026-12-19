@@ -5,8 +5,8 @@ import org.junit.Test
 
 class StreakTest {
 
-    private fun day(date: String, tasksDone: Int) =
-        DailyStats.forDate(DayKey.parse(date)).copy(tasksDone = tasksDone)
+    private fun day(date: String, checkedTasks: Int) =
+        DailyStats.forDate(DayKey.parse(date)).copy(checkedTasks = checkedTasks)
 
     // Semantics (see Streak): count backward from yesterday while each day is
     // <= the next (non-decreasing toward today); today then counts live when

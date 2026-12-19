@@ -252,8 +252,8 @@ class GuardService : Service() {
                     requestedMinutes = requestedMinutes,
                     settings = settings,
                     carriedOverMinutes = carried,
-                    productiveMinutes = today.totalMinutes,
-                    lazyMinutes = today.lazyMinutes,
+                    productiveMinutes = today.focusMinutes,
+                    lazySessionMinutes = today.lazySessionMinutes,
                     lazyExempt = lazyExempt,
                 )
                 val remainingMinutes = check.remainingMinutes
@@ -590,8 +590,8 @@ class GuardService : Service() {
             val today = dailyStatsStore.loadToday()
             LazyTime.lazyTime(
                 carriedOverMinutes = carried,
-                productiveMinutes = today.totalMinutes,
-                lazyMinutes = today.lazyMinutes,
+                productiveMinutes = today.focusMinutes,
+                lazySessionMinutes = today.lazySessionMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
             )
         } else {
@@ -739,8 +739,8 @@ class GuardService : Service() {
             val today = dailyStatsStore.loadToday()
             val lazyTime = LazyTime.lazyTime(
                 carriedOverMinutes = carried,
-                productiveMinutes = today.totalMinutes,
-                lazyMinutes = today.lazyMinutes,
+                productiveMinutes = today.focusMinutes,
+                lazySessionMinutes = today.lazySessionMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
             )
             val extensionAvailable = (lazyTime - elapsedMinutes).coerceAtLeast(0)
@@ -861,8 +861,8 @@ class GuardService : Service() {
             val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
             val lazyTime = LazyTime.lazyTime(
                 carriedOverMinutes = carried,
-                productiveMinutes = todayStats.totalMinutes,
-                lazyMinutes = todayStats.lazyMinutes,
+                productiveMinutes = todayStats.focusMinutes,
+                lazySessionMinutes = todayStats.lazySessionMinutes,
                 ratioPercent = settings.lazyTimeRatioPercent,
             )
             val elapsedMinutes = session.elapsedMinutes(now())

@@ -71,7 +71,7 @@ class GuardActionsTest {
             settings = defaultSettings,
             carriedOverMinutes = 0,
             productiveMinutes = 0,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertTrue(check.allowed)
@@ -85,7 +85,7 @@ class GuardActionsTest {
             settings = defaultSettings,
             carriedOverMinutes = 0,
             productiveMinutes = 100,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertTrue(check.allowed)
@@ -101,7 +101,7 @@ class GuardActionsTest {
             settings = defaultSettings,
             carriedOverMinutes = 0,
             productiveMinutes = 100,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertFalse(check.allowed)
@@ -116,7 +116,7 @@ class GuardActionsTest {
             settings = defaultSettings,
             carriedOverMinutes = 0,
             productiveMinutes = 0,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertFalse(check.allowed)
@@ -131,7 +131,7 @@ class GuardActionsTest {
             settings = defaultSettings,
             carriedOverMinutes = 0,
             productiveMinutes = 0,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = true,
         )
         assertTrue(check.allowed)
@@ -146,7 +146,7 @@ class GuardActionsTest {
             settings = settings,
             carriedOverMinutes = 0,
             productiveMinutes = 0,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertTrue(check.allowed)
@@ -161,7 +161,7 @@ class GuardActionsTest {
             settings = settings,
             carriedOverMinutes = 0,
             productiveMinutes = 0,
-            lazyMinutes = 0,
+            lazySessionMinutes = 0,
             lazyExempt = false,
         )
         assertTrue(check.allowed)
