@@ -59,9 +59,14 @@ android {
 
 // Test logging configuration
 tasks.withType<Test>().configureEach {
+    outputs.upToDateWhen { false }
     testLogging {
-        events("passed", "skipped", "failed")
+        events("passed", "skipped", "failed", "standardOut", "standardError")
         showStandardStreams = true
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showExceptions = true
+        showCauses = true
+        showStackTraces = true
     }
 }
 
