@@ -33,10 +33,10 @@ import io.github.serabin1.tydl.domain.SleepTracker
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.domain.obsidian.Task
+import io.github.serabin1.tydl.domain.obsidian.TodayTasks
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
 import io.github.serabin1.tydl.domain.log.LogTag
@@ -56,7 +56,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val UNLOCK_DEBOUNCE_MS = 1_500L
@@ -99,6 +98,9 @@ class GuardService : Service() {
     private lateinit var rollover: DailyNoteRollover
 
     private lateinit var vault: ObsidianVault
+
+    /** Task read behind the unlock prompt; also waits for the rollover started at unlock. */
+    private lateinit var todayTasks: TodayTasks
 
     // Sleep tracking state: candidate screen-off time and the last wake day sleep was recorded
     // for, persisted so a service recreation or process death does not lose the night's sleep.
@@ -156,6 +158,7 @@ class GuardService : Service() {
         power = getSystemService(PowerManager::class.java)
         vault = ObsidianVault(this)
         rollover = DailyNoteRollover(vault)
+        todayTasks = TodayTasks(vault)
         reminders = Reminders(this, dailyStatsStore, { settingsStore.load() }, { now() })
         noteWriter = NoteWriter(vault, scope, dailyStatsStore, { settingsStore.load() }, { now() })
         state = store.load()
@@ -338,7 +341,7 @@ class GuardService : Service() {
         val todayKey = TydlDay.key(at, settings.rolloverHour).value
         val prefs = getSharedPreferences("tydl_rollover", MODE_PRIVATE)
         if (prefs.getString("last_rollover_day", "") != todayKey) {
-            scope.launch(Dispatchers.IO) { ensureRollover("daily rollover") }
+            todayTasks.startRollover(scope) { ensureRollover("daily rollover") }
             prefs.edit { putString("last_rollover_day", todayKey) }
             reminders.maybeFireDaySummary()
         }
@@ -481,16 +484,14 @@ class GuardService : Service() {
     }
 
     /** Reads today's note and returns its unchecked tasks, or empty when there is no note. */
-    private fun readTodayPendingTasks(): List<Task> {
-        val today = vault.todayFileName()
-        val content = vault.readNote(today)
-        if (content == null) {
+    private suspend fun readTodayPendingTasks(): List<Task> {
+        val snapshot = todayTasks.pendingTasks()
+        if (snapshot.content == null) {
             TydlLog.i(LogTag.TASKS, "no today note")
             return emptyList()
         }
-        val tasks = ObsidianNotes.parse(content, today).pendingTasks
-        TydlLog.i(LogTag.TASKS, "${tasks.size} tasks from $today")
-        return tasks
+        TydlLog.i(LogTag.TASKS, "${snapshot.tasks.size} tasks from ${snapshot.fileName}")
+        return snapshot.tasks
     }
 
     /**
@@ -523,7 +524,7 @@ class GuardService : Service() {
      */
     private fun addTaskFromPrompt(text: String) {
         scope.launch(Dispatchers.IO) {
-            val added = noteWriter.mutex.withLock { vault.addTask(text) }
+            val added = noteWriter.addTask(text)
             TydlLog.i(LogTag.TASKS, "task added=$added")
             val tasks = readTodayPendingTasks()
             withContext(Dispatchers.Main) {

@@ -47,7 +47,10 @@ data class RolloverSnapshot(
  * Deliberately has no "already ran today" flag: a flag that survived an attempt which carried
  * nothing is what silently skipped rollover for the rest of the day.
  */
-class DailyNoteRollover(private val vault: DailyNoteVault) {
+class DailyNoteRollover(
+    private val vault: DailyNoteVault,
+    private val lock: Mutex = NoteGate.mutex,
+) {
 
     suspend fun ensureToday(now: LocalDateTime = LocalDateTime.now()): RolloverResult =
         ensureTodaySnapshot(now).result
@@ -57,7 +60,7 @@ class DailyNoteRollover(private val vault: DailyNoteVault) {
      * the today note (suggestions, stats reconciliation) need no extra SAF read.
      */
     suspend fun ensureTodaySnapshot(now: LocalDateTime = LocalDateTime.now()): RolloverSnapshot {
-        return mutex.withLock {
+        return lock.withLock {
             if (!vault.isConfigured()) return@withLock RolloverSnapshot(RolloverResult.NotConfigured, null, null)
 
             val todayName = vault.noteNameFor(now)
@@ -128,10 +131,5 @@ class DailyNoteRollover(private val vault: DailyNoteVault) {
                 )
             RolloverSnapshot(RolloverResult.Carried(plan.carriedTasks.size, previousName), todayName, finalContent)
         }
-    }
-
-    private companion object {
-        /** Tile and guard share the process; one lock keeps their note writes from interleaving. */
-        val mutex = Mutex()
     }
 }

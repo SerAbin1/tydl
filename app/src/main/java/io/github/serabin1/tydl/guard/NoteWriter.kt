@@ -4,6 +4,7 @@ import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.Reflections
+import io.github.serabin1.tydl.domain.obsidian.NoteGate
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
@@ -14,8 +15,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Every read-modify-write of today's note, serialized through the one [mutex] so reflections
- * and a reason saved as a task cannot clobber each other. Writes run on IO in [scope];
+ * Every read-modify-write of today's note, serialized through the shared [NoteGate] lock so
+ * reflections and a reason saved as a task cannot clobber each other. Writes run on IO in [scope];
  * [GuardService] stays responsible for deciding *when* a write happens and hands over plain
  * snapshots (the session being ended, its end time), so nothing here reads live service state.
  */
@@ -25,15 +26,17 @@ class NoteWriter(
     private val dailyStatsStore: DailyStatsStore,
     private val settingsLoader: () -> TydlSettings,
     private val now: () -> Long,
+    private val lock: Mutex = NoteGate.mutex,
 ) {
-    /** The single lock guarding note writes; the service's direct `addTask` write shares it. */
-    val mutex = Mutex()
+
+    /** Adds a task to today's backlog note, serialized with the other note writes. */
+    suspend fun addTask(text: String): Boolean = lock.withLock { vault.addTask(text) }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
     fun completeTask(taskText: String?) {
         val task = taskText ?: return
         scope.launch(Dispatchers.IO) {
-            val done = mutex.withLock { vault.completeTask(task) }
+            val done = lock.withLock { vault.completeTask(task) }
             if (done && settingsLoader().dailyStatsEnabled) {
                 dailyStatsStore.recordTaskDone(now = now())
                 dailyStatsStore.flush()
@@ -45,7 +48,7 @@ class NoteWriter(
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
     fun appendReflection(reflection: String) {
         scope.launch(Dispatchers.IO) {
-            val done = mutex.withLock { vault.appendReflection(reflection) }
+            val done = lock.withLock { vault.appendReflection(reflection) }
             TydlLog.i(LogTag.REFLECTION, "reflection saved=$done")
         }
     }
@@ -54,7 +57,7 @@ class NoteWriter(
     fun appendSessionStarted(startedAt: Long, reason: String) {
         scope.launch(Dispatchers.IO) {
             val header = Reflections.session(startedAt, reason)
-            val done = mutex.withLock { vault.appendSessionStarted(header) }
+            val done = lock.withLock { vault.appendSessionStarted(header) }
             TydlLog.i(LogTag.REFLECTION, "session started=$done")
         }
     }
@@ -64,7 +67,7 @@ class NoteWriter(
         scope.launch(Dispatchers.IO) {
             val header = Reflections.session(startedAt, sessionReason)
             val bullet = Reflections.extension(minutes, extensionNote)
-            val done = mutex.withLock { vault.appendExtension(header, bullet) }
+            val done = lock.withLock { vault.appendExtension(header, bullet) }
             TydlLog.i(LogTag.REFLECTION, "extension saved=$done")
         }
     }
@@ -96,7 +99,7 @@ class NoteWriter(
                 .filter { it.isNotBlank() }
             val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
                 .ifBlank { "\t- " }
-            val done = mutex.withLock {
+            val done = lock.withLock {
                 vault.appendSessionDone(startedHeader, endedHeader, doneBullet)
             }
             TydlLog.i(LogTag.REFLECTION, "session done=$done")
