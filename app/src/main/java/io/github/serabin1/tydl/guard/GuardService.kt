@@ -111,10 +111,8 @@ class GuardService : Service() {
 
     private lateinit var vault: ObsidianVault
 
-    // Sleep tracking state: candidate screen-off time, whether the screen was last fully
-    // unlocked, and the last wake day sleep was recorded for.
-    // TODO: in-memory only — if the process/service dies overnight this state is lost and that
-    // night's sleep is missed. Persist screenOffAt/lastSleepWakeDay later if that ever happens.
+    // Sleep tracking state: candidate screen-off time and the last wake day sleep was recorded
+    // for, persisted so a service recreation or process death does not lose the night's sleep.
     private var sleepState = SleepTracker.State()
 
     /** Interrupts the deadline loop when something other than the clock changes what to wait for. */
@@ -172,6 +170,7 @@ class GuardService : Service() {
         reminders = Reminders(this, dailyStatsStore, { settingsStore.load() }, { now() })
         noteWriter = NoteWriter(vault, scope, dailyStatsStore, { settingsStore.load() }, { now() })
         state = store.load()
+        sleepState = store.loadSleepState()
         TydlLog.i(LogTag.SERVICE, "service created; state=${stateLabel()}")
         GuardNotifications.ensureChannels(this)
         ContextCompat.registerReceiver(
@@ -371,6 +370,7 @@ class GuardService : Service() {
             settings.minSleepGapHours,
         )
         sleepState = step.state
+        store.saveSleepState(sleepState)
         step.sleep?.let { sleep ->
             dailyStatsStore.recordSleep(sleep.sleepStart, sleep.wakeTime)
             dailyStatsStore.flush()

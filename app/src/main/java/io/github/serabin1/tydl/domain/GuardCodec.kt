@@ -58,6 +58,25 @@ object GuardCodec {
         }
     }
 
+    fun encodeSleep(state: SleepTracker.State): String = listOf(
+        state.screenOffAt?.toString() ?: NONE,
+        state.lastSleepWakeDay ?: NONE,
+    ).joinToString(SEPARATOR)
+
+    fun decodeSleep(raw: String?): SleepTracker.State {
+        if (raw.isNullOrBlank()) return SleepTracker.State()
+        val parts = raw.split(SEPARATOR)
+        return try {
+            if (parts.size != 2) return SleepTracker.State()
+            SleepTracker.State(
+                screenOffAt = parts[0].takeIf { it != NONE }?.toLong(),
+                lastSleepWakeDay = parts[1].takeIf { it != NONE },
+            )
+        } catch (e: Exception) {
+            SleepTracker.State()
+        }
+    }
+
     private fun decodeSession(parts: List<String>, reasonIndex: Int): Session? {
         val reason = parts[reasonIndex]
         if (reason.isEmpty()) return null
