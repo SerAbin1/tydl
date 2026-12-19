@@ -1,14 +1,14 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (productive totalMinutes and Break-session lazyMinutes), and per-hour check-offs. */
+/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (focusMinutes and Break-session lazyMinutes), and per-hour check-offs. */
 object ObsidianReconstruction {
 
 data class ReconstructedDayStats(
     val tasksDone: Int = 0,
-    val sessionsCompleted: Int = 0,
+    val allSessionsCompleted: Int = 0,
     val extensionsCount: Int = 0,
     val extensionsMinutes: Int = 0,
-    val totalMinutes: Int = 0,
+    val focusMinutes: Int = 0,
     val lazyMinutes: Int = 0,
     val taskDoneByHour: Map<Int, Int> = emptyMap(),
 )
@@ -47,10 +47,10 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
 
     return ReconstructedDayStats(
         tasksDone = ObsidianNotes.checkedTaskCount(content),
-        sessionsCompleted = completedSessions.size,
+        allSessionsCompleted = completedSessions.size,
         extensionsCount = sessions.sumOf { it.extensionCount },
         extensionsMinutes = sessions.sumOf { it.extensionMinutes },
-        totalMinutes = completedSessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
+        focusMinutes = completedSessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
         lazyMinutes = completedSessions.filter { it.isBreak }.sumOf { it.durationMinutes },
         taskDoneByHour = taskDoneByHour.toSortedMap(),
     )

@@ -558,8 +558,8 @@ class ObsidianStatsReconciliationTest {
         val r = ObsidianReconstruction.reconstructDayStats(content)
         return DailyStats.forDate(day(date)).copy(
             tasksDone = r.tasksDone,
-            sessions = r.sessionsCompleted,
-            totalMinutes = r.totalMinutes,
+            sessions = r.allSessionsCompleted,
+            totalMinutes = r.focusMinutes,
             extensionsCount = r.extensionsCount,
             lazyMinutes = r.lazyMinutes,
             taskDoneByHour = r.taskDoneByHour,

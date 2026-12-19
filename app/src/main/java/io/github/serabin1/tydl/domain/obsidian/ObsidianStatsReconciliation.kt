@@ -62,8 +62,8 @@ class ObsidianStatsReconciliation(
             store.replaceObsidianStats(
                 date = date,
                 tasksDone = stats.tasksDone,
-                sessions = stats.sessionsCompleted,
-                totalMinutes = stats.totalMinutes,
+                sessions = stats.allSessionsCompleted,
+                totalMinutes = stats.focusMinutes,
                 extensionsCount = stats.extensionsCount,
                 extensionsMinutes = stats.extensionsMinutes,
                 lazyMinutes = stats.lazyMinutes,
