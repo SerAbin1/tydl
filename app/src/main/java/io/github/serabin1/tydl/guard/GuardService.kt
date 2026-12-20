@@ -590,6 +590,7 @@ class GuardService : Service() {
                     )
                 },
                 onJustAMinute = ::justAMinute,
+                onTurnOffPhone = { GuardActions.turnOffPhone(this@GuardService) },
             )
 
             is OverlayScreen.LockIn -> LockInScreen(

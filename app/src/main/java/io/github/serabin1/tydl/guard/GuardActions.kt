@@ -7,6 +7,7 @@ import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Session
+import io.github.serabin1.tydl.domain.TurnOffPhone
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
@@ -161,6 +162,14 @@ object GuardActions {
         val warning = DoneOutcome.warning(LockAdminReceiver.lockScreen(context))
         if (warning != null) {
             GuardNotifications.warn(context, "Couldn't lock the screen", warning)
+        }
+    }
+
+    /** R&T power button: locks the screen and warns if device admin is missing. */
+    fun turnOffPhone(context: Context) {
+        val warning = TurnOffPhone.warning(LockAdminReceiver.lockScreen(context))
+        if (warning != null) {
+            GuardNotifications.warn(context, "Couldn't turn off the phone", warning)
         }
     }
 
