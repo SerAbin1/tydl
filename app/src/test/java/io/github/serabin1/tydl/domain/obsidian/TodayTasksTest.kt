@@ -125,4 +125,44 @@ class TodayTasksTest {
         )
         writer.join()
     }
+
+    @Test
+    fun `pending tasks record read and parse timings from the injected clock`() = runBlocking {
+        val todayContent = """
+            Today
+
+            - [ ] Routine A
+
+            ---
+
+            - [ ] Backlog A
+
+            ---
+
+            -
+        """.trimIndent()
+        val vault = FakeDailyNoteVault(
+            files = linkedMapOf(todayName to todayContent),
+        )
+        val times = ArrayDeque(listOf(100L, 350L, 360L))
+        val lock = Mutex()
+        val todayTasks = TodayTasks(vault, lock, now = { now }, clockMs = { times.removeFirst() })
+        var readStartCallbacks = 0
+        var announcedFile = ""
+
+        val snapshot = todayTasks.pendingTasks { file, method, at ->
+            readStartCallbacks++
+            announcedFile = file
+            assertEquals("SAF", method)
+            assertEquals(100L, at)
+        }
+
+        assertEquals(1, readStartCallbacks)
+        assertEquals(todayName, announcedFile)
+        assertEquals("SAF", snapshot.readMethod)
+        assertEquals(100L, snapshot.readStartMs)
+        assertEquals(350L, snapshot.readEndMs)
+        assertEquals(360L, snapshot.parseDoneMs)
+        assertEquals(listOf("Routine A", "Backlog A"), snapshot.tasks.map { it.text })
+    }
 }

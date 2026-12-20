@@ -47,11 +47,19 @@ class TydlSettingsStoreTest {
             lazyTimeRatioPercent = 50,
             sessionEndSoundEnabled = false,
             sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
+            debugHardcodedTasks = true,
         )
 
         store.save(settings)
 
         assertEquals(settings, store.load())
+    }
+
+    @Test
+    fun `debug hardcoded tasks flag defaults off`() {
+        val store = TydlSettingsStore(FakeContext())
+
+        assertEquals(false, store.load().debugHardcodedTasks)
     }
 
     @Test
