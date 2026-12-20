@@ -24,6 +24,34 @@ class GuardStoreTest {
     }
 
     @Test
+    fun `saving an unchanged sleep state does not commit again`() {
+        val ctx = FakeContext()
+        val store = GuardStore(ctx)
+        val state = SleepTracker.State(
+            screenOffAt = t0,
+            lastSleepWakeDay = "2026-12-19",
+        )
+
+        store.saveSleepState(state)
+        store.saveSleepState(state)
+
+        assertEquals(1, ctx.getPrefs(GuardStore.PREFS).commitCount)
+    }
+
+    @Test
+    fun `saving a changed sleep state still commits`() {
+        val ctx = FakeContext()
+        val store = GuardStore(ctx)
+
+        store.saveSleepState(SleepTracker.State(screenOffAt = t0))
+        val changed = SleepTracker.State(screenOffAt = t0 + 1, lastSleepWakeDay = "2026-12-19")
+        store.saveSleepState(changed)
+
+        assertEquals(2, ctx.getPrefs(GuardStore.PREFS).commitCount)
+        assertEquals(changed, store.loadSleepState())
+    }
+
+    @Test
     fun `loading an absent sleep state returns a fresh state`() {
         assertEquals(SleepTracker.State(), GuardStore(FakeContext()).loadSleepState())
     }
