@@ -32,9 +32,13 @@ class GuardStore(context: Context) {
         GuardCodec.decodeSleep(prefs.getString(KEY_SLEEP_STATE, null))
 
     // commit(), not apply(): a screen-off candidate must survive the process dying overnight.
+    // Skipped when unchanged: screen events that leave the state alone would otherwise fsync
+    // on the main thread on every SCREEN_ON/OFF/USER_PRESENT.
     @SuppressLint("ApplySharedPref")
     fun saveSleepState(state: SleepTracker.State) {
-        prefs.edit(commit = true) { putString(KEY_SLEEP_STATE, GuardCodec.encodeSleep(state)) }
+        val encoded = GuardCodec.encodeSleep(state)
+        if (prefs.getString(KEY_SLEEP_STATE, null) == encoded) return
+        prefs.edit(commit = true) { putString(KEY_SLEEP_STATE, encoded) }
     }
 
     companion object {
