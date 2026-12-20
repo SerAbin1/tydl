@@ -30,6 +30,7 @@ internal class FakeDailyNoteVault(
 
     var createAttempts = 0
     val writes = mutableListOf<String>()
+    val reads = mutableListOf<String>()
     val writtenNotes = mutableListOf<Pair<String, String>>()
     val createdTemplates = mutableListOf<String>()
 
@@ -53,6 +54,7 @@ internal class FakeDailyNoteVault(
     }
 
     override fun readNote(name: String): String? {
+        reads += name
         if (name in unreadable) {
             if (unreadableThrows) throw IOException("simulated unreadable: $name")
             return null

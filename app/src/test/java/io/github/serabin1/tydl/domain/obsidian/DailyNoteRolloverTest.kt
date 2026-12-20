@@ -181,6 +181,35 @@ class DailyNoteRolloverTest {
     }
 
     @Test
+    fun `carrying a backlog reads today's note only twice`() = runBlocking {
+        val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
+
+        DailyNoteRollover(vault).ensureToday(now)
+
+        assertEquals(2, vault.reads.count { it == "24-11-2026.md" })
+    }
+
+    @Test
+    fun `a later read failure does not report a completed carry as failed`() = runBlocking {
+        val unreadable = mutableSetOf<String>()
+        val vault = FakeDailyNoteVault(
+            template = template,
+            files = linkedMapOf("23-11-2026.md" to previous),
+            unreadable = unreadable,
+        )
+        // Today's note becomes unreadable only after the carry has been verified and the
+        // previous note is written — there is nothing left to read it for.
+        vault.beforeWriteStore = { name, _ ->
+            if (name == "23-11-2026.md") unreadable += "24-11-2026.md"
+        }
+
+        val snapshot = DailyNoteRollover(vault).ensureTodaySnapshot(now)
+
+        assertEquals(RolloverResult.Carried(2, "23-11-2026.md"), snapshot.result)
+        assertNotNull(snapshot.content)
+    }
+
+    @Test
     fun `the snapshot reports the pass result and the today's note`() = runBlocking {
         val vault = FakeDailyNoteVault(template = template, files = linkedMapOf("23-11-2026.md" to previous))
 
