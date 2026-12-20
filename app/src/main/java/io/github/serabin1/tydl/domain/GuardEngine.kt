@@ -12,8 +12,6 @@ data class GuardState(
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
-    /** An overrun session ended on screen-off; show expiry on next unlock instead of done. */
-    val pendingExpiry: Boolean = false,
 ) {
     fun isPaused(now: Long): Boolean = now < pausedUntil
 }
@@ -120,7 +118,6 @@ object GuardEngine {
                 selectedTask = event.task,
                 promptOnPauseEnd = false,
                 completedSession = null,
-                pendingExpiry = false,
             ),
             if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
         )
@@ -132,7 +129,7 @@ object GuardEngine {
             } else {
                 // The session closed on the user's terms; the how-it-went flow takes over.
                 GuardStep(
-                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false, pendingExpiry = false),
+                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
                     GuardEffect.ShowDone,
                 )
             }
@@ -144,12 +141,13 @@ object GuardEngine {
                 completedSession = null,
                 selectedTask = null,
                 promptOnPauseEnd = false,
-                pendingExpiry = false,
             ),
             GuardEffect.None,
         )
 
-        is GuardEvent.ScreenOff -> onScreenOff(state, event.now)
+        // An overrun session stays in state: the overlay cannot show over the keyguard, so the
+        // expiry is rebuilt from this session on the next unlock ([onUnlocked]).
+        is GuardEvent.ScreenOff -> GuardStep(state, GuardEffect.None)
 
         is GuardEvent.Extend -> {
             val session = state.session
@@ -190,28 +188,12 @@ object GuardEngine {
         if (state.promptOnPauseEnd && state.session == null) {
             return GuardStep(state.copy(promptOnPauseEnd = false), GuardEffect.ShowReasonTime)
         }
-        if (state.pendingExpiry) {
-            return GuardStep(state.copy(pendingExpiry = false), GuardEffect.ShowExpiry)
-        }
         if (state.completedSession != null) {
             return GuardStep(state, GuardEffect.ShowDone)
         }
         val session = state.session ?: return GuardStep(state, GuardEffect.ShowReasonTime)
         return if (session.isOverrun(now)) {
             GuardStep(state, GuardEffect.ShowExpiry)
-        } else {
-            GuardStep(state, GuardEffect.None)
-        }
-    }
-
-    private fun onScreenOff(state: GuardState, now: Long): GuardStep {
-        val session = state.session ?: return GuardStep(state, GuardEffect.None)
-        return if (session.isOverrun(now)) {
-            // Overrun session ending on screen-off: show expiry on next unlock, not done flow
-            GuardStep(
-                state.copy(session = null, completedSession = null, pendingExpiry = true),
-                GuardEffect.None,
-            )
         } else {
             GuardStep(state, GuardEffect.None)
         }

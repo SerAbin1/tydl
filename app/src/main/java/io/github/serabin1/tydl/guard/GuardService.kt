@@ -463,7 +463,9 @@ class GuardService : Service() {
             GuardEffect.None -> Unit
         }
         val now = now()
-        if (state.session?.isOverrun(now) != true) dismissExpiry()
+        // The expiry cannot show over the keyguard: clear it on screen-off so the next unlock
+        // rebuilds a fresh one from the retained overrun session.
+        if (event is GuardEvent.ScreenOff || state.session?.isOverrun(now) != true) dismissExpiry()
         if (state.completedSession == null) dismissDone()
         if (changed) wakeSignal.trySend(Unit)
     }
