@@ -52,6 +52,8 @@ data class TydlSettings(
     val sessionEndSoundEnabled: Boolean = DEFAULT_SESSION_END_SOUND,
     /** Which clang plays at session end. */
     val sessionEndSound: SessionEndSound = SessionEndSound.DEFAULT,
+    /** Debug builds only: show the overlay with hardcoded tasks and skip the file read. */
+    val debugHardcodedTasks: Boolean = DEFAULT_DEBUG_HARDCODED_TASKS,
 ) {
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -80,6 +82,7 @@ data class TydlSettings(
         const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
         const val DEFAULT_PAUSE_MAX_MINUTES = 180
         const val DEFAULT_SESSION_END_SOUND = false
+        const val DEFAULT_DEBUG_HARDCODED_TASKS = false
 
         fun defaults() = TydlSettings()
     }
@@ -127,6 +130,7 @@ class TydlSettingsStore(context: Context) {
         pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
         sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
         sessionEndSound = SessionEndSound.fromKey(prefs.getString(KEY_SESSION_END_SOUND_CHOICE, null)),
+        debugHardcodedTasks = prefs.getBoolean(KEY_DEBUG_HARDCODED_TASKS, TydlSettings.DEFAULT_DEBUG_HARDCODED_TASKS),
     )
 
     fun save(settings: TydlSettings) {
@@ -159,6 +163,7 @@ class TydlSettingsStore(context: Context) {
             putInt(KEY_PAUSE_MAX_MINUTES, settings.pauseMaxMinutes)
             putBoolean(KEY_SESSION_END_SOUND, settings.sessionEndSoundEnabled)
             putString(KEY_SESSION_END_SOUND_CHOICE, settings.sessionEndSound.key)
+            putBoolean(KEY_DEBUG_HARDCODED_TASKS, settings.debugHardcodedTasks)
         }
     }
 
@@ -200,5 +205,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_SESSION_END_SOUND = "session_end_sound"
         const val KEY_SESSION_END_SOUND_CHOICE = "session_end_sound_choice"
         const val KEY_SESSION_END_SOUNDED = "session_end_sounded"
+        const val KEY_DEBUG_HARDCODED_TASKS = "debug_hardcoded_tasks"
     }
 }

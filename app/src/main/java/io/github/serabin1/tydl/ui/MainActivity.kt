@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -192,6 +193,12 @@ class MainActivity : ComponentActivity() {
                         onAllowBattery = ::requestBatteryExemption,
                         onTestUnlock = { GuardActions.simulateUnlock(this) },
                         onOpenQuotes = { showQuotes = true },
+                        debugBuild = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+                        onDebugHardcodedTasksChange = { enabled ->
+                            obsidianSettings = obsidianSettings.copy(debugHardcodedTasks = enabled)
+                            settingsStore.save(obsidianSettings)
+                            TydlLog.i(LogTag.SETTINGS, "debug hardcoded tasks = $enabled")
+                        },
                     )
 
                     earlyEnd -> {

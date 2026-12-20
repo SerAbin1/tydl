@@ -15,6 +15,9 @@ interface DailyNoteVault {
     /** Ensures [name] exists with the template contents. Idempotent. */
     fun createFromTemplate(name: String): Boolean
     fun readNote(name: String): String?
+
+    /** Logging label for how [readNote] reads: "SAF" or "direct". */
+    fun readMethod(): String = "SAF"
     fun writeNote(name: String, content: String): Boolean
     fun listNoteNames(): List<String>
     fun filenameFormat(): String

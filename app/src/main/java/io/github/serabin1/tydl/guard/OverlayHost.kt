@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -41,10 +42,18 @@ class OverlayHost(
     private var window: Window? = null
 
     /** Shows [next], replacing the current screen in the same window. */
-    fun show(next: OverlayScreen) {
+    fun show(
+        next: OverlayScreen,
+        onAddView: ((reused: Boolean) -> Unit)? = null,
+        onFirstFrame: (() -> Unit)? = null,
+    ) {
         slot.show(next)
-        if (window == null) {
-            window = Window(context, wm, screen, content).also { it.show() }
+        val existing = window
+        if (existing == null) {
+            window = Window(context, wm, screen, content).also { it.show(onAddView, onFirstFrame) }
+        } else {
+            onAddView?.invoke(true)
+            existing.requestFirstFrame(onFirstFrame)
         }
     }
 
@@ -98,7 +107,10 @@ class OverlayHost(
             }
         }
 
-        fun show() {
+        fun show(
+            onAddView: ((reused: Boolean) -> Unit)? = null,
+            onFirstFrame: (() -> Unit)? = null,
+        ) {
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -109,9 +121,18 @@ class OverlayHost(
                 gravity = Gravity.TOP or Gravity.START
                 softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             }
+            onAddView?.invoke(false)
             wm.addView(view, params)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            requestFirstFrame(onFirstFrame)
+        }
+
+        /** Runs [onFirstFrame] right before the next frame containing this view is drawn. */
+        fun requestFirstFrame(onFirstFrame: (() -> Unit)?) {
+            if (onFirstFrame == null) return
+            view.doOnPreDraw { onFirstFrame() }
+            if (view.isAttachedToWindow) view.invalidate()
         }
 
         fun remove() {

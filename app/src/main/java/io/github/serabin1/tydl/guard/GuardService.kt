@@ -8,8 +8,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -31,6 +34,9 @@ import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.SleepTracker
 import io.github.serabin1.tydl.domain.TydlDay
+import io.github.serabin1.tydl.domain.UnlockStartKind
+import io.github.serabin1.tydl.domain.UnlockTimings
+import io.github.serabin1.tydl.domain.UnlockTrace
 import io.github.serabin1.tydl.domain.describe
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
@@ -87,6 +93,10 @@ class GuardService : Service() {
     private var lastUnlockAt = 0L
     private var keyguardPollJob: Job? = null
 
+    /** Unlock timing runs: one id per trigger, and whether an overlay frame already drew here. */
+    private var nextUnlockRunId = 0
+    private var hasShownOverlayInProcess = false
+
     /** One window for all screens; transitions are recompositions inside it. */
     private val overlays by lazy {
         OverlayHost(this, getSystemService(WindowManager::class.java)) { screen ->
@@ -113,20 +123,30 @@ class GuardService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_USER_PRESENT -> {
+                    val run = beginUnlock(
+                        trigger = "USER_PRESENT",
+                        t0Ms = SystemClock.elapsedRealtime(),
+                        processStartMs = Process.getStartElapsedRealtime(),
+                    )
                     TydlLog.i(LogTag.UNLOCK, "USER_PRESENT (keyguardLocked=${keyguard.isKeyguardLocked})")
                     onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
                     cancelKeyguardPoll("user present")
-                    onUnlock()
+                    onUnlock(run)
                 }
 
                 Intent.ACTION_SCREEN_ON -> {
+                    val t0Ms = SystemClock.elapsedRealtime()
+                    val processStartMs = Process.getStartElapsedRealtime()
                     val locked = keyguard.isKeyguardLocked
-                    TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
-                    onScreenEvent(if (locked) SleepTracker.ScreenState.LOCKED_ON else SleepTracker.ScreenState.UNLOCKED_ON)
                     if (!locked) {
+                        val run = beginUnlock("SCREEN_ON", t0Ms, processStartMs)
+                        TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
+                        onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
                         cancelKeyguardPoll("screen on unlocked")
-                        onUnlock()
+                        onUnlock(run)
                     } else {
+                        TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
+                        onScreenEvent(SleepTracker.ScreenState.LOCKED_ON)
                         startKeyguardPoll()
                     }
                     wakeSignal.trySend(Unit)
@@ -290,8 +310,13 @@ class GuardService : Service() {
             )
             GuardActions.ACTION_RESUME -> handle(GuardEvent.Resume)
             GuardActions.ACTION_UNLOCK -> {
+                val run = beginUnlock(
+                    trigger = "MANUAL",
+                    t0Ms = SystemClock.elapsedRealtime(),
+                    processStartMs = Process.getStartElapsedRealtime(),
+                )
                 TydlLog.i(LogTag.UNLOCK, "manual unlock requested")
-                onUnlock()
+                onUnlock(run)
             }
             GuardActions.ACTION_COMPLETE_TASK -> completeTask()
             GuardActions.ACTION_APPEND_REFLECTION -> appendReflection(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
@@ -316,13 +341,15 @@ class GuardService : Service() {
         super.onDestroy()
     }
 
-    private fun onUnlock() {
+    private fun onUnlock(run: UnlockRun) {
         // The keyguard coming down changes whether a deadline can be shown, even when the
         // unlock itself changes no state (a live session, for instance).
         wakeSignal.trySend(Unit)
         val at = now()
         if (at - lastUnlockAt < UNLOCK_DEBOUNCE_MS) {
-            TydlLog.i(LogTag.UNLOCK, "unlock debounced (${at - lastUnlockAt} ms)")
+            val elapsed = at - lastUnlockAt
+            TydlLog.i(LogTag.UNLOCK, "unlock debounced ($elapsed ms)")
+            TydlLog.i(LogTag.UNLOCK, UnlockTrace.formatSkipped(run.runId, "debounced ($elapsed ms)"))
             return
         }
         lastUnlockAt = at
@@ -331,8 +358,8 @@ class GuardService : Service() {
             dailyStatsStore.recordUnlock(at)
             dailyStatsStore.flush()
         }
-        checkDailyRollover(at)
-        handle(GuardEvent.Unlocked(at))
+        if (!debugHardcodedTasks()) checkDailyRollover(at)
+        handle(GuardEvent.Unlocked(at), run)
     }
 
     /** Runs daily rollover on first unlock after rollover hour. */
@@ -383,10 +410,15 @@ class GuardService : Service() {
                 delay(KEYGUARD_POLL_INTERVAL_MS)
                 if (!keyguard.isKeyguardLocked) {
                     TydlLog.i(LogTag.UNLOCK, "keyguard poll success")
+                    val run = beginUnlock(
+                        trigger = "KEYGUARD_POLL",
+                        t0Ms = SystemClock.elapsedRealtime(),
+                        processStartMs = Process.getStartElapsedRealtime(),
+                    )
                     // The keyguard came down while the screen was already lit; no SCREEN_ON or
                     // USER_PRESENT may follow, so this is the wake event for sleep tracking.
                     onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
-                    onUnlock()
+                    onUnlock(run)
                     return@launch
                 }
                 if (!power.isInteractive) {
@@ -408,7 +440,7 @@ class GuardService : Service() {
         keyguardPollJob = null
     }
 
-    private fun handle(event: GuardEvent) {
+    private fun handle(event: GuardEvent, unlockRun: UnlockRun? = null) {
         reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
         // A start or extend opens a fresh expiry episode: allow the end sound to clang again.
@@ -449,7 +481,7 @@ class GuardService : Service() {
             "event=${event.describe()} effect=${step.effect.describe()} state=${stateLabel()}",
         )
         when (step.effect) {
-            GuardEffect.ShowReasonTime -> showReasonTime()
+            GuardEffect.ShowReasonTime -> showReasonTime(unlockRun)
             GuardEffect.ShowExpiry -> {
                 dismissLockIn()
                 maybePlaySessionEndSound(settings)
@@ -462,6 +494,12 @@ class GuardService : Service() {
             GuardEffect.ShowLockInTimer -> showLockInTimer()
             GuardEffect.None -> Unit
         }
+        if (unlockRun != null && step.effect != GuardEffect.ShowReasonTime) {
+            TydlLog.i(
+                LogTag.UNLOCK,
+                UnlockTrace.formatSkipped(unlockRun.runId, "effect=${step.effect.describe()}"),
+            )
+        }
         val now = now()
         // The expiry cannot show over the keyguard: clear it on screen-off so the next unlock
         // rebuilds a fresh one from the retained overrun session.
@@ -470,24 +508,86 @@ class GuardService : Service() {
         if (changed) wakeSignal.trySend(Unit)
     }
 
-    private fun showReasonTime() {
+    private fun showReasonTime(unlockRun: UnlockRun? = null) {
         whenUnlocked("prompt") {
+            if (unlockRun != null && debugHardcodedTasks()) {
+                val skipAt = SystemClock.elapsedRealtime()
+                val tasks = UnlockTrace.HARDCODED_TASKS
+                unlockRun.method = "hardcoded"
+                unlockRun.tReadStartMs = skipAt
+                unlockRun.tReadEndMs = skipAt
+                unlockRun.tParseDoneMs = skipAt
+                TydlLog.i(
+                    LogTag.UNLOCK,
+                    UnlockTrace.formatReadSkippedHardcoded(unlockRun.runId, unlockRun.t0Ms, skipAt, tasks.size),
+                )
+                if (!Settings.canDrawOverlays(this@GuardService)) {
+                    TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping reason prompt")
+                    TydlLog.i(LogTag.UNLOCK, UnlockTrace.formatSkipped(unlockRun.runId, "no overlay permission"))
+                } else {
+                    showTasks(tasks, unlockRun)
+                }
+                return@whenUnlocked
+            }
             scope.launch(Dispatchers.IO) {
-                val tasks = readTodayPendingTasks()
+                val tasks = readTodayPendingTasks(unlockRun)
                 withContext(Dispatchers.Main) {
                     if (!Settings.canDrawOverlays(this@GuardService)) {
                         TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping reason prompt")
+                        unlockRun?.let {
+                            TydlLog.i(LogTag.UNLOCK, UnlockTrace.formatSkipped(it.runId, "no overlay permission"))
+                        }
                     } else {
-                        showTasks(tasks)
+                        showTasks(tasks, unlockRun)
                     }
                 }
             }
         }
     }
 
+    /** True only in debug builds with the diagnostics toggle on: skip the read to time overlay only. */
+    private fun debugHardcodedTasks(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
+            settingsStore.load().debugHardcodedTasks
+
     /** Reads today's note and returns its unchecked tasks, or empty when there is no note. */
-    private suspend fun readTodayPendingTasks(): List<Task> {
-        val snapshot = todayTasks.pendingTasks()
+    private suspend fun readTodayPendingTasks(run: UnlockRun? = null): List<Task> {
+        val snapshot = todayTasks.pendingTasks { fileName, method, atMs ->
+            if (run != null) {
+                run.method = method
+                run.tReadStartMs = atMs
+                TydlLog.i(
+                    LogTag.UNLOCK,
+                    UnlockTrace.formatReadStart(run.runId, run.t0Ms, atMs, method, fileName),
+                )
+            }
+        }
+        if (run != null) {
+            run.tReadEndMs = snapshot.readEndMs
+            run.tParseDoneMs = snapshot.parseDoneMs
+            TydlLog.i(
+                LogTag.UNLOCK,
+                UnlockTrace.formatReadEnd(
+                    run.runId,
+                    run.t0Ms,
+                    snapshot.readStartMs,
+                    snapshot.readEndMs,
+                    snapshot.readMethod,
+                    found = snapshot.content != null,
+                    chars = snapshot.content?.length ?: 0,
+                ),
+            )
+            TydlLog.i(
+                LogTag.UNLOCK,
+                UnlockTrace.formatParseDone(
+                    run.runId,
+                    run.t0Ms,
+                    snapshot.readEndMs,
+                    snapshot.parseDoneMs,
+                    snapshot.tasks.size,
+                ),
+            )
+        }
         if (snapshot.content == null) {
             TydlLog.i(LogTag.TASKS, "no today note")
             return emptyList()
@@ -537,7 +637,7 @@ class GuardService : Service() {
         }
     }
 
-    private fun showTasks(tasks: List<Task>) {
+    private fun showTasks(tasks: List<Task>, run: UnlockRun? = null) {
         val settings = settingsStore.load()
         val actions = PromptActions.build(
             tasks = tasks,
@@ -545,13 +645,33 @@ class GuardService : Service() {
             seed = kotlin.random.Random.nextLong(),
         )
         val lazyTime = if (settings.lazyTimeEnabled) currentLazyTime(settings) else 0
+        val screen = OverlayScreen.Tasks(
+            actions = actions,
+            lazyTime = lazyTime,
+            maxMinutes = settings.maxSessionMinutes,
+            minReasonWords = settings.minReasonWords,
+        )
+        if (run == null) {
+            overlays.show(screen)
+            return
+        }
         overlays.show(
-            OverlayScreen.Tasks(
-                actions = actions,
-                lazyTime = lazyTime,
-                maxMinutes = settings.maxSessionMinutes,
-                minReasonWords = settings.minReasonWords,
-            )
+            screen,
+            onAddView = { reused ->
+                val at = SystemClock.elapsedRealtime()
+                run.tAddViewMs = at
+                TydlLog.i(
+                    LogTag.UNLOCK,
+                    UnlockTrace.formatAddView(run.runId, run.t0Ms, at, reused),
+                )
+            },
+            onFirstFrame = {
+                val at = SystemClock.elapsedRealtime()
+                run.tFirstFrameMs = at
+                hasShownOverlayInProcess = true
+                TydlLog.i(LogTag.UNLOCK, UnlockTrace.formatFirstFrame(run.runId, run.t0Ms, at))
+                TydlLog.i(LogTag.UNLOCK, UnlockTrace.formatSummary(run.timings()))
+            },
         )
     }
 
@@ -876,6 +996,46 @@ class GuardService : Service() {
                 GuardNotifications.ID_ALERT,
                 GuardNotifications.alert(this, title, text, MainActivity::class.java, extra),
             )
+    }
+
+    /** One unlock's trace state: checkpoints captured along the unlock-to-first-frame path. */
+    private class UnlockRun(
+        val runId: Int,
+        val trigger: String,
+        val t0Ms: Long,
+        val processStartMs: Long,
+        val startKind: UnlockStartKind,
+    ) {
+        var method: String = "SAF"
+        var tReadStartMs: Long = t0Ms
+        var tReadEndMs: Long = t0Ms
+        var tParseDoneMs: Long = t0Ms
+        var tAddViewMs: Long = 0L
+        var tFirstFrameMs: Long = 0L
+
+        fun timings(): UnlockTimings = UnlockTimings(
+            runId = runId,
+            trigger = trigger,
+            method = method,
+            startKind = startKind,
+            t0Ms = t0Ms,
+            processStartMs = processStartMs,
+            tReadStartMs = tReadStartMs,
+            tReadEndMs = tReadEndMs,
+            tParseDoneMs = tParseDoneMs,
+            tAddViewMs = tAddViewMs,
+            tFirstFrameMs = tFirstFrameMs,
+        )
+    }
+
+    private fun beginUnlock(trigger: String, t0Ms: Long, processStartMs: Long): UnlockRun {
+        val runId = ++nextUnlockRunId
+        val startKind = UnlockTrace.startKind(hasShownOverlayInProcess)
+        TydlLog.i(
+            LogTag.UNLOCK,
+            UnlockTrace.formatTrigger(runId, t0Ms, trigger, processStartMs, startKind),
+        )
+        return UnlockRun(runId, trigger, t0Ms, processStartMs, startKind)
     }
 
     private fun now(): Long = System.currentTimeMillis()

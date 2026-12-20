@@ -74,6 +74,8 @@ fun SettingsScreen(
     onAllowBattery: () -> Unit,
     onTestUnlock: () -> Unit,
     onOpenQuotes: () -> Unit,
+    debugBuild: Boolean,
+    onDebugHardcodedTasksChange: (Boolean) -> Unit,
 ) {
 
     Column(
@@ -98,7 +100,15 @@ fun SettingsScreen(
             onReconcileNow = onReconcileNow,
             onSettingsChange = onSettingsChange,
         )
-        DiagnosticsSection(onViewLogs, batteryExempt, onAllowBattery, onTestUnlock)
+        DiagnosticsSection(
+            onViewLogs = onViewLogs,
+            batteryExempt = batteryExempt,
+            onAllowBattery = onAllowBattery,
+            onTestUnlock = onTestUnlock,
+            debugBuild = debugBuild,
+            debugHardcodedTasks = settings.debugHardcodedTasks,
+            onDebugHardcodedTasksChange = onDebugHardcodedTasksChange,
+        )
     }
 }
 
@@ -477,6 +487,9 @@ private fun DiagnosticsSection(
     batteryExempt: Boolean,
     onAllowBattery: () -> Unit,
     onTestUnlock: () -> Unit,
+    debugBuild: Boolean,
+    debugHardcodedTasks: Boolean,
+    onDebugHardcodedTasksChange: (Boolean) -> Unit,
 ) {
     Text("DIAGNOSTICS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
@@ -487,6 +500,15 @@ private fun DiagnosticsSection(
         onClick = onViewLogs,
     )
     Spacer(Modifier.height(10.dp))
+    if (debugBuild) {
+        SettingsToggleRow(
+            title = "Hardcoded tasks (debug)",
+            subtitle = "Skip the note read and show fixed tasks to time the overlay alone",
+            checked = debugHardcodedTasks,
+            onCheckedChange = onDebugHardcodedTasksChange,
+        )
+        Spacer(Modifier.height(12.dp))
+    }
     if (!batteryExempt) {
         SetupCard(
             title = "Battery optimization",
