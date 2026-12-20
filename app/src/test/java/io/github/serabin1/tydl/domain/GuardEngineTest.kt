@@ -229,11 +229,12 @@ class GuardEngineTest {
     }
 
     @Test
-    fun `screen-off ends an overrun session into the done flow`() {
+    fun `screen-off keeps an overrun session for the next unlock`() {
         val expired = deadline(started(), t0 + 6 * minute).state
         val step = GuardEngine.reduce(expired, GuardEvent.ScreenOff(t0 + 6 * minute))
 
-        assertNull(step.state.session)
+        assertEquals(expired.session, step.state.session)
+        assertNull(step.state.completedSession)
         assertEquals(GuardEffect.None, step.effect)
     }
 
@@ -246,21 +247,38 @@ class GuardEngineTest {
     }
 
     @Test
-    fun `a session that runs out on screen-off shows expiry on next unlock`() {
-        val expired = deadline(started(), t0 + 6 * minute).state
-        val step = GuardEngine.reduce(expired, GuardEvent.ScreenOff(t0 + 6 * minute))
+    fun `a session that runs out while the screen is off shows expiry on next unlock`() {
+        val live = started()
+        val off = GuardEngine.reduce(live, GuardEvent.ScreenOff(t0 + 2 * minute)).state
 
-        assertNull(step.state.session)
-        val nextUnlock = unlocked(step.state, t0 + 7 * minute)
+        val nextUnlock = unlocked(off, t0 + 7 * minute)
         assertEquals(GuardEffect.ShowExpiry, nextUnlock.effect)
+        assertEquals(live.session, nextUnlock.state.session)
     }
 
     @Test
-    fun `deadline after screen-off ends an overrun session`() {
-        val live = started()
-        val step = GuardEngine.reduce(live, GuardEvent.ScreenOff(t0 + 6 * minute))
+    fun `every unlock while overrun after screen-off still shows expiry`() {
+        val expired = deadline(started(), t0 + 6 * minute).state
+        val off = GuardEngine.reduce(expired, GuardEvent.ScreenOff(t0 + 6 * minute)).state
+        val first = unlocked(off, t0 + 7 * minute)
+        val offAgain = GuardEngine.reduce(first.state, GuardEvent.ScreenOff(t0 + 8 * minute)).state
+        val second = unlocked(offAgain, t0 + 9 * minute)
 
-        assertNull(step.state.session)
+        assertEquals(GuardEffect.ShowExpiry, first.effect)
+        assertEquals(GuardEffect.ShowExpiry, second.effect)
+        assertEquals(expired.session, second.state.session)
+    }
+
+    @Test
+    fun `an overrun session can still be extended after screen-off and unlock`() {
+        val expired = deadline(started(), t0 + 6 * minute).state
+        val off = GuardEngine.reduce(expired, GuardEvent.ScreenOff(t0 + 6 * minute)).state
+        val shown = unlocked(off, t0 + 7 * minute).state
+
+        val step = GuardEngine.reduce(shown, GuardEvent.Extend(t0 + 7 * minute, minutes = 5, reason = "still writing the notes"))
+
+        // Overrun extensions count from now, not from the old end: t0+7min + 5min.
+        assertEquals(t0 + 12 * minute, step.state.session!!.endsAt)
     }
 
     @Test
