@@ -123,13 +123,8 @@ class DailyNoteRollover(
                     todayContent,
                 )
             }
-            val finalContent = vault.readNote(todayName)
-                ?: return@withLock RolloverSnapshot(
-                    RolloverResult.Failed("cannot read $todayName"),
-                    todayName,
-                    null,
-                )
-            RolloverSnapshot(RolloverResult.Carried(plan.carriedTasks.size, previousName), todayName, finalContent)
+            // Today's note has not been touched since the verify read above, so it is the snapshot.
+            RolloverSnapshot(RolloverResult.Carried(plan.carriedTasks.size, previousName), todayName, verify)
         }
     }
 }
