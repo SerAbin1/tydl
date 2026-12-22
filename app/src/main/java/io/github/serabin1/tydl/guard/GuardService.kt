@@ -554,7 +554,7 @@ class GuardService : Service() {
                 if (overlays.isShowing { it is OverlayScreen.Tasks }) {
                     showTasks(snapshot)
                 } else {
-                    reminderAlarms.sync(snapshot.fileName, snapshot.tasks)
+                    reminderAlarms.sync(snapshot.tasks)
                 }
             }
         }
@@ -563,7 +563,7 @@ class GuardService : Service() {
     private fun showTasks(snapshot: TodayTasksSnapshot) {
         // Every overlay draw resyncs reminders: bells come from the parsed tasks, and future
         // reminders are re-set as exact alarms. No file watcher or periodic checks.
-        reminderAlarms.sync(snapshot.fileName, snapshot.tasks)
+        reminderAlarms.sync(snapshot.tasks)
         val settings = settingsStore.load()
         val actions = PromptActions.build(
             tasks = snapshot.tasks,

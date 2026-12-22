@@ -28,8 +28,8 @@ class TaskReminderAlarms(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    /** Reconciles all future pending task reminders with the note the overlay just read. */
-    fun sync(noteName: String, tasks: List<Task>) {
+    /** Reconciles all future pending task reminders with the tasks the overlay just read. */
+    fun sync(tasks: List<Task>) {
         val desired = TaskReminders.syncPlan(tasks, LocalDateTime.now())
         val desiredKeys = desired.map { it.taskText }.toSet()
         val scheduled = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty().toSet()
@@ -39,12 +39,12 @@ class TaskReminderAlarms(context: Context) {
             TydlLog.i(LogTag.TASKS, "task reminder alarm cancelled: task changed or removed")
         }
         desired.forEach { spec ->
-            schedule(spec.taskText, noteName, spec.at)
+            schedule(spec.taskText, spec.at)
         }
     }
 
-    /** Schedules (or replaces) the exact alarm for one task in [noteName]. */
-    fun schedule(taskText: String, noteName: String, at: LocalDateTime): Boolean {
+    /** Schedules (or replaces) the exact alarm for one task. */
+    fun schedule(taskText: String, at: LocalDateTime): Boolean {
         if (!canScheduleExact()) {
             TydlLog.w(LogTag.TASKS, "exact-alarm permission missing; task reminder NOT scheduled")
             return false
@@ -54,7 +54,6 @@ class TaskReminderAlarms(context: Context) {
             appContext,
             REQUEST_CODE,
             reminderIntent(taskText).apply {
-                putExtra(TaskReminderReceiver.EXTRA_NOTE, noteName)
                 putExtra(TaskReminderReceiver.EXTRA_EXPECTED_AT, at.toString())
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

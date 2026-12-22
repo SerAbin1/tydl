@@ -7,9 +7,8 @@ import android.os.PowerManager
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.log.LogTag
-import io.github.serabin1.tydl.domain.obsidian.NoteGate
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
+import io.github.serabin1.tydl.domain.obsidian.TaskReminderDelivery
 import io.github.serabin1.tydl.domain.obsidian.TaskReminders
 import io.github.serabin1.tydl.log.TydlLog
 import java.time.LocalDateTime
@@ -17,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Fires at a task reminder's exact time. Before notifying it rereads the task from its daily note:
@@ -28,7 +26,6 @@ class TaskReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_TASK_REMINDER) return
         val taskText = intent.getStringExtra(EXTRA_TASK) ?: return
-        val noteName = intent.getStringExtra(EXTRA_NOTE) ?: return
         val expectedAt = intent.getStringExtra(EXTRA_EXPECTED_AT)
             ?.let { raw -> runCatching { LocalDateTime.parse(raw) }.getOrNull() }
             ?: return
@@ -41,7 +38,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                handle(appContext, taskText, noteName, expectedAt)
+                handle(appContext, taskText, expectedAt)
             } catch (e: Exception) {
                 TydlLog.w(LogTag.ERROR, "task reminder alarm failed", e)
             } finally {
@@ -54,7 +51,6 @@ class TaskReminderReceiver : BroadcastReceiver() {
     private suspend fun handle(
         context: Context,
         taskText: String,
-        noteName: String,
         expectedAt: LocalDateTime,
     ) {
         val alarms = TaskReminderAlarms(context)
@@ -65,38 +61,37 @@ class TaskReminderReceiver : BroadcastReceiver() {
             return
         }
         val vault = ObsidianVault(context)
-        val content = NoteGate.mutex.withLock { vault.readNote(noteName) }
-        if (content == null) {
-            alarms.cancel(taskText)
-            TydlLog.i(LogTag.TASKS, "task reminder skipped: note missing")
-            return
-        }
-        val note = ObsidianNotes.parse(content, noteName)
-        val tasks = note.routineTasks + note.carryOverTasks
-        when (val decision = TaskReminders.decide(
-            tasks = tasks,
+        when (val resolution = TaskReminderDelivery.resolve(
+            vault = vault,
+            now = LocalDateTime.now(),
             taskText = taskText,
             expectedAt = expectedAt,
-            now = LocalDateTime.now(),
         )) {
-            is TaskReminders.Decision.Notify -> {
-                GuardNotifications.taskReminder(
-                    context,
-                    taskText = taskText,
-                    text = TaskDisplay.display(decision.task),
-                )
-                alarms.markDelivered(taskText)
-                TydlLog.i(LogTag.TASKS, "task reminder fired")
-            }
-
-            is TaskReminders.Decision.Reschedule -> {
-                alarms.schedule(taskText, noteName, decision.at)
-                TydlLog.i(LogTag.TASKS, "task reminder rescheduled to a later time")
-            }
-
-            is TaskReminders.Decision.Skip -> {
+            is TaskReminderDelivery.Resolution.MissingNote -> {
                 alarms.cancel(taskText)
-                TydlLog.i(LogTag.TASKS, "task reminder skipped: ${decision.reason}")
+                TydlLog.i(LogTag.TASKS, "task reminder skipped: today note unavailable")
+            }
+
+            is TaskReminderDelivery.Resolution.Decided -> when (val decision = resolution.decision) {
+                is TaskReminders.Decision.Notify -> {
+                    GuardNotifications.taskReminder(
+                        context,
+                        taskText = taskText,
+                        text = TaskDisplay.display(decision.task),
+                    )
+                    alarms.markDelivered(taskText)
+                    TydlLog.i(LogTag.TASKS, "task reminder fired")
+                }
+
+                is TaskReminders.Decision.Reschedule -> {
+                    alarms.schedule(taskText, decision.at)
+                    TydlLog.i(LogTag.TASKS, "task reminder rescheduled to a later time")
+                }
+
+                is TaskReminders.Decision.Skip -> {
+                    alarms.cancel(taskText)
+                    TydlLog.i(LogTag.TASKS, "task reminder skipped: ${decision.reason}")
+                }
             }
         }
     }
@@ -104,7 +99,6 @@ class TaskReminderReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_TASK_REMINDER = "io.github.serabin1.tydl.action.TASK_REMINDER"
         const val EXTRA_TASK = "task"
-        const val EXTRA_NOTE = "note"
         const val EXTRA_EXPECTED_AT = "expected_at"
         private const val WAKE_LOCK_TIMEOUT_MS = 10_000L
     }
