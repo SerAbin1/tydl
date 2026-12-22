@@ -8,8 +8,12 @@ data class Task(
     val text: String,
     val checked: Boolean,
     val indent: Int = 0,
+    val reminder: java.time.LocalDateTime? = null,
 ) {
-    fun line(checked: Boolean): String = " ".repeat(indent) + "- [${if (checked) "x" else " "}] $text"
+    fun line(checked: Boolean): String {
+        val base = " ".repeat(indent) + "- [${if (checked) "x" else " "}] $text"
+        return reminder?.let { "$base ${TaskReminders.format(it)}" } ?: base
+    }
 }
 
 /**

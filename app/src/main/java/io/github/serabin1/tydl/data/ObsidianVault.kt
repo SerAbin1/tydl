@@ -159,6 +159,15 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         return writeToday(updated)
     }
 
+    /** Writes or removes the inline reminder token on a pending task line in today's note. */
+    fun setTaskReminder(taskText: String, reminder: LocalDateTime?): Boolean {
+        if (!isConfigured()) return false
+        val content = readToday() ?: return false
+        val updated = NoteMutations.withTaskReminder(content, taskText, reminder)
+        if (updated == content) return false
+        return writeToday(updated)
+    }
+
     /** Adds a task to today's BACKLOG slot, e.g. a reason marked as a task in R&T. */
     fun addTask(text: String): Boolean {
         if (!isConfigured()) return false

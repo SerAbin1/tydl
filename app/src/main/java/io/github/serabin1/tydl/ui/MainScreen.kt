@@ -63,6 +63,7 @@ fun MainScreen(
     overlayGranted: Boolean,
     notificationsGranted: Boolean,
     deviceAdminGranted: Boolean,
+    exactAlarmGranted: Boolean = true,
     statsHistory: List<DailyStats>,
     daysWindow: Int,
     statsEnabled: Boolean,
@@ -80,6 +81,7 @@ fun MainScreen(
     onAllowOverlay: () -> Unit,
     onAllowNotifications: () -> Unit,
     onAllowDeviceAdmin: () -> Unit,
+    onAllowExactAlarm: () -> Unit = {},
     onEndEarly: () -> Unit,
     onOpenSettings: () -> Unit,
     onDaysWindowChange: (Int) -> Unit,
@@ -248,7 +250,7 @@ fun MainScreen(
             onResume = onResume,
         )
 
-        if (!overlayGranted || !notificationsGranted || !deviceAdminGranted) {
+        if (!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted) {
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "SETUP",
@@ -281,6 +283,15 @@ fun MainScreen(
                     body = "Required for \"I'm done\" to lock your screen. Without it, Tydl can end the session but cannot turn the screen off.",
                     action = "Allow",
                     onClick = onAllowDeviceAdmin,
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            if (!exactAlarmGranted) {
+                SetupCard(
+                    title = "Exact alarms",
+                    body = "Needed so task reminders and the session-end sound fire at the exact time, even when the phone is idle.",
+                    action = "Allow",
+                    onClick = onAllowExactAlarm,
                 )
             }
         }

@@ -37,6 +37,7 @@ import io.github.serabin1.tydl.domain.obsidian.NoteMutations
 import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.obsidian.TodayTasks
+import io.github.serabin1.tydl.domain.obsidian.TodayTasksSnapshot
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
 import io.github.serabin1.tydl.domain.log.LogTag
@@ -57,6 +58,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDateTime
 
 private const val UNLOCK_DEBOUNCE_MS = 1_500L
 private const val KEYGUARD_RETRY_MS = 600L
@@ -101,6 +103,9 @@ class GuardService : Service() {
 
     /** Task read behind the unlock prompt; also waits for the rollover started at unlock. */
     private lateinit var todayTasks: TodayTasks
+
+    /** Exact alarms for inline `(@DD-MM-YYYY HH:mm)` task reminders. */
+    private lateinit var reminderAlarms: TaskReminderAlarms
 
     // Sleep tracking state: candidate screen-off time and the last wake day sleep was recorded
     // for, persisted so a service recreation or process death does not lose the night's sleep.
@@ -159,6 +164,7 @@ class GuardService : Service() {
         vault = ObsidianVault(this)
         rollover = DailyNoteRollover(vault)
         todayTasks = TodayTasks(vault)
+        reminderAlarms = TaskReminderAlarms(this)
         reminders = Reminders(this, dailyStatsStore, { settingsStore.load() }, { now() })
         noteWriter = NoteWriter(vault, scope, dailyStatsStore, { settingsStore.load() }, { now() })
         state = store.load()
@@ -473,27 +479,27 @@ class GuardService : Service() {
     private fun showReasonTime() {
         whenUnlocked("prompt") {
             scope.launch(Dispatchers.IO) {
-                val tasks = readTodayPendingTasks()
+                val snapshot = readTodayPendingTasks()
                 withContext(Dispatchers.Main) {
                     if (!Settings.canDrawOverlays(this@GuardService)) {
                         TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping reason prompt")
                     } else {
-                        showTasks(tasks)
+                        showTasks(snapshot)
                     }
                 }
             }
         }
     }
 
-    /** Reads today's note and returns its unchecked tasks, or empty when there is no note. */
-    private suspend fun readTodayPendingTasks(): List<Task> {
+    /** Reads today's note and returns its snapshot, with the tasks parsed (including reminders). */
+    private suspend fun readTodayPendingTasks(): TodayTasksSnapshot {
         val snapshot = todayTasks.pendingTasks()
         if (snapshot.content == null) {
             TydlLog.i(LogTag.TASKS, "no today note")
-            return emptyList()
+        } else {
+            TydlLog.i(LogTag.TASKS, "${snapshot.tasks.size} tasks from ${snapshot.fileName}")
         }
-        TydlLog.i(LogTag.TASKS, "${snapshot.tasks.size} tasks from ${snapshot.fileName}")
-        return snapshot.tasks
+        return snapshot
     }
 
     /**
@@ -528,19 +534,39 @@ class GuardService : Service() {
         scope.launch(Dispatchers.IO) {
             val added = noteWriter.addTask(text)
             TydlLog.i(LogTag.TASKS, "task added=$added")
-            val tasks = readTodayPendingTasks()
+            val snapshot = readTodayPendingTasks()
             withContext(Dispatchers.Main) {
                 if (overlays.isShowing { it is OverlayScreen.Tasks }) {
-                    showTasks(tasks)
+                    showTasks(snapshot)
                 }
             }
         }
     }
 
-    private fun showTasks(tasks: List<Task>) {
+    /** Writes/removes a reminder, then redraws the prompt so bells and alarms resync. */
+    private fun setTaskReminderFromPrompt(task: Task, at: LocalDateTime?) {
+        scope.launch(Dispatchers.IO) {
+            val saved = noteWriter.setTaskReminder(task.text, at)
+            TydlLog.i(LogTag.TASKS, "task reminder ${if (at != null) "set" else "removed"} saved=$saved")
+            if (saved && at == null) reminderAlarms.cancel(task.text)
+            val snapshot = readTodayPendingTasks()
+            withContext(Dispatchers.Main) {
+                if (overlays.isShowing { it is OverlayScreen.Tasks }) {
+                    showTasks(snapshot)
+                } else {
+                    reminderAlarms.sync(snapshot.fileName, snapshot.tasks)
+                }
+            }
+        }
+    }
+
+    private fun showTasks(snapshot: TodayTasksSnapshot) {
+        // Every overlay draw resyncs reminders: bells come from the parsed tasks, and future
+        // reminders are re-set as exact alarms. No file watcher or periodic checks.
+        reminderAlarms.sync(snapshot.fileName, snapshot.tasks)
         val settings = settingsStore.load()
         val actions = PromptActions.build(
-            tasks = tasks,
+            tasks = snapshot.tasks,
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
@@ -579,6 +605,8 @@ class GuardService : Service() {
                 minReasonWords = screen.minReasonWords,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
+                onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
+                onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
                 onLazy = { minutes, reason ->
                     overlays.dismissIf { it is OverlayScreen.Tasks }
                     GuardActions.startSession(
@@ -645,7 +673,11 @@ class GuardService : Service() {
     }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
-    fun completeTask() = noteWriter.completeTask(state.selectedTask?.raw)
+    fun completeTask() {
+        val raw = state.selectedTask?.raw
+        if (raw != null) reminderAlarms.cancel(raw)
+        noteWriter.completeTask(raw)
+    }
 
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
     fun appendReflection(reflection: String) = noteWriter.appendReflection(reflection)

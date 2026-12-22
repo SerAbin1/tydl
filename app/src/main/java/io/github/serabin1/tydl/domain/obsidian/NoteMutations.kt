@@ -101,6 +101,19 @@ fun withTaskChecked(content: String, taskText: String): String {
     return lines.joinToString("\n")
 }
 
+/** Replace or remove the reminder token on a pending task's line, in place. */
+fun withTaskReminder(content: String, taskText: String, reminder: java.time.LocalDateTime?): String {
+    val lines = content.split("\n").toMutableList()
+    val index = lines.indexOfFirst { line ->
+        val task = line.toTask() ?: return@indexOfFirst false
+        task.text == taskText && !task.checked
+    }
+    if (index < 0) return content
+    val task = lines[index].toTask()!!
+    lines[index] = task.copy(reminder = reminder).line(checked = task.checked)
+    return lines.joinToString("\n")
+}
+
 /** Remove a task line (the one that was carried over) from a note. */
 fun withTaskRemoved(content: String, taskText: String): String {
     val lines = content.split("\n").toMutableList()

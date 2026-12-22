@@ -90,6 +90,14 @@
                 <action android:name="io.github.serabin1.tydl.action.SESSION_END_ALARM" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".guard.TaskReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="io.github.serabin1.tydl.action.TASK_REMINDER" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -32,6 +32,10 @@ class NoteWriter(
     /** Adds a task to today's backlog note, serialized with the other note writes. */
     suspend fun addTask(text: String): Boolean = lock.withLock { vault.addTask(text) }
 
+    /** Sets or removes a task reminder in today's note, serialized with the other note writes. */
+    suspend fun setTaskReminder(taskText: String, reminder: java.time.LocalDateTime?): Boolean =
+        lock.withLock { vault.setTaskReminder(taskText, reminder) }
+
     /** Checks the picked task off in today's note when the user confirms the session is done. */
     fun completeTask(taskText: String?) {
         val task = taskText ?: return

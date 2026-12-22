@@ -29,10 +29,12 @@ internal fun withReflectionBullets(content: String, newBullets: List<String>): S
 
 internal fun String.toTask(): Task? =
     taskRegex.matchEntire(trim())?.let { match ->
+        val parsed = TaskReminders.split(match.groupValues[2].trim())
         Task(
-            text = match.groupValues[2].trim(),
+            text = parsed.text,
             checked = match.groupValues[1].equals("x", ignoreCase = true),
             indent = this.takeWhile { it.isWhitespace() }.length,
+            reminder = parsed.reminder,
         )
     }
 

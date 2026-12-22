@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.StatusBarManager
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private var overlayGranted by mutableStateOf(false)
     private var notificationsGranted by mutableStateOf(false)
     private var deviceAdminGranted by mutableStateOf(false)
+    private var exactAlarmGranted by mutableStateOf(true)
     private var batteryExempt by mutableStateOf(false)
     private var fallback by mutableStateOf<String?>(null)
     private var earlyEnd by mutableStateOf(false)
@@ -364,6 +366,7 @@ class MainActivity : ComponentActivity() {
             overlayGranted = overlayGranted,
             notificationsGranted = notificationsGranted,
             deviceAdminGranted = deviceAdminGranted,
+            exactAlarmGranted = exactAlarmGranted,
             statsHistory = history,
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
@@ -392,6 +395,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onAllowDeviceAdmin = ::openDeviceAdminSettings,
+            onAllowExactAlarm = ::requestExactAlarmPermission,
             onEndEarly = { earlyEnd = true },
             onOpenSettings = { showSettings = true },
             onDaysWindowChange = { daysWindow = it },
@@ -415,6 +419,8 @@ class MainActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
         deviceAdminGranted = LockAdminReceiver.isActive(this)
+        exactAlarmGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         batteryExempt = getSystemService(PowerManager::class.java)
             .isIgnoringBatteryOptimizations(packageName)
         statsRefresh++

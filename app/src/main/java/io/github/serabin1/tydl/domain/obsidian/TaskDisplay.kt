@@ -7,7 +7,7 @@ package io.github.serabin1.tydl.domain.obsidian
 object TaskDisplay {
 
 fun display(task: Task): String {
-    var text = task.text
+    var text = TaskReminders.withoutReminder(task.text)
 
     // Process all wikilinks [[...]]: alias takes precedence over heading, target→heading format
     var pos = 0

@@ -116,6 +116,13 @@ object GuardNotifications {
             .notify(ID_REMINDER, alert(context, title, text, MainActivity::class.java, EXTRA_SHOW_REMINDER))
     }
 
+    /** An exact-time task reminder; one notification ID per task so two do not overwrite each other. */
+    fun taskReminder(context: Context, taskText: String, text: String) {
+        val id = 1_000 + (taskText.hashCode() and 0x0FFF_FFFF)
+        context.getSystemService(NotificationManager::class.java)
+            .notify(id, alert(context, "Reminder", text, MainActivity::class.java, EXTRA_SHOW_REMINDER))
+    }
+
     private fun clock(context: Context, at: Long): String =
         DateFormat.getTimeFormat(context).format(at)
 
