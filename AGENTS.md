@@ -1,6 +1,6 @@
 - Engineering daybook: `/home/sonu007/Documents/Obsidian/Software_Development/Projects/Tydl.md` is my read-only project notebook, ordered newest-first; consult it only when explicitly requested; never write to it. 
 - No emulators; I'll connect and run on real android phone
-- Changes: Explain the proposed approach (prose and a callgraph of functions) and wait for approval before editing files.
-- TDD; functional core, imperative shell. Commit the failing test first, inform and wait for user review, then the fix, with the test unchanged between commits.
+- Changes: Explain the proposed approach (prose and a callgraph of functions) and wait for approval before implementing non-trivial changes.
+- TDD; functional core, imperative shell. Commit the failing test first, inform and wait for user review, then the fix, with the test unchanged between commits. For business rules.
 - backward compatibility is not required 
 - Don't clear gradle or other cache without my permission for any reason

@@ -442,7 +442,7 @@ class GuardService : Service() {
         }
         val nonTaskSession = state.session?.isBreakSession == true
         if (event is GuardEvent.Start && nonTaskSession && settings.quotesEnabled) {
-            if (kotlin.random.Random.nextFloat() < 0.7f) {
+            if (kotlin.random.Random.nextFloat() < 0.5f) {
                 quoteStore.load().randomOrNull()?.let { q ->
                     GuardNotifications.reminder(this, title = "Quote", text = q)
                 }
