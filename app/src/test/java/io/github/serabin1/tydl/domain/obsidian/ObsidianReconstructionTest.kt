@@ -47,7 +47,7 @@ class ObsidianReconstructionTest {
         assertEquals(65, stats.extensionsMinutes) // 30m + 15m + 15m + 5m nested bullets
         // Non-break: 32 + 21 + 27 + 11. Break: 32 + 93 + 60 + 33 + 31 + 19 + 32.
         assertEquals(91, stats.focusMinutes)
-        assertEquals(300, stats.lazySessionMinutes)
+        assertEquals(300, stats.leisureSessionMinutes)
         // start or end hour counts, non-break sessions only
         assertEquals(mapOf(15 to 1, 16 to 1, 19 to 1, 20 to 2, 21 to 1), stats.taskCheckOffsBySessionHour)
     }
@@ -258,12 +258,12 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(15, stats.focusMinutes)
-        assertEquals(30, stats.lazySessionMinutes)
+        assertEquals(30, stats.leisureSessionMinutes)
         assertEquals(2, stats.allSessionsCompleted)
     }
 
     @Test
-    fun `mixed day splits focusMinutes and lazySessionMinutes`() {
+    fun `mixed day splits focusMinutes and leisureSessionMinutes`() {
         val content = """
             
             - [x] Study Rust
@@ -283,7 +283,7 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(50, stats.focusMinutes)
-        assertEquals(60, stats.lazySessionMinutes)
+        assertEquals(60, stats.leisureSessionMinutes)
         assertEquals(4, stats.allSessionsCompleted)
     }
 
@@ -306,13 +306,13 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(0, stats.focusMinutes)
-        assertEquals(75, stats.lazySessionMinutes) // 45 + 30 across midnight wrap
+        assertEquals(75, stats.leisureSessionMinutes) // 45 + 30 across midnight wrap
         assertEquals(2, stats.allSessionsCompleted)
         assertTrue(stats.taskCheckOffsBySessionHour.isEmpty())
     }
 
     @Test
-    fun `task-only day has zero lazySessionMinutes`() {
+    fun `task-only day has zero leisureSessionMinutes`() {
         val content = """
             
             - [x] Study Rust
@@ -329,13 +329,13 @@ class ObsidianReconstructionTest {
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(30, stats.focusMinutes)
-        assertEquals(0, stats.lazySessionMinutes)
-        assertEquals(0, stats.lazyEarnedPoints)
+        assertEquals(0, stats.leisureSessionMinutes)
+        assertEquals(0, stats.leisureEarnedPoints)
         assertEquals(1, stats.allSessionsCompleted)
     }
 
     @Test
-    fun `lazy rate marker after the done reflection derives earned minutes from session duration`() {
+    fun `leisure rate marker after the done reflection derives earned minutes from session duration`() {
         val content = listOf(
             "",
             "- [x] Study Rust",
@@ -348,14 +348,14 @@ class ObsidianReconstructionTest {
             "",
             "- 08:30 to 09:15 → Study Rust",
             "\t- Finished the parser implementation.",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(45, stats.focusMinutes)
-        assertEquals(45 * 27, stats.lazyEarnedPoints)
-        assertEquals(12, stats.lazyEarnedMinutes)
+        assertEquals(45 * 27, stats.leisureEarnedPoints)
+        assertEquals(12, stats.leisureEarnedMinutes)
         assertEquals(0, stats.extensionsCount)
         assertEquals(1, stats.allSessionsCompleted)
     }
@@ -375,16 +375,16 @@ class ObsidianReconstructionTest {
             "",
             "- 09:00 to 09:03 → Task A",
             "\t- 3m → extension",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
             "- 09:10 to 09:17 → Task B",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(10, stats.focusMinutes)
-        assertEquals(270, stats.lazyEarnedPoints) // per-session flooring would lose one point-minute
-        assertEquals(2, stats.lazyEarnedMinutes)
+        assertEquals(270, stats.leisureEarnedPoints) // per-session flooring would lose one point-minute
+        assertEquals(2, stats.leisureEarnedMinutes)
         assertEquals(1, stats.extensionsCount)
         assertEquals(3, stats.extensionsMinutes)
     }
@@ -402,20 +402,20 @@ class ObsidianReconstructionTest {
             "---",
             "",
             "- 09:00 to 09:10 → Task A",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
             "- 10:00 to 10:10 → Task B",
-            "\t- tydl-lazy-rate: 50%",
+            "\t- tydl-leisure-rate: 50%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(20, stats.focusMinutes)
-        assertEquals(10 * 27 + 10 * 50, stats.lazyEarnedPoints)
-        assertEquals(7, stats.lazyEarnedMinutes)
+        assertEquals(10 * 27 + 10 * 50, stats.leisureEarnedPoints)
+        assertEquals(7, stats.leisureEarnedMinutes)
     }
 
     @Test
-    fun `a break session marker is ignored and its duration stays lazy spend`() {
+    fun `a break session marker is ignored and its duration stays leisure spend`() {
         val content = listOf(
             "",
             "- [ ] Task A",
@@ -427,14 +427,14 @@ class ObsidianReconstructionTest {
             "---",
             "",
             "- 09:00 to 09:30 → Break: Rest",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(0, stats.focusMinutes)
-        assertEquals(0, stats.lazyEarnedPoints)
-        assertEquals(30, stats.lazySessionMinutes)
+        assertEquals(0, stats.leisureEarnedPoints)
+        assertEquals(30, stats.leisureSessionMinutes)
     }
 
     @Test
@@ -450,13 +450,13 @@ class ObsidianReconstructionTest {
             "---",
             "",
             "- 09:00 → Task A",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
         assertEquals(0, stats.focusMinutes)
-        assertEquals(0, stats.lazyEarnedPoints)
+        assertEquals(0, stats.leisureEarnedPoints)
         assertEquals(0, stats.allSessionsCompleted)
     }
 
@@ -474,7 +474,7 @@ class ObsidianReconstructionTest {
             "",
             "- 09:00 to 09:30 → Study Rust",
             "\t- 10m → more time",
-            "\t- tydl-lazy-rate: 27%",
+            "\t- tydl-leisure-rate: 27%",
         ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
@@ -482,6 +482,6 @@ class ObsidianReconstructionTest {
         assertEquals(1, stats.extensionsCount)
         assertEquals(10, stats.extensionsMinutes)
         assertEquals(30, stats.focusMinutes)
-        assertEquals(30 * 27, stats.lazyEarnedPoints)
+        assertEquals(30 * 27, stats.leisureEarnedPoints)
     }
 }

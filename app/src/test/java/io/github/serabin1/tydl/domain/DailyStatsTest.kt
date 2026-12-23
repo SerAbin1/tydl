@@ -14,9 +14,9 @@ class DailyStatsTest {
         assertEquals(0, stats.checkedTasks)
         assertEquals(0, stats.allSessions)
         assertEquals(0, stats.focusMinutes)
-        assertEquals(0, stats.lazySessionMinutes)
-        assertEquals(0, stats.lazyEarnedPoints)
-        assertEquals(0, stats.lazyEarnedMinutes)
+        assertEquals(0, stats.leisureSessionMinutes)
+        assertEquals(0, stats.leisureEarnedPoints)
+        assertEquals(0, stats.leisureEarnedMinutes)
         assertEquals(0, stats.extensionsCount)
         assertEquals(0, stats.extensionsMinutes)
         assertEquals(0, stats.unlocks)
@@ -32,19 +32,19 @@ class DailyStatsTest {
 
         assertEquals(2, stats.allSessions)
         assertEquals(15, stats.focusMinutes)
-        assertEquals(0, stats.lazyEarnedPoints)
+        assertEquals(0, stats.leisureEarnedPoints)
     }
 
     @Test
-    fun `withSessionStarted with a rate also credits lazy points`() {
+    fun `withSessionStarted with a rate also credits leisure points`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(45, lazyRatePercent = 27)
-            .withSessionStarted(10, lazyRatePercent = 50)
+            .withSessionStarted(45, leisureRatePercent = 27)
+            .withSessionStarted(10, leisureRatePercent = 50)
 
         assertEquals(2, stats.allSessions)
         assertEquals(55, stats.focusMinutes)
-        assertEquals(45 * 27 + 10 * 50, stats.lazyEarnedPoints)
-        assertEquals(17, stats.lazyEarnedMinutes)
+        assertEquals(45 * 27 + 10 * 50, stats.leisureEarnedPoints)
+        assertEquals(17, stats.leisureEarnedMinutes)
     }
 
     @Test

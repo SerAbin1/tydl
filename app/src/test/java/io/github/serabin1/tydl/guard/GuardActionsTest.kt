@@ -10,12 +10,12 @@ import org.junit.Test
 class GuardActionsTest {
 
     @Test
-    fun `a typed reason has no picked task and is a lazy Break session`() {
+    fun `a typed reason has no picked task and is a leisure Break session`() {
         val fields = resolveSessionStartFields(taskText = null, taskDisplay = null)
 
         assertNull(fields.task)
         assertNull(fields.taskDisplay)
-        assertEquals(false, fields.lazyExempt)
+        assertEquals(false, fields.leisureExempt)
     }
 
     @Test
@@ -36,145 +36,145 @@ class GuardActionsTest {
     }
 
     @Test
-    fun `lockIn and lazyExempt pass through independently`() {
+    fun `lockIn and leisureExempt pass through independently`() {
         val exempt = resolveSessionStartFields(
             taskText = null,
             taskDisplay = null,
             lockIn = true,
-            lazyExempt = true,
+            leisureExempt = true,
         )
         assertEquals(true, exempt.lockIn)
-        assertEquals(true, exempt.lazyExempt)
+        assertEquals(true, exempt.leisureExempt)
 
         val ordinary = resolveSessionStartFields(
             taskText = "Write the design doc",
             taskDisplay = null,
             lockIn = false,
-            lazyExempt = false,
+            leisureExempt = false,
         )
         assertEquals(false, ordinary.lockIn)
-        assertEquals(false, ordinary.lazyExempt)
+        assertEquals(false, ordinary.leisureExempt)
     }
 
     @Test
-    fun `the lazy exemption uses the frozen wire key`() {
-        assertEquals("lazy_exempt", GuardActions.EXTRA_LAZY_EXEMPT)
+    fun `the leisure exemption uses the frozen wire key`() {
+        assertEquals("leisure_exempt", GuardActions.EXTRA_LEISURE_EXEMPT)
     }
 
     private val defaultSettings = TydlSettings.defaults()
 
     @Test
-    fun `a task session is never gated by lazy time`() {
-        val check = checkLazyStart(
+    fun `a task session is never gated by leisure time`() {
+        val check = checkLeisureStart(
             taskText = "Write the design doc",
             requestedMinutes = 15,
             settings = defaultSettings,
             carriedOverMinutes = 0,
             earnedMinutes = 0,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertTrue(check.allowed)
     }
 
     @Test
-    fun `a lazy session within remaining lazy time is allowed`() {
-        val check = checkLazyStart(
+    fun `a leisure session within remaining leisure time is allowed`() {
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 5,
             settings = defaultSettings,
             carriedOverMinutes = 0,
             earnedMinutes = 27,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertTrue(check.allowed)
-        // 100 productive * 27% = 27 lazy minutes earned, 0 spent => 27 remaining
+        // 100 productive * 27% = 27 leisure minutes earned, 0 spent => 27 remaining
         assertEquals(27, check.remainingMinutes)
     }
 
     @Test
-    fun `a lazy session exceeding remaining lazy time is refused`() {
-        val check = checkLazyStart(
+    fun `a leisure session exceeding remaining leisure time is refused`() {
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 30,
             settings = defaultSettings,
             carriedOverMinutes = 0,
             earnedMinutes = 27,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertFalse(check.allowed)
         assertEquals(27, check.remainingMinutes)
     }
 
     @Test
-    fun `a lazy session with no remaining lazy time is refused`() {
-        val check = checkLazyStart(
+    fun `a leisure session with no remaining leisure time is refused`() {
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 1,
             settings = defaultSettings,
             carriedOverMinutes = 0,
             earnedMinutes = 0,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertFalse(check.allowed)
         assertEquals(0, check.remainingMinutes)
     }
 
     @Test
-    fun `a lazy-exempt taskless session is never gated`() {
-        val check = checkLazyStart(
+    fun `a leisure-exempt taskless session is never gated`() {
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 60,
             settings = defaultSettings,
             carriedOverMinutes = 0,
             earnedMinutes = 0,
-            lazySessionMinutes = 0,
-            lazyExempt = true,
+            leisureSessionMinutes = 0,
+            leisureExempt = true,
         )
         assertTrue(check.allowed)
     }
 
     @Test
-    fun `changing the rate setting does not re-rate already earned lazy minutes`() {
-        val check = checkLazyStart(
+    fun `changing the rate setting does not re-rate already earned leisure minutes`() {
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 27,
-            settings = defaultSettings.copy(lazyTimeRatioPercent = 50),
+            settings = defaultSettings.copy(leisureTimeRatioPercent = 50),
             carriedOverMinutes = 0,
             earnedMinutes = 27,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertTrue(check.allowed)
         assertEquals(27, check.remainingMinutes)
 
-        val tooLong = checkLazyStart(
+        val tooLong = checkLeisureStart(
             taskText = null,
             requestedMinutes = 28,
-            settings = defaultSettings.copy(lazyTimeRatioPercent = 50),
+            settings = defaultSettings.copy(leisureTimeRatioPercent = 50),
             carriedOverMinutes = 0,
             earnedMinutes = 27,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertFalse(tooLong.allowed)
         assertEquals(27, tooLong.remainingMinutes)
     }
 
     @Test
-    fun `lazy time disabled means no gating`() {
-        val settings = defaultSettings.copy(lazyTimeEnabled = false)
-        val check = checkLazyStart(
+    fun `leisure time disabled means no gating`() {
+        val settings = defaultSettings.copy(leisureTimeEnabled = false)
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 60,
             settings = settings,
             carriedOverMinutes = 0,
             earnedMinutes = 0,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertTrue(check.allowed)
     }
@@ -182,14 +182,14 @@ class GuardActionsTest {
     @Test
     fun `daily stats disabled means no gating`() {
         val settings = defaultSettings.copy(dailyStatsEnabled = false)
-        val check = checkLazyStart(
+        val check = checkLeisureStart(
             taskText = null,
             requestedMinutes = 60,
             settings = settings,
             carriedOverMinutes = 0,
             earnedMinutes = 0,
-            lazySessionMinutes = 0,
-            lazyExempt = false,
+            leisureSessionMinutes = 0,
+            leisureExempt = false,
         )
         assertTrue(check.allowed)
     }

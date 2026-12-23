@@ -81,10 +81,10 @@ class GuardEngineTest {
     fun `starting a session snapshots the earn rate passed by the shell`() {
         val step = GuardEngine.reduce(
             GuardState(),
-            GuardEvent.Start("Email", 5, t0, lazyRatePercent = 50),
+            GuardEvent.Start("Email", 5, t0, leisureRatePercent = 50),
         )
 
-        assertEquals(50, step.state.session!!.lazyRatePercent)
+        assertEquals(50, step.state.session!!.leisureRatePercent)
     }
 
     @Test

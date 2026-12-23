@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
  * keeps Add disabled. State resets on every open.
  *
  * Rendered as a dialog-shaped card inside the prompt's own window rather than an `AlertDialog`
- * for the same reason as [LazyTimeEntry]: the prompt lives in a `TYPE_APPLICATION_OVERLAY`
+ * for the same reason as [LeisureTimeEntry]: the prompt lives in a `TYPE_APPLICATION_OVERLAY`
  * service window, where a platform dialog window cannot attach.
  */
 @Composable

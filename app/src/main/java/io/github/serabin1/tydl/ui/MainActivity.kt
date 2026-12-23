@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.GuardState
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
@@ -254,18 +254,18 @@ class MainActivity : ComponentActivity() {
                             // one persists a future end and falls through to MainContent.
                             session != null && session.isOverrun(nowMs) -> {
                                 val today = dailyStatsStore.loadToday()
-                                val lazyAvailable = if (
-                                    session.isBreakSession && obsidianSettings.lazyTimeEnabled &&
+                                val leisureAvailable = if (
+                                    session.isBreakSession && obsidianSettings.leisureTimeEnabled &&
                                     obsidianSettings.dailyStatsEnabled
                                 ) {
-                                    val carried = dailyStatsStore.lazyCarryInto(today.date)
-                                    val lazyTime = LazyTime.lazyTime(
+                                    val carried = dailyStatsStore.leisureCarryInto(today.date)
+                                    val leisureTime = LeisureTime.leisureTime(
                                         carriedOverMinutes = carried,
-                                        earnedMinutes = today.lazyEarnedMinutes,
-                                        lazySessionMinutes = today.lazySessionMinutes,
+                                        earnedMinutes = today.leisureEarnedMinutes,
+                                        leisureSessionMinutes = today.leisureSessionMinutes,
                                     )
                                     val elapsedMinutes = session.elapsedMinutes(nowMs)
-                                    (lazyTime - elapsedMinutes).coerceAtLeast(0)
+                                    (leisureTime - elapsedMinutes).coerceAtLeast(0)
                                 } else {
                                     null
                                 }
@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
                                 session = session,
                                 now = nowMs,
                                 task = guardState.selectedTask?.raw,
-                                lazyExtensionAvailableMinutes = lazyAvailable,
+                                leisureExtensionAvailableMinutes = leisureAvailable,
                                 onTaskFinished = {
                                     if (guardState.selectedTask == null) return@ExpiryScreen
                                     GuardActions.completeTask(this)
@@ -351,9 +351,9 @@ class MainActivity : ComponentActivity() {
     private fun MainContent() {
         var daysWindow by remember { mutableIntStateOf(7) }
         val todayKey = TydlDay.key(System.currentTimeMillis(), obsidianSettings.rolloverHour)
-        val (history, lazyCarriedOverMinutes) = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
+        val (history, leisureCarriedOverMinutes) = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
             val h = dailyStatsStore.loadRecent(daysWindow)
-            val carried = dailyStatsStore.lazyCarryInto(todayKey)
+            val carried = dailyStatsStore.leisureCarryInto(todayKey)
             h to carried
         }
         MainScreen(
@@ -367,8 +367,8 @@ class MainActivity : ComponentActivity() {
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
-            lazyTimeEnabled = obsidianSettings.lazyTimeEnabled,
-            lazyCarriedOverMinutes = lazyCarriedOverMinutes,
+            leisureTimeEnabled = obsidianSettings.leisureTimeEnabled,
+            leisureCarriedOverMinutes = leisureCarriedOverMinutes,
             minReasonWords = obsidianSettings.minReasonWords,
             doneTextRequired = obsidianSettings.doneTextRequired,
             maxExtensions = obsidianSettings.maxExtensions,

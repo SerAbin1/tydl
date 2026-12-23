@@ -68,8 +68,8 @@ fun MainScreen(
     daysWindow: Int,
     statsEnabled: Boolean,
     habitGraphEnabled: Boolean,
-    lazyTimeEnabled: Boolean,
-    lazyCarriedOverMinutes: Int = 0,
+    leisureTimeEnabled: Boolean,
+    leisureCarriedOverMinutes: Int = 0,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     doneTextRequired: Boolean = true,
     maxExtensions: Int = io.github.serabin1.tydl.domain.Session.MAX_EXTENSIONS,
@@ -169,8 +169,8 @@ fun MainScreen(
                 history = statsHistory,
                 daysWindow = daysWindow,
                 onDaysWindowChange = onDaysWindowChange,
-                lazyTimeEnabled = lazyTimeEnabled,
-                lazyCarriedOverMinutes = lazyCarriedOverMinutes,
+                leisureTimeEnabled = leisureTimeEnabled,
+                leisureCarriedOverMinutes = leisureCarriedOverMinutes,
             )
         } else {
             Surface(

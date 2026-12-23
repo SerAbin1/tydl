@@ -25,21 +25,21 @@ class SessionTest {
     }
 
     @Test
-    fun `start captures the lazy rate the session started with`() {
+    fun `start captures the leisure rate the session started with`() {
         val session = Session.start(
             reason = "Email",
             minutes = 5,
             now = t0,
-            lazyRatePercent = 50,
+            leisureRatePercent = 50,
         )
 
-        assertEquals(50, session.lazyRatePercent)
+        assertEquals(50, session.leisureRatePercent)
     }
 
     @Test
-    fun `start clamps the captured lazy rate into the supported range`() {
-        assertEquals(0, Session.start("Email", 5, t0, lazyRatePercent = -1).lazyRatePercent)
-        assertEquals(200, Session.start("Email", 5, t0, lazyRatePercent = 999).lazyRatePercent)
+    fun `start clamps the captured leisure rate into the supported range`() {
+        assertEquals(0, Session.start("Email", 5, t0, leisureRatePercent = -1).leisureRatePercent)
+        assertEquals(200, Session.start("Email", 5, t0, leisureRatePercent = 999).leisureRatePercent)
     }
 
     @Test

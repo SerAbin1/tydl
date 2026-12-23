@@ -16,10 +16,10 @@ class TydlSettingsStoreTest {
         assertEquals(TydlSettings(), store.load())
         assertEquals(TydlSettings.defaults(), store.load())
 
-        // v7 lazy time: enabled by default, ratio default 27 (0.27).
+        // v7 leisure time: enabled by default, ratio default 27 (0.27).
         val loaded = store.load()
-        assertEquals(true, loaded.lazyTimeEnabled)
-        assertEquals(27, loaded.lazyTimeRatioPercent)
+        assertEquals(true, loaded.leisureTimeEnabled)
+        assertEquals(27, loaded.leisureTimeRatioPercent)
     }
 
     @Test
@@ -43,8 +43,8 @@ class TydlSettingsStoreTest {
             streakEnabled = false,
             habitGraphEnabled = false,
             quotesEnabled = false,
-            lazyTimeEnabled = false,
-            lazyTimeRatioPercent = 50,
+            leisureTimeEnabled = false,
+            leisureTimeRatioPercent = 50,
             sessionEndSoundEnabled = false,
             sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
         )

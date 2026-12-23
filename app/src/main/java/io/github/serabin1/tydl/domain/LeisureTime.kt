@@ -1,18 +1,18 @@
 package io.github.serabin1.tydl.domain
 
 /**
- * The "earn your lazy time" policy: productive sessions contribute
+ * The "earn your leisure time" policy: productive sessions contribute
  * `durationMinutes × the rate captured when that session started` as minute-percent
  * points. A day floors its accumulated points once to whole earned minutes, so
  * fractions carry across sessions within the day without letting a later rate
  * setting re-value work that was already done.
  *
- * Balance is then carried-over minutes + stored daily earned minutes − lazy spend.
+ * Balance is then carried-over minutes + stored daily earned minutes − leisure spend.
  * Pure arithmetic over domain values; no Android or settings-store types.
  */
-object LazyTime {
+object LeisureTime {
 
-    /** Default earn rate: 27 lazy minutes per 100 productive minutes (×0.27). */
+    /** Default earn rate: 27 leisure minutes per 100 productive minutes (×0.27). */
     const val DEFAULT_RATIO_PERCENT = 27
 
     const val MIN_RATIO_PERCENT = 0
@@ -33,32 +33,32 @@ object LazyTime {
         earnedMinutesFromPoints(earnedPoints(productiveMinutes, ratioPercent))
 
     /**
-     * Today's signed lazy-time balance including carry-over from prior Tydl days.
+     * Today's signed leisure-time balance including carry-over from prior Tydl days.
      * Positive = credit (minutes available to spend), negative = debt (overrun that must
      * be earned back). Zero = exactly at the limit.
      *
      * [earnedMinutes] is the stored daily credit from session rates, never recomputed
      * from today's setting.
      */
-    fun lazyTime(
+    fun leisureTime(
         carriedOverMinutes: Int,
         earnedMinutes: Int,
-        lazySessionMinutes: Int,
+        leisureSessionMinutes: Int,
     ): Int {
-        val spent = lazySessionMinutes.coerceAtLeast(0)
+        val spent = leisureSessionMinutes.coerceAtLeast(0)
         val earned = earnedMinutes.coerceAtLeast(0)
         return carriedOverMinutes + earned - spent
     }
 
     /**
-     * A day's lazy minutes available to start a new session (no carry-over).
+     * A day's leisure minutes available to start a new session (no carry-over).
      * Floors at 0 — callers use this for per-day trend charts where carry-over doesn't apply.
      */
-    fun remainingMinutes(earnedMinutes: Int, lazySessionMinutes: Int): Int =
-        (earnedMinutes.coerceAtLeast(0) - lazySessionMinutes.coerceAtLeast(0))
+    fun remainingMinutes(earnedMinutes: Int, leisureSessionMinutes: Int): Int =
+        (earnedMinutes.coerceAtLeast(0) - leisureSessionMinutes.coerceAtLeast(0))
             .coerceAtLeast(0)
 
-    /** A new lazy session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */
+    /** A new leisure session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */
     fun canAfford(remainingMinutes: Int, requestedMinutes: Int): Boolean =
         requestedMinutes > 0 && requestedMinutes <= remainingMinutes
 

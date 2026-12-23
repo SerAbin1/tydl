@@ -9,43 +9,43 @@ import org.junit.Test
 class ReasonTimeDraftTest {
 
     @Test
-    fun `minReasonWords zero lets both task and lazy start with no reason`() {
+    fun `minReasonWords zero lets both task and leisure start with no reason`() {
         val task = ReasonTimeDraft(
             reasonText = "",
             minutesText = "5",
             minReasonWords = 0,
         )
-        val lazy = ReasonTimeDraft(
+        val leisure = ReasonTimeDraft(
             reasonText = "",
             minutesText = "5",
             minReasonWords = 0,
-            lazyRemainingMinutes = 10,
+            leisureRemainingMinutes = 10,
         )
 
         assertEquals("", task.reason)
-        assertEquals("", lazy.reason)
+        assertEquals("", leisure.reason)
         assertTrue(task.canStart)
-        assertTrue(lazy.canStart)
+        assertTrue(leisure.canStart)
     }
 
     @Test
-    fun `minReasonWords four rejects a short reason for both task and lazy`() {
+    fun `minReasonWords four rejects a short reason for both task and leisure`() {
         val task = ReasonTimeDraft(
             reasonText = "call mom",
             minutesText = "5",
             minReasonWords = 4,
         )
-        val lazy = ReasonTimeDraft(
+        val leisure = ReasonTimeDraft(
             reasonText = "call mom",
             minutesText = "5",
             minReasonWords = 4,
-            lazyRemainingMinutes = 10,
+            leisureRemainingMinutes = 10,
         )
 
         assertNull(task.reason)
-        assertNull(lazy.reason)
+        assertNull(leisure.reason)
         assertFalse(task.canStart)
-        assertFalse(lazy.canStart)
+        assertFalse(leisure.canStart)
     }
 
     @Test
@@ -62,42 +62,42 @@ class ReasonTimeDraftTest {
     }
 
     @Test
-    fun `lazy minutes over the remaining balance are refused`() {
-        val lazy = ReasonTimeDraft(
+    fun `leisure minutes over the remaining balance are refused`() {
+        val leisure = ReasonTimeDraft(
             reasonText = "",
             minutesText = "30",
             minReasonWords = 0,
-            lazyRemainingMinutes = 27,
+            leisureRemainingMinutes = 27,
         )
 
-        assertEquals(30, lazy.minutes)
-        assertTrue(lazy.exceedsLazy)
-        assertFalse(lazy.canStart)
+        assertEquals(30, leisure.minutes)
+        assertTrue(leisure.exceedsLeisure)
+        assertFalse(leisure.canStart)
     }
 
     @Test
-    fun `a lazy session with no remaining time cannot start`() {
+    fun `a leisure session with no remaining time cannot start`() {
         val zero = ReasonTimeDraft(
             reasonText = "",
             minutesText = "5",
             minReasonWords = 0,
-            lazyRemainingMinutes = 0,
+            leisureRemainingMinutes = 0,
         )
         val debt = ReasonTimeDraft(
             reasonText = "",
             minutesText = "5",
             minReasonWords = 0,
-            lazyRemainingMinutes = -12,
+            leisureRemainingMinutes = -12,
         )
 
         assertFalse(zero.canStart)
-        assertTrue(zero.noLazyLeft)
+        assertTrue(zero.noLeisureLeft)
         assertEquals(0, debt.remainingMinutes)
         assertFalse(debt.canStart)
     }
 
     @Test
-    fun `lazy balance does not cap a task session`() {
+    fun `leisure balance does not cap a task session`() {
         val task = ReasonTimeDraft(
             reasonText = "Email",
             minutesText = "30",
@@ -105,8 +105,8 @@ class ReasonTimeDraftTest {
         )
 
         assertEquals(30, task.minutes)
-        assertFalse(task.exceedsLazy)
-        assertFalse(task.noLazyLeft)
+        assertFalse(task.exceedsLeisure)
+        assertFalse(task.noLeisureLeft)
         assertTrue(task.canStart)
     }
 }

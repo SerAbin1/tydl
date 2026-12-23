@@ -34,9 +34,9 @@ class ReflectionsTest {
     }
 
     @Test
-    fun `lazy rate marker is a nested bullet with the captured percent`() {
-        assertEquals("\t- tydl-lazy-rate: 27%", Reflections.lazyRateMarker(27))
-        assertEquals("\t- tydl-lazy-rate: 50%", Reflections.lazyRateMarker(50))
+    fun `leisure rate marker is a nested bullet with the captured percent`() {
+        assertEquals("\t- tydl-leisure-rate: 27%", Reflections.leisureRateMarker(27))
+        assertEquals("\t- tydl-leisure-rate: 50%", Reflections.leisureRateMarker(50))
     }
 
     @Test

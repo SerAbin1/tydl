@@ -18,27 +18,27 @@ data class DailyStats(
     val taskCheckOffsBySessionHour: Map<Int, Int> = emptyMap(),
     val sleepStart: Long? = null,
     val wakeTime: Long? = null,
-    /** Taskless (lazy/Break) session minutes today; productive time is [focusMinutes]. */
-    val lazySessionMinutes: Int = 0,
-    /** Earned lazy credit today as minute-percent points (`minutes * session rate`). */
-    val lazyEarnedPoints: Int = 0,
+    /** Taskless (leisure/Break) session minutes today; productive time is [focusMinutes]. */
+    val leisureSessionMinutes: Int = 0,
+    /** Earned leisure credit today as minute-percent points (`minutes * session rate`). */
+    val leisureEarnedPoints: Int = 0,
 ) {
-    val lazyEarnedMinutes: Int
-        get() = LazyTime.earnedMinutesFromPoints(lazyEarnedPoints)
+    val leisureEarnedMinutes: Int
+        get() = LeisureTime.earnedMinutesFromPoints(leisureEarnedPoints)
 
     fun withSessionStarted(
         minutes: Int,
-        lazyRatePercent: Int? = null,
+        leisureRatePercent: Int? = null,
     ) = copy(
         allSessions = allSessions + 1,
         focusMinutes = focusMinutes + minutes,
-        lazyEarnedPoints = lazyEarnedPoints +
-            (lazyRatePercent?.let { LazyTime.earnedPoints(minutes, it) } ?: 0),
+        leisureEarnedPoints = leisureEarnedPoints +
+            (leisureRatePercent?.let { LeisureTime.earnedPoints(minutes, it) } ?: 0),
     )
 
-    fun withLazySessionEnded(minutes: Int) = copy(
+    fun withLeisureSessionEnded(minutes: Int) = copy(
         allSessions = allSessions + 1,
-        lazySessionMinutes = lazySessionMinutes + minutes,
+        leisureSessionMinutes = leisureSessionMinutes + minutes,
     )
 
     fun withExtensionAdded(minutes: Int) = copy(

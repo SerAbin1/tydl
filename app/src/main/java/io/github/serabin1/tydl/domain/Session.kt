@@ -12,8 +12,8 @@ data class Session(
     val requestedMinutes: Int = 5,
     val extensionsUsed: Int = 0,
     val lockIn: Boolean = false,
-    /** The lazy earn rate captured at session start; later setting changes never alter it. */
-    val lazyRatePercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
+    /** The leisure earn rate captured at session start; later setting changes never alter it. */
+    val leisureRatePercent: Int = LeisureTime.DEFAULT_RATIO_PERCENT,
 ) {
     val isBreakSession: Boolean get() = reason.startsWith("Break:", ignoreCase = true)
 
@@ -58,7 +58,7 @@ data class Session(
             minutes: Int,
             now: Long,
             lockIn: Boolean = false,
-            lazyRatePercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
+            leisureRatePercent: Int = LeisureTime.DEFAULT_RATIO_PERCENT,
         ): Session {
             val safeMinutes = minutes.coerceIn(MIN_MINUTES, MAX_MINUTES_PER_GRANT)
             return Session(
@@ -67,9 +67,9 @@ data class Session(
                 endsAt = now + safeMinutes * MINUTE_MS,
                 requestedMinutes = safeMinutes,
                 lockIn = lockIn,
-                lazyRatePercent = lazyRatePercent.coerceIn(
-                    LazyTime.MIN_RATIO_PERCENT,
-                    LazyTime.MAX_RATIO_PERCENT,
+                leisureRatePercent = leisureRatePercent.coerceIn(
+                    LeisureTime.MIN_RATIO_PERCENT,
+                    LeisureTime.MAX_RATIO_PERCENT,
                 ),
             )
         }

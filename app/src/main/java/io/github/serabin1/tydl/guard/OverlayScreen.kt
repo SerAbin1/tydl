@@ -14,8 +14,8 @@ sealed interface OverlayScreen {
 
     data class Tasks(
         val actions: List<PromptAction>,
-        /** Signed lazy balance including carry-over: positive = credit, negative = debt. */
-        val lazyTime: Int,
+        /** Signed leisure balance including carry-over: positive = credit, negative = debt. */
+        val leisureTime: Int,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
         /** Minimum words for a typed reason (user-configured, 0 = optional). */
@@ -28,8 +28,8 @@ sealed interface OverlayScreen {
         val session: Session,
         val now: Long,
         val task: String?,
-        /** Lazy minutes still available to extend by; null when the extension is ungated. */
-        val lazyExtensionAvailableMinutes: Int? = null,
+        /** Leisure minutes still available to extend by; null when the extension is ungated. */
+        val leisureExtensionAvailableMinutes: Int? = null,
         /** Inline feedback shown after a refused extension; null in the normal flow. */
         val notice: String? = null,
         /** Maximum minutes per session grant (user-configured). */

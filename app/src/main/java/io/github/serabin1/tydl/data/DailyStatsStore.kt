@@ -4,12 +4,12 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.TydlDay
 
 /**
  * Persists [DailyStats] per Tydl day in SharedPreferences. Local records survive deleted weekly
- * notes, while Obsidian reconciliation can rebuild them — including [DailyStats.lazyEarnedPoints]
+ * notes, while Obsidian reconciliation can rebuild them — including [DailyStats.leisureEarnedPoints]
  * derived from completed sessions' recorded rate markers.
  *
  * The rollover hour is supplied by the caller (read fresh from settings on every lookup), so all
@@ -36,23 +36,23 @@ class DailyStatsStore(
      *
      * The minutes are attributed to the Tydl day containing [sessionStartedAt], so a session that
      * crosses the rollover boundary counts toward the day it began. A productive session also
-     * credits lazy points using [lazyRatePercent], the rate captured when it started. A [lazy]
-     * session instead adds its minutes to [DailyStats.lazySessionMinutes].
+     * credits leisure points using [leisureRatePercent], the rate captured when it started. A [leisure]
+     * session instead adds its minutes to [DailyStats.leisureSessionMinutes].
      */
     @JvmOverloads
     fun recordSessionEnd(
         actualMinutes: Int,
         sessionStartedAt: Long,
-        lazy: Boolean,
+        leisure: Boolean,
         now: Long = System.currentTimeMillis(),
-        lazyRatePercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
+        leisureRatePercent: Int = LeisureTime.DEFAULT_RATIO_PERCENT,
     ) {
         val date = TydlDay.key(sessionStartedAt, rolloverHour())
         val stats = pendingStats ?: load(date)
-        pendingStats = if (lazy) {
-            stats.withLazySessionEnded(actualMinutes)
+        pendingStats = if (leisure) {
+            stats.withLeisureSessionEnded(actualMinutes)
         } else {
-            stats.withSessionStarted(actualMinutes, lazyRatePercent)
+            stats.withSessionStarted(actualMinutes, leisureRatePercent)
         }
     }
 
@@ -69,7 +69,7 @@ class DailyStatsStore(
     }
 
     /**
-     * Replaces Obsidian-owned stats for [date], including lazy spend and lazy earned points.
+     * Replaces Obsidian-owned stats for [date], including leisure spend and leisure earned points.
      * Tydl-owned fields (unlocks, sleep) are preserved.
      */
     fun replaceObsidianStats(
@@ -79,9 +79,9 @@ class DailyStatsStore(
         focusMinutes: Int,
         extensionsCount: Int,
         extensionsMinutes: Int,
-        lazySessionMinutes: Int,
+        leisureSessionMinutes: Int,
         taskCheckOffsBySessionHour: Map<Int, Int>,
-        lazyEarnedPoints: Int = 0,
+        leisureEarnedPoints: Int = 0,
     ) {
         save(
             load(date).copy(
@@ -90,9 +90,9 @@ class DailyStatsStore(
                 focusMinutes = focusMinutes,
                 extensionsCount = extensionsCount,
                 extensionsMinutes = extensionsMinutes,
-                lazySessionMinutes = lazySessionMinutes,
+                leisureSessionMinutes = leisureSessionMinutes,
                 taskCheckOffsBySessionHour = taskCheckOffsBySessionHour,
-                lazyEarnedPoints = lazyEarnedPoints,
+                leisureEarnedPoints = leisureEarnedPoints,
             ),
         )
     }
@@ -142,9 +142,9 @@ class DailyStatsStore(
         }
     }
 
-    /** Removes the given [dates], first folding each day's lazy net into the carried balance.
+    /** Removes the given [dates], first folding each day's leisure net into the carried balance.
      *
-     * The day net is the cached earned credit minus lazy spend, so pruning never re-rates history
+     * The day net is the cached earned credit minus leisure spend, so pruning never re-rates history
      * using a later setting. The carry update, folded-date cutoff, and removals happen in one
      * SharedPreferences transaction, making a retry safe: dates already folded are skipped.
      */
@@ -152,17 +152,17 @@ class DailyStatsStore(
         dates: List<DayKey>,
     ) {
         if (dates.isEmpty()) return
-        val foldedThrough = loadLazyFoldedThrough()
-        var lazyCarried = loadLazyCarried()
+        val foldedThrough = loadLeisureFoldedThrough()
+        var leisureCarried = loadLeisureCarried()
         val sorted = dates.sorted()
         for (date in sorted) {
             if (foldedThrough != null && date <= foldedThrough) continue
-            lazyCarried += lazyNet(load(date))
+            leisureCarried += leisureNet(load(date))
         }
         val newFoldedThrough = foldedThrough?.let { maxOf(it, sorted.last()) } ?: sorted.last()
         prefs.edit {
-            putInt(KEY_LAZY_CARRIED, lazyCarried)
-            putString(KEY_LAZY_FOLDED_THROUGH, newFoldedThrough.value)
+            putInt(KEY_LEISURE_CARRIED, leisureCarried)
+            putString(KEY_LEISURE_FOLDED_THROUGH, newFoldedThrough.value)
             dates.forEach { remove(keyFor(it)) }
         }
     }
@@ -176,24 +176,24 @@ class DailyStatsStore(
     }
 
     /**
-     * The signed lazy-time balance carried into [today], folding every Tydl day before [today].
+     * The signed leisure-time balance carried into [today], folding every Tydl day before [today].
      * Days without a stats record contribute zero net, so a skipped day neither adds nor
      * subtracts from the carried balance. Carrying over instead of resetting at rollover hour is
-     * what lets lazy time cross Tydl days. The fold spans at most a month of days, so
+     * what lets leisure time cross Tydl days. The fold spans at most a month of days, so
      * recomputing it on every call is cheap and keeps every caller agreeing on one number.
      *
      * The result excludes [today]'s own stats — callers add today's earned/spent on top via
-     * [LazyTime.lazyTime].
+     * [LeisureTime.leisureTime].
      */
-    fun lazyCarryInto(today: DayKey): Int {
-        val foldedThrough = loadLazyFoldedThrough()
-        var lazyCarried = loadLazyCarried()
+    fun leisureCarryInto(today: DayKey): Int {
+        val foldedThrough = loadLeisureFoldedThrough()
+        var leisureCarried = loadLeisureCarried()
         for (date in dates().filter {
             it < today && (foldedThrough == null || it > foldedThrough)
         }) {
-            lazyCarried += lazyNet(load(date))
+            leisureCarried += leisureNet(load(date))
         }
-        return lazyCarried
+        return leisureCarried
     }
 
     /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
@@ -209,17 +209,17 @@ class DailyStatsStore(
 
     private fun keyFor(date: DayKey) = "$PREFIX${date.value}"
 
-    private fun loadLazyCarried(): Int = prefs.getInt(KEY_LAZY_CARRIED, 0)
+    private fun loadLeisureCarried(): Int = prefs.getInt(KEY_LEISURE_CARRIED, 0)
 
-    private fun loadLazyFoldedThrough(): DayKey? =
-        prefs.getString(KEY_LAZY_FOLDED_THROUGH, null)
+    private fun loadLeisureFoldedThrough(): DayKey? =
+        prefs.getString(KEY_LEISURE_FOLDED_THROUGH, null)
             ?.let { runCatching { DayKey.parse(it) }.getOrNull() }
 
-    private fun lazySpent(stats: DailyStats): Int =
-        stats.lazySessionMinutes.coerceAtLeast(0)
+    private fun leisureSpent(stats: DailyStats): Int =
+        stats.leisureSessionMinutes.coerceAtLeast(0)
 
-    private fun lazyNet(stats: DailyStats): Int =
-        stats.lazyEarnedMinutes - lazySpent(stats)
+    private fun leisureNet(stats: DailyStats): Int =
+        stats.leisureEarnedMinutes - leisureSpent(stats)
 
     private fun encode(stats: DailyStats): String {
         return listOf(
@@ -234,8 +234,8 @@ class DailyStatsStore(
             "-", // taskless slot removed; placeholder keeps pipe indices stable
             stats.taskCheckOffsBySessionHour.entries.sortedBy { it.key }
                 .joinToString(";") { "${it.key}=${it.value}" },
-            stats.lazySessionMinutes.toString(),
-            stats.lazyEarnedPoints.toString(),
+            stats.leisureSessionMinutes.toString(),
+            stats.leisureEarnedPoints.toString(),
         ).joinToString("|")
     }
 
@@ -255,8 +255,8 @@ class DailyStatsStore(
                 taskCheckOffsBySessionHour = decodeTaskCheckOffsBySessionHour(parts.getOrNull(9) ?: parts.getOrNull(8)),
                 sleepStart = parts.getOrNull(6)?.takeIf { it != "-" }?.toLong(),
                 wakeTime = parts.getOrNull(7)?.takeIf { it != "-" }?.toLong(),
-                lazySessionMinutes = parts.getOrNull(10)?.toInt() ?: 0,
-                lazyEarnedPoints = parts.getOrNull(11)?.toInt() ?: 0,
+                leisureSessionMinutes = parts.getOrNull(10)?.toInt() ?: 0,
+                leisureEarnedPoints = parts.getOrNull(11)?.toInt() ?: 0,
             )
         } catch (e: Exception) {
             null
@@ -284,7 +284,7 @@ class DailyStatsStore(
     private companion object {
         const val PREFS = "tydl_daily_stats"
         const val PREFIX = "stats_"
-        const val KEY_LAZY_CARRIED = "lazy_carried_minutes"
-        const val KEY_LAZY_FOLDED_THROUGH = "lazy_folded_through"
+        const val KEY_LEISURE_CARRIED = "leisure_carried_minutes"
+        const val KEY_LEISURE_FOLDED_THROUGH = "leisure_folded_through"
     }
 }

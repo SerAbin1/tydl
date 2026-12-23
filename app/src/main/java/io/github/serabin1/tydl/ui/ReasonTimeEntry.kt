@@ -67,8 +67,8 @@ fun ReasonTimeEntry(
 }
 
 /**
- * Shared reason+minutes popup chrome and validation. Task and lazy only diverge on their core
- * inputs: [lockInAllowed] for tasks and [lazyBalance] for lazy sessions.
+ * Shared reason+minutes popup chrome and validation. Task and leisure only diverge on their core
+ * inputs: [lockInAllowed] for tasks and [leisureBalance] for leisure sessions.
  */
 @Composable
 internal fun ReasonTimePopup(
@@ -77,7 +77,7 @@ internal fun ReasonTimePopup(
     maxMinutes: Int,
     minReasonWords: Int,
     lockInAllowed: Boolean = false,
-    lazyBalance: Int? = null,
+    leisureBalance: Int? = null,
     confirmLabel: String = "Start",
     onDismiss: () -> Unit,
     onStart: (reason: String, minutes: Int, lockIn: Boolean) -> Unit,
@@ -93,7 +93,7 @@ internal fun ReasonTimePopup(
         preFilledReason = initialReason.isNotBlank(),
         minReasonWords = minReasonWords,
         maxMinutes = maxMinutes,
-        lazyRemainingMinutes = lazyBalance,
+        leisureRemainingMinutes = leisureBalance,
     )
 
     Box(
@@ -120,11 +120,11 @@ internal fun ReasonTimePopup(
                 ),
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
-                if (lazyBalance != null) {
-                    val remaining = lazyBalance.coerceAtLeast(0)
+                if (leisureBalance != null) {
+                    val remaining = leisureBalance.coerceAtLeast(0)
                     Text(
-                        text = if (lazyBalance < 0) {
-                            "${formatMinutes(-lazyBalance)} in debt"
+                        text = if (leisureBalance < 0) {
+                            "${formatMinutes(-leisureBalance)} in debt"
                         } else {
                             "${formatMinutes(remaining)} left"
                         },
@@ -139,11 +139,11 @@ internal fun ReasonTimePopup(
                     minutesText = minutesText,
                     onMinutesChange = { minutesText = it },
                 )
-                if (draft.exceedsLazy) {
+                if (draft.exceedsLeisure) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = if ((lazyBalance ?: 0) < 0) {
-                            "${formatMinutes(-(lazyBalance ?: 0))} in debt — do a task to earn more"
+                        text = if ((leisureBalance ?: 0) < 0) {
+                            "${formatMinutes(-(leisureBalance ?: 0))} in debt — do a task to earn more"
                         } else {
                             "Only ${formatMinutes(draft.remainingMinutes ?: 0)} earned — do a task to earn more"
                         },
@@ -184,7 +184,7 @@ internal fun ReasonTimePopup(
     }
 }
 
-/** Placeholder-only reason/minutes inputs shared by the task and lazy popups. */
+/** Placeholder-only reason/minutes inputs shared by the task and leisure popups. */
 @Composable
 internal fun ReasonTimeFields(
     reasonText: String,
