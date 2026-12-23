@@ -43,8 +43,8 @@ fun ExpiryScreen(
     session: Session,
     now: Long,
     task: String? = null,
-    /** Lazy minutes a Break session may still extend by; null when ungated. */
-    lazyExtensionAvailableMinutes: Int? = null,
+    /** Leisure minutes a Break session may still extend by; null when ungated. */
+    leisureExtensionAvailableMinutes: Int? = null,
     /** Inline feedback after a refused extension; null in the normal flow. */
     notice: String? = null,
     onTaskFinished: () -> Unit = {},
@@ -148,9 +148,9 @@ fun ExpiryScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 val canExtend = session.canExtend(maxExtensions)
-                if (canExtend && lazyExtensionAvailableMinutes == 0) {
+                if (canExtend && leisureExtensionAvailableMinutes == 0) {
                     Text(
-                        text = "No lazy time left to extend.",
+                        text = "No leisure time left to extend.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Mist,
                     )
@@ -164,8 +164,8 @@ fun ExpiryScreen(
                             .height(54.dp),
                     ) {
                         Text(
-                            text = if (lazyExtensionAvailableMinutes != null) {
-                                "Extend ($left left · $lazyExtensionAvailableMinutes min lazy left)"
+                            text = if (leisureExtensionAvailableMinutes != null) {
+                                "Extend ($left left · $leisureExtensionAvailableMinutes min leisure left)"
                             } else {
                                 "Extend ($left left)"
                             },
@@ -185,7 +185,7 @@ fun ExpiryScreen(
                 open = showExtend,
                 maxMinutes = maxMinutes,
                 minReasonWords = minReasonWords,
-                lazyExtensionAvailableMinutes = lazyExtensionAvailableMinutes,
+                leisureExtensionAvailableMinutes = leisureExtensionAvailableMinutes,
                 onDismiss = { showExtend = false },
                 onExtend = onExtend,
             )

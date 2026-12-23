@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.DailyStats
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
 import io.github.serabin1.tydl.domain.StatsHistory
@@ -44,8 +44,8 @@ internal fun StatsDashboard(
     history: List<DailyStats>,
     daysWindow: Int,
     onDaysWindowChange: (Int) -> Unit,
-    lazyTimeEnabled: Boolean,
-    lazyCarriedOverMinutes: Int = 0,
+    leisureTimeEnabled: Boolean,
+    leisureCarriedOverMinutes: Int = 0,
 ) {
     val today = history.last()
     val tasks = StatsHistory.metricSummary(history) { it.checkedTasks.toDouble() }
@@ -55,18 +55,18 @@ internal fun StatsDashboard(
     val allSessions = StatsHistory.metricSummary(history) { it.allSessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
-    val lazyTime = if (lazyTimeEnabled) {
-        LazyTime.lazyTime(
-            carriedOverMinutes = lazyCarriedOverMinutes,
-            earnedMinutes = today.lazyEarnedMinutes,
-            lazySessionMinutes = today.lazySessionMinutes,
+    val leisureTime = if (leisureTimeEnabled) {
+        LeisureTime.leisureTime(
+            carriedOverMinutes = leisureCarriedOverMinutes,
+            earnedMinutes = today.leisureEarnedMinutes,
+            leisureSessionMinutes = today.leisureSessionMinutes,
         )
     } else {
         0
     }
-    val lazyRemaining = if (lazyTimeEnabled) {
+    val leisureRemaining = if (leisureTimeEnabled) {
         StatsHistory.metricSummary(history) {
-            LazyTime.remainingMinutes(it.lazyEarnedMinutes, it.lazySessionMinutes).toDouble()
+            LeisureTime.remainingMinutes(it.leisureEarnedMinutes, it.leisureSessionMinutes).toDouble()
         }
     } else {
         null
@@ -94,15 +94,15 @@ internal fun StatsDashboard(
         StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
         StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
     }
-    if (lazyTimeEnabled) {
+    if (leisureTimeEnabled) {
         Spacer(Modifier.height(10.dp))
         StatCard(
-            "Lazy left",
+            "Leisure left",
             // Signed and carry-over aware: overrun debt reads as e.g. -48m, carried credit
             // from earlier Tydl days is included instead of resetting at rollover.
-            formatMinutes(lazyTime),
-            trendLabel(lazyRemaining!!),
-            trendColor(lazyRemaining!!.trend),
+            formatMinutes(leisureTime),
+            trendLabel(leisureRemaining!!),
+            trendColor(leisureRemaining!!.trend),
             Modifier.fillMaxWidth(),
         )
     }
@@ -127,7 +127,7 @@ internal fun StatsDashboard(
     Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     history.asReversed().forEach { day ->
-        DayRow(day, lazyTimeEnabled = lazyTimeEnabled)
+        DayRow(day, leisureTimeEnabled = leisureTimeEnabled)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -228,7 +228,7 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
 }
 
 @Composable
-private fun DayRow(day: DailyStats, lazyTimeEnabled: Boolean) {
+private fun DayRow(day: DailyStats, leisureTimeEnabled: Boolean) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -241,7 +241,7 @@ private fun DayRow(day: DailyStats, lazyTimeEnabled: Boolean) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     "${day.checkedTasks} tasks • ${formatMinutes(day.focusMinutes)} • ${day.allSessions} sessions" +
-                        if (lazyTimeEnabled) " • ${formatMinutes(day.lazySessionMinutes)} lazy" else "",
+                        if (leisureTimeEnabled) " • ${formatMinutes(day.leisureSessionMinutes)} leisure" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )

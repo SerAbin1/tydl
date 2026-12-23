@@ -38,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.SessionEndSound
 import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.guard.SessionSoundPlayer
@@ -330,22 +330,22 @@ private fun ProductivitySection(
     Spacer(Modifier.height(8.dp))
 
     SettingsToggleRow(
-        title = "Lazy time",
+        title = "Leisure time",
         subtitle = "Earn break minutes from productive task time",
-        checked = settings.lazyTimeEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(lazyTimeEnabled = it)) },
+        checked = settings.leisureTimeEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(leisureTimeEnabled = it)) },
     )
     Spacer(Modifier.height(8.dp))
 
-    if (settings.lazyTimeEnabled) {
+    if (settings.leisureTimeEnabled) {
         OutlinedTextField(
-            value = settings.lazyTimeRatioPercent.toString(),
+            value = settings.leisureTimeRatioPercent.toString(),
             onValueChange = { v ->
-                val ratio = LazyTime.parseRatioPercent(v.filter(Char::isDigit))
-                if (ratio != null) onSettingsChange(settings.copy(lazyTimeRatioPercent = ratio))
+                val ratio = LeisureTime.parseRatioPercent(v.filter(Char::isDigit))
+                if (ratio != null) onSettingsChange(settings.copy(leisureTimeRatioPercent = ratio))
             },
-            label = { Text("Lazy earn rate (%)") },
-            supportingText = { Text("Percent of productive session minutes earned as lazy time (0-200, default 27). Applies to sessions started after a change.") },
+            label = { Text("Leisure earn rate (%)") },
+            supportingText = { Text("Percent of productive session minutes earned as leisure time (0-200, default 27). Applies to sessions started after a change.") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),

@@ -89,10 +89,10 @@ class ReflectionNotesTest {
     }
 
     @Test
-    fun `session done writes the lazy rate marker after the done reflection`() {
+    fun `session done writes the leisure rate marker after the done reflection`() {
         val ended = "- 00:16 to 00:40 → finish the design doc"
         val done = "\t- Took much longer but I'm the better for it, I think."
-        val marker = "\t- tydl-lazy-rate: 27%"
+        val marker = "\t- tydl-leisure-rate: 27%"
         val updated = ReflectionNotes.withSessionDone(
             sessionNote(),
             "- 00:16 → finish the design doc",
@@ -122,10 +122,10 @@ class ReflectionNotesTest {
     }
 
     @Test
-    fun `standalone completed block keeps header then done then lazy rate marker`() {
+    fun `standalone completed block keeps header then done then leisure rate marker`() {
         val ended = "- 00:16 to 00:40 → finish the design doc"
         val done = "\t- Took much longer but I'm the better for it, I think."
-        val marker = "\t- tydl-lazy-rate: 50%"
+        val marker = "\t- tydl-leisure-rate: 50%"
         val updated = ReflectionNotes.withSessionDone(
             sessionNote(),
             "- 00:99 → nowhere",

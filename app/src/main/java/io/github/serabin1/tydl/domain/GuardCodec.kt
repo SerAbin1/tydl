@@ -34,8 +34,8 @@ object GuardCodec {
             state.selectedTask?.let { URLEncoder.encode(it.raw, Charsets.UTF_8.name()) } ?: "",
             state.selectedTask?.let { URLEncoder.encode(it.display, Charsets.UTF_8.name()) } ?: "",
             state.promptOnPauseEnd.toString(),
-            session?.lazyRatePercent?.toString() ?: NONE,
-            state.completedSession?.lazyRatePercent?.toString() ?: NONE,
+            session?.leisureRatePercent?.toString() ?: NONE,
+            state.completedSession?.leisureRatePercent?.toString() ?: NONE,
         ).joinToString(SEPARATOR)
     }
 
@@ -89,10 +89,10 @@ object GuardCodec {
             requestedMinutes = parts[reasonIndex + 3].toInt(),
             extensionsUsed = parts[reasonIndex + 4].toInt(),
             lockIn = parts[reasonIndex + 5].toBoolean(),
-            lazyRatePercent = parts.getOrNull(rateIndex)
+            leisureRatePercent = parts.getOrNull(rateIndex)
                 ?.takeIf { it != NONE }
                 ?.toIntOrNull()
-                ?: LazyTime.DEFAULT_RATIO_PERCENT,
+                ?: LeisureTime.DEFAULT_RATIO_PERCENT,
         )
     }
 }

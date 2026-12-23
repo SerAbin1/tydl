@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import io.github.serabin1.tydl.domain.DoneOutcome
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.TurnOffPhone
@@ -20,63 +20,63 @@ internal data class SessionStartFields(
     val task: String?,
     val taskDisplay: String?,
     val lockIn: Boolean,
-    val lazyExempt: Boolean,
+    val leisureExempt: Boolean,
 )
 
 /**
  * Pure core of [GuardActions.startSession]. A null [taskText] means no picked task: the session
- * is taskless (lazy/Break) and GuardService classifies it from the reason. A picked task is
+ * is taskless (leisure/Break) and GuardService classifies it from the reason. A picked task is
  * remembered verbatim for the done screen; a typed reason is never written back as a task.
  */
 internal fun resolveSessionStartFields(
     taskText: String?,
     taskDisplay: String?,
     lockIn: Boolean = false,
-    lazyExempt: Boolean = false,
+    leisureExempt: Boolean = false,
 ): SessionStartFields {
     val task = NoteMutations.sessionTask(taskText)
     return SessionStartFields(
         task = task,
         taskDisplay = taskDisplay ?: task,
         lockIn = lockIn,
-        lazyExempt = lazyExempt,
+        leisureExempt = leisureExempt,
     )
 }
 
-/** Result of the lazy-time gate: whether a lazy session may start and how many minutes remain. */
-internal data class LazyStartCheck(
+/** Result of the leisure-time gate: whether a leisure session may start and how many minutes remain. */
+internal data class LeisureStartCheck(
     val allowed: Boolean,
     val remainingMinutes: Int,
 )
 
 /**
- * Pure lazy-time gate for session start.
+ * Pure leisure-time gate for session start.
  *
  * A task session (non-null [taskText]) is never gated. A taskless session is gated only when
- * lazy-time tracking and daily stats are both enabled and the session is not lazy-exempt.
- * Returns [LazyStartCheck.allowed = true] whenever the gate does not apply.
+ * leisure-time tracking and daily stats are both enabled and the session is not leisure-exempt.
+ * Returns [LeisureStartCheck.allowed = true] whenever the gate does not apply.
  */
-internal fun checkLazyStart(
+internal fun checkLeisureStart(
     taskText: String?,
     requestedMinutes: Int,
     settings: TydlSettings,
     carriedOverMinutes: Int,
     earnedMinutes: Int,
-    lazySessionMinutes: Int,
-    lazyExempt: Boolean,
-): LazyStartCheck {
-    val lazy = taskText == null
-    if (!lazy || !settings.lazyTimeEnabled || !settings.dailyStatsEnabled || lazyExempt) {
-        return LazyStartCheck(allowed = true, remainingMinutes = 0)
+    leisureSessionMinutes: Int,
+    leisureExempt: Boolean,
+): LeisureStartCheck {
+    val leisure = taskText == null
+    if (!leisure || !settings.leisureTimeEnabled || !settings.dailyStatsEnabled || leisureExempt) {
+        return LeisureStartCheck(allowed = true, remainingMinutes = 0)
     }
-    val lazyTime = LazyTime.lazyTime(
+    val leisureTime = LeisureTime.leisureTime(
         carriedOverMinutes = carriedOverMinutes,
         earnedMinutes = earnedMinutes,
-        lazySessionMinutes = lazySessionMinutes,
+        leisureSessionMinutes = leisureSessionMinutes,
     )
-    val remainingMinutes = lazyTime.coerceAtLeast(0)
-    return LazyStartCheck(
-        allowed = LazyTime.canAfford(remainingMinutes, requestedMinutes),
+    val remainingMinutes = leisureTime.coerceAtLeast(0)
+    return LeisureStartCheck(
+        allowed = LeisureTime.canAfford(remainingMinutes, requestedMinutes),
         remainingMinutes = remainingMinutes,
     )
 }
@@ -111,7 +111,7 @@ object GuardActions {
     internal const val EXTRA_TASK = "task"
     internal const val EXTRA_TASK_DISPLAY = "task_display"
     // Q13: set only for the no-tasks direct form so the gate can skip it.
-    internal const val EXTRA_LAZY_EXEMPT = "lazy_exempt"
+    internal const val EXTRA_LEISURE_EXEMPT = "leisure_exempt"
     const val EXTRA_SHOW_EXPIRY = "show_expiry"
 
     fun start(context: Context) {
@@ -120,10 +120,10 @@ object GuardActions {
 
     /**
      * Starts a session. A null [taskText] is a taskless session: with no picked task there is
-     * nothing productive, so GuardService records it as a lazy/Break session. A picked task
+     * nothing productive, so GuardService records it as a leisure/Break session. A picked task
      * keeps its reason plain.
      *
-     * [lazyExempt] marks the Q13 no-tasks direct form so the gate can skip it.
+     * [leisureExempt] marks the Q13 no-tasks direct form so the gate can skip it.
      */
     fun startSession(
         context: Context,
@@ -132,13 +132,13 @@ object GuardActions {
         taskText: String? = null,
         taskDisplay: String? = null,
         lockIn: Boolean = false,
-        lazyExempt: Boolean = false,
+        leisureExempt: Boolean = false,
     ) {
         val start = resolveSessionStartFields(
             taskText = taskText,
             taskDisplay = taskDisplay,
             lockIn = lockIn,
-            lazyExempt = lazyExempt,
+            leisureExempt = leisureExempt,
         )
         send(
             context,
@@ -149,7 +149,7 @@ object GuardActions {
                 .putExtra(EXTRA_TASK, start.task)
                 .putExtra(EXTRA_TASK_DISPLAY, start.taskDisplay)
                 .putExtra(EXTRA_LOCK_IN, start.lockIn)
-                .putExtra(EXTRA_LAZY_EXEMPT, start.lazyExempt),
+                .putExtra(EXTRA_LEISURE_EXEMPT, start.leisureExempt),
         )
     }
 

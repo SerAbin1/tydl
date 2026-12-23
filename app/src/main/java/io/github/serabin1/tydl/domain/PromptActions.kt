@@ -4,15 +4,15 @@ import io.github.serabin1.tydl.domain.obsidian.Task
 
 /**
  * One button on the unlock prompt. Task buttons keep the note's own order; the special
- * actions (Lazy, Add task, Just 1 min) are inserted at random positions among them.
+ * actions (Leisure, Add task, Just 1 min) are inserted at random positions among them.
  */
 sealed interface PromptAction {
 
     /** A task button; tapping it opens the reason/time form for [task]. */
     data class TaskAction(val task: Task) : PromptAction
 
-    /** Spends earned lazy time on a taskless Break session; present only when lazy time is enabled. */
-    data object LazyAction : PromptAction
+    /** Spends earned leisure time on a taskless Break session; present only when leisure time is enabled. */
+    data object LeisureAction : PromptAction
 
     /** Opens the popup that writes a new task into today's backlog. */
     data object AddTaskAction : PromptAction
@@ -30,12 +30,12 @@ object PromptActions {
 
     fun build(
         tasks: List<Task>,
-        lazyEnabled: Boolean,
+        leisureEnabled: Boolean,
         seed: Long,
     ): List<PromptAction> {
         val random = kotlin.random.Random(seed)
         val specials = buildList {
-            if (lazyEnabled) add(PromptAction.LazyAction)
+            if (leisureEnabled) add(PromptAction.LeisureAction)
             add(PromptAction.AddTaskAction)
             add(PromptAction.JustAMinuteAction)
         }.shuffled(random)

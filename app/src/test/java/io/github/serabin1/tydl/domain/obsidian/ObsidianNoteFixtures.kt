@@ -159,7 +159,7 @@ internal val note05 = """
         ---
         - [x] Need to reset debt
         - [x] [[Heydu]]: test
-        - [x] 4 word reason is needed to start lazy time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/lazy has divergence. They should only diverge on their core logic and reuse the rest. Lazy reflection is also required. Find the root cause of this divergence and fix.
+        - [x] 4 word reason is needed to start leisure time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/leisure has divergence. They should only diverge on their core logic and reuse the rest. Leisure reflection is also required. Find the root cause of this divergence and fix.
         - [x] Tydl: finally fix the clang
         ---
         - 08:40 to 09:33 → LeetCode Spiral 50 Advent of Code Rustfinity
@@ -175,7 +175,7 @@ internal val note05 = """
         - 12:24 → Lunch
         - 15:34 to 15:51 → Lunch
         	- .
-        - 15:51 to 16:09 → 4 word reason is needed to start lazy time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/lazy has divergence. They should only diverge on their core logic and reuse the rest. Lazy reflection is also required. Find the root cause of this divergence and fix.
+        - 15:51 to 16:09 → 4 word reason is needed to start leisure time even though I have it set to 0 in settings and tasks don't require it. I think the popup/logic for task/leisure has divergence. They should only diverge on their core logic and reuse the rest. Leisure reflection is also required. Find the root cause of this divergence and fix.
         - 16:10 to 16:13 → Break:
         - 16:13 to 16:39 → Break:
         	- 5m →

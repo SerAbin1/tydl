@@ -10,7 +10,7 @@ import java.time.LocalDate
  * Reconciles Obsidian-owned daily stats from daily notes.
  *
  * Obsidian is authoritative for: checkedTasks, allSessions, extensionsCount, extensionsMinutes,
- * focusMinutes, lazySessionMinutes, taskCheckOffsBySessionHour. Tydl-owned fields (unlocks, sleepStart, wakeTime) are preserved.
+ * focusMinutes, leisureSessionMinutes, taskCheckOffsBySessionHour. Tydl-owned fields (unlocks, sleepStart, wakeTime) are preserved.
  * Read-only with respect to Obsidian.
  */
 class ObsidianStatsReconciliation(
@@ -66,9 +66,9 @@ class ObsidianStatsReconciliation(
                 focusMinutes = stats.focusMinutes,
                 extensionsCount = stats.extensionsCount,
                 extensionsMinutes = stats.extensionsMinutes,
-                lazySessionMinutes = stats.lazySessionMinutes,
+                leisureSessionMinutes = stats.leisureSessionMinutes,
                 taskCheckOffsBySessionHour = stats.taskCheckOffsBySessionHour,
-                lazyEarnedPoints = stats.lazyEarnedPoints,
+                leisureEarnedPoints = stats.leisureEarnedPoints,
             )
         }
 
@@ -95,8 +95,8 @@ class ObsidianStatsReconciliation(
         ).toSet()
         val oldStatDates = StatsRetention.datesToDelete(store.dates(), today, retentionDays)
 
-        // Fold expired lazy net into shared prefs before deleting stats or notes, so
-        // pruning cannot make the lazy balance jump.
+        // Fold expired leisure net into shared prefs before deleting stats or notes, so
+        // pruning cannot make the leisure balance jump.
         store.clearDates(oldStatDates)
 
         val deletedNotes = parsedNotes

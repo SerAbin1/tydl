@@ -30,10 +30,10 @@ data class TydlSettings(
     val streakEnabled: Boolean = DEFAULT_STREAK,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
     val quotesEnabled: Boolean = DEFAULT_QUOTES,
-    // v7 lazy time: the enabled toggle is the real opt-out; ratio is percent of
-    // productive time (27 == 0.27) and is clamped/validated by LazyTime later.
-    val lazyTimeEnabled: Boolean = DEFAULT_LAZY_TIME,
-    val lazyTimeRatioPercent: Int = DEFAULT_LAZY_TIME_RATIO_PERCENT,
+    // v7 leisure time: the enabled toggle is the real opt-out; ratio is percent of
+    // productive time (27 == 0.27) and is clamped/validated by LeisureTime later.
+    val leisureTimeEnabled: Boolean = DEFAULT_LEISURE_TIME,
+    val leisureTimeRatioPercent: Int = DEFAULT_LEISURE_TIME_RATIO_PERCENT,
     /** Maximum minutes per session grant (1-180, default 60). */
     val maxSessionMinutes: Int = DEFAULT_MAX_SESSION_MINUTES,
     /** Minimum words for a typed reason (0 = optional, default 4). */
@@ -70,8 +70,8 @@ data class TydlSettings(
         const val DEFAULT_HABIT_GRAPH = true
         const val DEFAULT_QUOTES = true
 
-        const val DEFAULT_LAZY_TIME = true
-        const val DEFAULT_LAZY_TIME_RATIO_PERCENT = 27
+        const val DEFAULT_LEISURE_TIME = true
+        const val DEFAULT_LEISURE_TIME_RATIO_PERCENT = 27
         const val DEFAULT_MAX_SESSION_MINUTES = 60
         const val DEFAULT_MIN_REASON_WORDS = 4
         const val DEFAULT_DONE_TEXT_REQUIRED = true
@@ -116,8 +116,8 @@ class TydlSettingsStore(context: Context) {
         streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
         habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
         quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
-        lazyTimeEnabled = prefs.getBoolean(KEY_LAZY_TIME_ENABLED, TydlSettings.DEFAULT_LAZY_TIME),
-        lazyTimeRatioPercent = prefs.getInt(KEY_LAZY_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LAZY_TIME_RATIO_PERCENT),
+        leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
+        leisureTimeRatioPercent = prefs.getInt(KEY_LEISURE_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LEISURE_TIME_RATIO_PERCENT),
         maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
         minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
         doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
@@ -148,8 +148,8 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_STREAK, settings.streakEnabled)
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
-            putBoolean(KEY_LAZY_TIME_ENABLED, settings.lazyTimeEnabled)
-            putInt(KEY_LAZY_TIME_RATIO_PERCENT, settings.lazyTimeRatioPercent)
+            putBoolean(KEY_LEISURE_TIME_ENABLED, settings.leisureTimeEnabled)
+            putInt(KEY_LEISURE_TIME_RATIO_PERCENT, settings.leisureTimeRatioPercent)
             putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
             putInt(KEY_MIN_REASON_WORDS, settings.minReasonWords)
             putBoolean(KEY_DONE_TEXT_REQUIRED, settings.doneTextRequired)
@@ -188,8 +188,8 @@ class TydlSettingsStore(context: Context) {
         const val KEY_STREAK = "streak"
         const val KEY_HABIT_GRAPH = "habit_graph"
         const val KEY_QUOTES = "quotes"
-        const val KEY_LAZY_TIME_ENABLED = "lazy_time_enabled"
-        const val KEY_LAZY_TIME_RATIO_PERCENT = "lazy_time_ratio_percent"
+        const val KEY_LEISURE_TIME_ENABLED = "leisure_time_enabled"
+        const val KEY_LEISURE_TIME_RATIO_PERCENT = "leisure_time_ratio_percent"
         const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
         const val KEY_MIN_REASON_WORDS = "min_reason_words"
         const val KEY_DONE_TEXT_REQUIRED = "done_text_required"

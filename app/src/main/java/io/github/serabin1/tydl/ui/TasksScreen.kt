@@ -66,24 +66,24 @@ import java.util.Locale
 
 /**
  * The unlock prompt: one continuous list of [actions]. Task buttons keep their Obsidian order;
- * Lazy, Add task and Just 1 min sit at random positions among them, so none has a memorisable
- * spot. The Lazy, Add task and Reason+Time popup state lives here.
+ * Leisure, Add task and Just 1 min sit at random positions among them, so none has a memorisable
+ * spot. The Leisure, Add task and Reason+Time popup state lives here.
  */
 @Composable
 fun TasksScreen(
     actions: List<PromptAction>,
-    lazyTime: Int,
+    leisureTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onTask: (Task, String, Int, Boolean) -> Unit,
     onAddTask: (String) -> Unit,
     onSetReminder: (Task, LocalDateTime) -> Unit = { _, _ -> },
     onRemoveReminder: (Task) -> Unit = {},
-    onLazy: (minutes: Int, reason: String) -> Unit,
+    onLeisure: (minutes: Int, reason: String) -> Unit,
     onJustAMinute: () -> Unit,
     onTurnOffPhone: () -> Unit,
 ) {
-    var showLazy by remember { mutableStateOf(false) }
+    var showLeisure by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
     var showReasonTime by remember { mutableStateOf(false) }
     var pendingTask by remember { mutableStateOf<Task?>(null) }
@@ -141,18 +141,18 @@ fun TasksScreen(
                         Text("Add task", style = MaterialTheme.typography.titleSmall, color = Tide)
                     }
 
-                    PromptAction.LazyAction -> PromptActionButton(onClick = { showLazy = true }) {
+                    PromptAction.LeisureAction -> PromptActionButton(onClick = { showLeisure = true }) {
                         // Always tappable: at 0 (or in debt) the popup opens with Start disabled.
-                        val remainingMinutes = lazyTime.coerceAtLeast(0)
-                        val lazyColor = if (remainingMinutes == 0) Mist else Tide
+                        val remainingMinutes = leisureTime.coerceAtLeast(0)
+                        val leisureColor = if (remainingMinutes == 0) Mist else Tide
                         Text(
-                            text = if (lazyTime < 0) {
-                                "Lazy · ${formatMinutes(-lazyTime)} in debt"
+                            text = if (leisureTime < 0) {
+                                "Leisure · ${formatMinutes(-leisureTime)} in debt"
                             } else {
-                                "Lazy · ${formatMinutes(remainingMinutes)} left"
+                                "Leisure · ${formatMinutes(remainingMinutes)} left"
                             },
                             style = MaterialTheme.typography.titleSmall,
-                            color = lazyColor,
+                            color = leisureColor,
                         )
                     }
 
@@ -169,13 +169,13 @@ fun TasksScreen(
             }
             Spacer(Modifier.height(32.dp))
         }
-        LazyTimeEntry(
-            open = showLazy,
-            lazyTime = lazyTime,
+        LeisureTimeEntry(
+            open = showLeisure,
+            leisureTime = leisureTime,
             maxMinutes = maxMinutes,
             minReasonWords = minReasonWords,
-            onDismiss = { showLazy = false },
-            onStart = onLazy,
+            onDismiss = { showLeisure = false },
+            onStart = onLeisure,
         )
         AddTaskEntry(
             open = showAddTask,

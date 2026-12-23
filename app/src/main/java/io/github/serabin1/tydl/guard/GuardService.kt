@@ -21,7 +21,7 @@ import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
-import io.github.serabin1.tydl.domain.LazyTime
+import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.GuardEffect
@@ -236,34 +236,34 @@ class GuardService : Service() {
                 val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
                 val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
                 val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
-                val lazyExempt = command.getBooleanExtra(GuardActions.EXTRA_LAZY_EXEMPT, false)
-                // Lazy means no resolved task text; productive (task) sessions are never gated.
+                val leisureExempt = command.getBooleanExtra(GuardActions.EXTRA_LEISURE_EXEMPT, false)
+                // Leisure means no resolved task text; productive (task) sessions are never gated.
                 val settings = settingsStore.load()
                 val requestedMinutes =
                     minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
                 val at = now()
                 val todayKey = TydlDay.key(at, settings.rolloverHour)
-                val carried = dailyStatsStore.lazyCarryInto(todayKey)
+                val carried = dailyStatsStore.leisureCarryInto(todayKey)
                 val today = dailyStatsStore.loadToday()
-                val check = checkLazyStart(
+                val check = checkLeisureStart(
                     taskText = taskText,
                     requestedMinutes = requestedMinutes,
                     settings = settings,
                     carriedOverMinutes = carried,
-                    earnedMinutes = today.lazyEarnedMinutes,
-                    lazySessionMinutes = today.lazySessionMinutes,
-                    lazyExempt = lazyExempt,
+                    earnedMinutes = today.leisureEarnedMinutes,
+                    leisureSessionMinutes = today.leisureSessionMinutes,
+                    leisureExempt = leisureExempt,
                 )
                 val remainingMinutes = check.remainingMinutes
                 if (!check.allowed) {
                     TydlLog.i(
                         LogTag.SESSION,
-                        "lazy start refused remaining=$remainingMinutes requested=$requestedMinutes",
+                        "leisure start refused remaining=$remainingMinutes requested=$requestedMinutes",
                     )
                     if (Settings.canDrawOverlays(this)) {
                         showReasonTime()
                     } else {
-                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused lazy prompt")
+                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused leisure prompt")
                     }
                 } else {
                     val sessionReason = NoteMutations.sessionReason(taskText, enteredReason)
@@ -275,7 +275,7 @@ class GuardService : Service() {
                             now = now(),
                             task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
                             lockIn = lockIn,
-                            lazyRatePercent = settings.lazyTimeRatioPercent,
+                            leisureRatePercent = settings.leisureTimeRatioPercent,
                         ),
                     )
                     // The session header is written up front: matching it later to the nth checked
@@ -516,7 +516,7 @@ class GuardService : Service() {
             taskText = task.text,
             taskDisplay = TaskDisplay.display(task),
             lockIn = lockIn,
-            lazyExempt = false,
+            leisureExempt = false,
         )
     }
 
@@ -568,14 +568,14 @@ class GuardService : Service() {
         val settings = settingsStore.load()
         val actions = PromptActions.build(
             tasks = snapshot.tasks,
-            lazyEnabled = settings.lazyTimeEnabled,
+            leisureEnabled = settings.leisureTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
-        val lazyTime = if (settings.lazyTimeEnabled) currentLazyTime() else 0
+        val leisureTime = if (settings.leisureTimeEnabled) currentLeisureTime() else 0
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
-                lazyTime = lazyTime,
+                leisureTime = leisureTime,
                 maxMinutes = settings.maxSessionMinutes,
                 minReasonWords = settings.minReasonWords,
             )
@@ -601,21 +601,21 @@ class GuardService : Service() {
         when (screen) {
             is OverlayScreen.Tasks -> TasksScreen(
                 actions = screen.actions,
-                lazyTime = screen.lazyTime,
+                leisureTime = screen.leisureTime,
                 maxMinutes = screen.maxMinutes,
                 minReasonWords = screen.minReasonWords,
                 onTask = ::pickTask,
                 onAddTask = ::addTaskFromPrompt,
                 onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
                 onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
-                onLazy = { minutes, reason ->
+                onLeisure = { minutes, reason ->
                     overlays.dismissIf { it is OverlayScreen.Tasks }
                     GuardActions.startSession(
                         this@GuardService,
                         reason,
                         minutes,
                         taskText = null,
-                        lazyExempt = false,
+                        leisureExempt = false,
                     )
                 },
                 onJustAMinute = ::justAMinute,
@@ -631,7 +631,7 @@ class GuardService : Service() {
                 session = screen.session,
                 now = screen.now,
                 task = screen.task,
-                lazyExtensionAvailableMinutes = screen.lazyExtensionAvailableMinutes,
+                leisureExtensionAvailableMinutes = screen.leisureExtensionAvailableMinutes,
                 notice = screen.notice,
                 onTaskFinished = { completeTask() },
                 onDone = { reflection ->
@@ -702,18 +702,18 @@ class GuardService : Service() {
     private fun extendSession(reason: String, minutes: Int) {
         val live = state.session
         val settings = settingsStore.load()
-        // Lazy (Break) extensions are gated against the day's remaining lazy time, reserving
+        // Leisure (Break) extensions are gated against the day's remaining leisure time, reserving
         // the running session's elapsed minutes. Only when daily stats are enabled: stats
         // are the ledger (see ACTION_START). Productive sessions are never gated.
-        if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
+        if (live != null && live.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
-            val lazyTime = currentLazyTime()
-            val extensionAvailable = (lazyTime - elapsedMinutes).coerceAtLeast(0)
-            if (!LazyTime.canAfford(extensionAvailable, safeMinutes)) {
+            val leisureTime = currentLeisureTime()
+            val extensionAvailable = (leisureTime - elapsedMinutes).coerceAtLeast(0)
+            if (!LeisureTime.canAfford(extensionAvailable, safeMinutes)) {
                 TydlLog.i(
                     LogTag.SESSION,
-                    "lazy extension refused lazyTime=$lazyTime elapsed=$elapsedMinutes " +
+                    "leisure extension refused leisureTime=$leisureTime elapsed=$elapsedMinutes " +
                         "available=$extensionAvailable requested=$safeMinutes",
                 )
                 // The session is unchanged and still overrun, so the expiry stays up —
@@ -726,7 +726,7 @@ class GuardService : Service() {
                     overlays.show(
                         expiryScreen(
                             live,
-                            notice = "Not enough lazy time: $extensionAvailable min left.",
+                            notice = "Not enough leisure time: $extensionAvailable min left.",
                         )
                     )
                 }
@@ -814,18 +814,18 @@ class GuardService : Service() {
     }
 
     /**
-     * Snapshots everything the expiry screen shows, including how many lazy minutes a Break
-     * session may still extend by (null when ungated: productive session, or lazy/stats off).
+     * Snapshots everything the expiry screen shows, including how many leisure minutes a Break
+     * session may still extend by (null when ungated: productive session, or leisure/stats off).
      * The snapshot goes stale as elapsed grows; the extend gate re-checks authoritatively.
      */
     private fun expiryScreen(session: Session, notice: String? = null): OverlayScreen.Expiry {
         val settings = settingsStore.load()
-        val lazyAvailable = if (
-            session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
+        val leisureAvailable = if (
+            session.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled
         ) {
             val elapsedMinutes = session.elapsedMinutes(now())
-            val lazyTime = currentLazyTime()
-            (lazyTime - elapsedMinutes).coerceAtLeast(0)
+            val leisureTime = currentLeisureTime()
+            (leisureTime - elapsedMinutes).coerceAtLeast(0)
         } else {
             null
         }
@@ -833,7 +833,7 @@ class GuardService : Service() {
             session = session,
             now = now(),
             task = state.selectedTask?.raw,
-            lazyExtensionAvailableMinutes = lazyAvailable,
+            leisureExtensionAvailableMinutes = leisureAvailable,
             notice = notice,
             maxMinutes = settings.maxSessionMinutes,
             maxExtensions = settings.maxExtensions,
@@ -913,14 +913,14 @@ class GuardService : Service() {
 
     private fun now(): Long = System.currentTimeMillis()
 
-    /** Today's signed lazy-time balance, folding earlier Tydl days in. */
-    private fun currentLazyTime(): Int {
+    /** Today's signed leisure-time balance, folding earlier Tydl days in. */
+    private fun currentLeisureTime(): Int {
         val today = dailyStatsStore.loadToday()
-        val carried = dailyStatsStore.lazyCarryInto(today.date)
-        return LazyTime.lazyTime(
+        val carried = dailyStatsStore.leisureCarryInto(today.date)
+        return LeisureTime.leisureTime(
             carriedOverMinutes = carried,
-            earnedMinutes = today.lazyEarnedMinutes,
-            lazySessionMinutes = today.lazySessionMinutes,
+            earnedMinutes = today.leisureEarnedMinutes,
+            leisureSessionMinutes = today.leisureSessionMinutes,
         )
     }
 
