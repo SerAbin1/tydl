@@ -427,6 +427,51 @@ class DailyStatsStoreTest {
         assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
     }
 
+    @Test
+    fun `deleting an expired day folds its lazy credit into the carried balance`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th: 100 productive earns 27 at 27%, 10 lazy spent -> net +17.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        val before = store.lazyCarryInto(day("2026-11-25"), 27)
+
+        store.clearDates(listOf(day("2026-11-24")))
+
+        assertEquals(before, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26"), 27))
+    }
+
+    @Test
+    fun `deleting an expired day folds its lazy debt into the carried balance`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 24th: 100 productive earns 27 at 27%, 40 lazy spent -> net -13.
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 40))
+        val before = store.lazyCarryInto(day("2026-11-25"), 27)
+
+        store.clearDates(listOf(day("2026-11-24")))
+
+        assertEquals(before, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(-13, store.lazyCarryInto(day("2026-11-26"), 27))
+    }
+
+    @Test
+    fun `deleting multiple expired days folds all of them in one transaction`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // 23rd net +17, 24th net +7 -> 24 carried into the 26th.
+        store.save(DailyStats.forDate(day("2026-11-23")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 20))
+        val before = store.lazyCarryInto(day("2026-11-26"), 27)
+        val writesBefore = prefs(ctx).applyCount
+
+        store.clearDates(listOf(day("2026-11-23"), day("2026-11-24")))
+
+        assertEquals(before, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(24, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(writesBefore + 1, prefs(ctx).applyCount)
+    }
+
     // --- Suspected bugs (confirmed failing 2026-11 run; awaiting prod fix approval) ---
 
     @Ignore("BUG confirmed: record* reuses pendingStats regardless of date, so an unlock on the 26th merges into the 25th's pending record. Awaiting approval to fix DailyStatsStore.")
