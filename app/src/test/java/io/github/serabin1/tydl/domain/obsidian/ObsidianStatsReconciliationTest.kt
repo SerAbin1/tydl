@@ -234,7 +234,11 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(
-            DailyStats.forDate(day("2026-12-04")).copy(lazySessionMinutes = 999, focusMinutes = 999),
+            DailyStats.forDate(day("2026-12-04")).copy(
+                lazySessionMinutes = 999,
+                lazyEarnedPoints = 999,
+                focusMinutes = 999,
+            ),
         )
 
         val result = reconcile(
@@ -248,8 +252,55 @@ class ObsidianStatsReconciliationTest {
         val updated = dailyStatsStore.load(day("2026-12-04"))
         assertEquals(91, updated.focusMinutes)
         assertEquals(300, updated.lazySessionMinutes)
+        assertEquals(0, updated.lazyEarnedPoints)
         assertEquals(11, updated.allSessions)
         assertEquals(7, updated.checkedTasks)
+    }
+
+    @Test
+    fun `reconciliation rebuilds lazyEarnedPoints from session rate markers and ignores break markers`() {
+        val content = listOf(
+            "",
+            "- [x] Study Rust",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 08:30 to 09:15 → Study Rust",
+            "\t- Finished the parser implementation.",
+            "\t- tydl-lazy-rate: 27%",
+            "- 09:15 to 09:45 → Break: Rest",
+            "\t- tydl-lazy-rate: 50%",
+            "- 10:00 to 10:10 → Quick task",
+            "\t- tydl-lazy-rate: 50%",
+        ).joinToString("\n")
+        val ctx = FakeContext()
+        val dailyStatsStore = store(ctx)
+        dailyStatsStore.save(
+            DailyStats.forDate(day("2026-12-02")).copy(
+                lazyEarnedPoints = 999,
+                lazySessionMinutes = 999,
+                focusMinutes = 999,
+            ),
+        )
+
+        val result = reconcile(
+            vault = vault("02-12-2026.md" to content),
+            store = dailyStatsStore,
+            today = localDate("2026-12-04"),
+            windowDays = 7,
+        )
+
+        assertTrue(result.isSuccess)
+        val updated = dailyStatsStore.load(day("2026-12-02"))
+        assertEquals(55, updated.focusMinutes)
+        assertEquals(30, updated.lazySessionMinutes)
+        assertEquals(45 * 27 + 10 * 50, updated.lazyEarnedPoints)
+        assertEquals(17, updated.lazyEarnedMinutes)
+        assertEquals(3, updated.allSessions)
     }
 
     @Test
@@ -562,6 +613,7 @@ class ObsidianStatsReconciliationTest {
             focusMinutes = r.focusMinutes,
             extensionsCount = r.extensionsCount,
             lazySessionMinutes = r.lazySessionMinutes,
+            lazyEarnedPoints = r.lazyEarnedPoints,
             taskCheckOffsBySessionHour = r.taskCheckOffsBySessionHour,
         )
     }
@@ -586,6 +638,36 @@ class ObsidianStatsReconciliationTest {
     private fun snapshot(store: DailyStatsStore, vararg dates: String): List<DailyStats> =
         dates.map { store.load(day(it)) }
 
+
+    @Test
+    fun `deleteOlderNotes carries lazy net into shared prefs before pruning old stats`() {
+        val ctx = FakeContext()
+        val store = store(ctx)
+        val today = localDate("2026-12-10")
+        store.save(
+            DailyStats.forDate(day("2026-12-01")).copy(
+                lazyEarnedPoints = 2700,
+                lazySessionMinutes = 10,
+            ),
+        )
+        val v = FakeDailyNoteVault(
+            configured = true,
+            format = format,
+            files = linkedMapOf(
+                "01-12-2026.md" to "note",
+                "10-12-2026.md" to "note",
+            ),
+        )
+        val before = store.lazyCarryInto(day("2026-12-10"))
+
+        val res = ObsidianStatsReconciliation(v, store).deleteOlderNotes(today, 7)
+
+        assertTrue(res.isSuccess)
+        assertEquals(listOf(day("2026-12-01")), res.getOrThrow().deletedDates)
+        assertEquals(emptyList<DayKey>(), store.dates())
+        assertEquals(before, store.lazyCarryInto(day("2026-12-10")))
+        assertEquals(17, store.lazyCarryInto(day("2026-12-11")))
+    }
 
     @Test
     fun `deleteOlderNotes off deletes nothing`() {

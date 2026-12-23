@@ -63,6 +63,30 @@ class GuardCodecTest {
     }
 
     @Test
+    fun `session lazy rates round-trip for live and completed sessions`() {
+        val state = GuardState(
+            session = Session.start(
+                reason = "Write the design doc",
+                minutes = 5,
+                now = t0,
+                lazyRatePercent = 50,
+            ),
+            completedSession = Session.start(
+                reason = "Break: rest",
+                minutes = 15,
+                now = t0 - minute,
+                lazyRatePercent = 27,
+            ),
+        )
+
+        val restored = GuardCodec.decode(GuardCodec.encode(state))
+
+        assertEquals(50, restored.session?.lazyRatePercent)
+        assertEquals(27, restored.completedSession?.lazyRatePercent)
+        assertEquals(state, restored)
+    }
+
+    @Test
     fun `a quick pause flag round-trips`() {
         val state = GuardState(
             pausedUntil = t0 + 2 * minute,

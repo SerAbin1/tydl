@@ -330,6 +330,158 @@ class ObsidianReconstructionTest {
 
         assertEquals(30, stats.focusMinutes)
         assertEquals(0, stats.lazySessionMinutes)
+        assertEquals(0, stats.lazyEarnedPoints)
         assertEquals(1, stats.allSessionsCompleted)
+    }
+
+    @Test
+    fun `lazy rate marker after the done reflection derives earned minutes from session duration`() {
+        val content = listOf(
+            "",
+            "- [x] Study Rust",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 08:30 to 09:15 → Study Rust",
+            "\t- Finished the parser implementation.",
+            "\t- tydl-lazy-rate: 27%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(45, stats.focusMinutes)
+        assertEquals(45 * 27, stats.lazyEarnedPoints)
+        assertEquals(12, stats.lazyEarnedMinutes)
+        assertEquals(0, stats.extensionsCount)
+        assertEquals(1, stats.allSessionsCompleted)
+    }
+
+    @Test
+    fun `session points accumulate fractionally within a day before flooring`() {
+        val content = listOf(
+            "",
+            "- [x] Task A",
+            "- [x] Task B",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 09:00 to 09:03 → Task A",
+            "\t- 3m → extension",
+            "\t- tydl-lazy-rate: 27%",
+            "- 09:10 to 09:17 → Task B",
+            "\t- tydl-lazy-rate: 27%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(10, stats.focusMinutes)
+        assertEquals(270, stats.lazyEarnedPoints) // per-session flooring would lose one point-minute
+        assertEquals(2, stats.lazyEarnedMinutes)
+        assertEquals(1, stats.extensionsCount)
+        assertEquals(3, stats.extensionsMinutes)
+    }
+
+    @Test
+    fun `each session is earned at its own stamped rate`() {
+        val content = listOf(
+            "",
+            "- [x] Task A",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 09:00 to 09:10 → Task A",
+            "\t- tydl-lazy-rate: 27%",
+            "- 10:00 to 10:10 → Task B",
+            "\t- tydl-lazy-rate: 50%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(20, stats.focusMinutes)
+        assertEquals(10 * 27 + 10 * 50, stats.lazyEarnedPoints)
+        assertEquals(7, stats.lazyEarnedMinutes)
+    }
+
+    @Test
+    fun `a break session marker is ignored and its duration stays lazy spend`() {
+        val content = listOf(
+            "",
+            "- [ ] Task A",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 09:00 to 09:30 → Break: Rest",
+            "\t- tydl-lazy-rate: 27%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(0, stats.focusMinutes)
+        assertEquals(0, stats.lazyEarnedPoints)
+        assertEquals(30, stats.lazySessionMinutes)
+    }
+
+    @Test
+    fun `an incomplete session with a rate marker does not earn`() {
+        val content = listOf(
+            "",
+            "- [ ] Task A",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 09:00 → Task A",
+            "\t- tydl-lazy-rate: 27%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(0, stats.focusMinutes)
+        assertEquals(0, stats.lazyEarnedPoints)
+        assertEquals(0, stats.allSessionsCompleted)
+    }
+
+    @Test
+    fun `a rate marker nested under a completed session is not counted as an extension`() {
+        val content = listOf(
+            "",
+            "- [x] Study Rust",
+            "",
+            "---",
+            "",
+            "-",
+            "",
+            "---",
+            "",
+            "- 09:00 to 09:30 → Study Rust",
+            "\t- 10m → more time",
+            "\t- tydl-lazy-rate: 27%",
+        ).joinToString("\n")
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(1, stats.extensionsCount)
+        assertEquals(10, stats.extensionsMinutes)
+        assertEquals(30, stats.focusMinutes)
+        assertEquals(30 * 27, stats.lazyEarnedPoints)
     }
 }

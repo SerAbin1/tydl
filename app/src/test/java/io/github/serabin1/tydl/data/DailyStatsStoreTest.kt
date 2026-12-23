@@ -24,6 +24,12 @@ class DailyStatsStoreTest {
 
     private fun day(date: String) = DayKey.parse(date)
 
+    private fun lazyDay(date: String, earnedPoints: Int, spent: Int = 0) =
+        DailyStats.forDate(day(date)).copy(
+            lazyEarnedPoints = earnedPoints,
+            lazySessionMinutes = spent,
+        )
+
     private fun prefs(ctx: FakeContext) = ctx.getPrefs("tydl_daily_stats")
 
     private fun raw(ctx: FakeContext, date: String, value: String) {
@@ -97,6 +103,7 @@ class DailyStatsStoreTest {
             unlocks = 7,
             taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
             lazySessionMinutes = 12,
+            lazyEarnedPoints = 1215,
         )
 
         store.save(stats)
@@ -105,7 +112,7 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `encode writes taskCheckOffsBySessionHour at pipe index 9 and lazySessionMinutes at pipe index 10`() {
+    fun `encode writes taskCheckOffsBySessionHour at pipe index 9, lazySessionMinutes at 10, and lazyEarnedPoints at 11`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val stats = DailyStats(
@@ -118,16 +125,17 @@ class DailyStatsStoreTest {
             unlocks = 7,
             taskCheckOffsBySessionHour = mapOf(14 to 1),
             lazySessionMinutes = 9,
+            lazyEarnedPoints = 1215,
         )
 
         store.save(stats)
 
         val raw = prefs(ctx).getString("stats_2026-11-25", null)
-        assertEquals("3|2|45|1|5|7|-|-|-|14=1|9", raw)
+        assertEquals("3|2|45|1|5|7|-|-|-|14=1|9|1215", raw)
     }
 
     @Test
-    fun `a legacy record without index 10 decodes lazySessionMinutes as 0`() {
+    fun `a legacy record without index 10 or 11 decodes lazy fields as 0`() {
         val ctx = FakeContext()
         raw(ctx, "2026-11-25", "1|2|30|1|5|4|-|-|0|9=2;14=1")
         val store = DailyStatsStore(ctx) { 4 }
@@ -135,6 +143,7 @@ class DailyStatsStoreTest {
         val loaded = store.load(day("2026-11-25"))
 
         assertEquals(0, loaded.lazySessionMinutes)
+        assertEquals(0, loaded.lazyEarnedPoints)
         assertEquals(mapOf(9 to 2, 14 to 1), loaded.taskCheckOffsBySessionHour)
     }
 
@@ -279,6 +288,51 @@ class DailyStatsStoreTest {
     }
 
     @Test
+    fun `productive session end credits lazy points at the rate captured for that session`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.recordSessionEnd(
+            45,
+            at(25, 10),
+            lazy = false,
+            now = at(25, 11),
+            lazyRatePercent = 27,
+        )
+        store.recordSessionEnd(
+            10,
+            at(25, 12),
+            lazy = false,
+            now = at(25, 13),
+            lazyRatePercent = 50,
+        )
+        store.flush()
+
+        val loaded = store.load(day("2026-11-25"))
+        assertEquals(55, loaded.focusMinutes)
+        assertEquals(45 * 27 + 10 * 50, loaded.lazyEarnedPoints)
+        assertEquals(17, loaded.lazyEarnedMinutes)
+        assertEquals(0, loaded.lazySessionMinutes)
+    }
+
+    @Test
+    fun `lazy session end records spend only and never earns points`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.recordSessionEnd(
+            20,
+            at(25, 10),
+            lazy = true,
+            now = at(25, 11),
+            lazyRatePercent = 50,
+        )
+        store.flush()
+
+        val loaded = store.load(day("2026-11-25"))
+        assertEquals(20, loaded.lazySessionMinutes)
+        assertEquals(0, loaded.lazyEarnedPoints)
+    }
+
+    @Test
     fun `replaceObsidianStats sets lazySessionMinutes and preserves unlocks and sleep`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
@@ -297,10 +351,13 @@ class DailyStatsStoreTest {
             extensionsMinutes = 5,
             lazySessionMinutes = 9,
             taskCheckOffsBySessionHour = mapOf(14 to 1),
+            lazyEarnedPoints = 1215,
         )
 
         val loaded = store.load(date)
         assertEquals(9, loaded.lazySessionMinutes)
+        assertEquals(1215, loaded.lazyEarnedPoints)
+        assertEquals(12, loaded.lazyEarnedMinutes)
         assertEquals(2, loaded.checkedTasks)
         assertEquals(1, loaded.allSessions)
         assertEquals(40, loaded.focusMinutes)
@@ -373,27 +430,52 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
 
-        assertEquals(0, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(0, store.lazyCarryInto(day("2026-11-25")))
     }
 
     @Test
     fun `lazyCarryInto carries previous Tydl day's signed lazy balance into the next day`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        // 24th: 100 productive earns 27 at 27%, 10 lazy spent -> net +17 carried into the 25th.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        // 24th: 2700 points earns 27m, 10 lazy spent -> net +17 carried into the 25th.
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
 
-        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25")))
+    }
+
+    @Test
+    fun `lazyCarryInto uses stored earned minutes and ignores focus minutes`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        // Focus alone must not re-earn anything; only the recorded credit counts.
+        store.save(
+            DailyStats.forDate(day("2026-11-24")).copy(
+                focusMinutes = 100,
+                lazyEarnedPoints = 500 * 100,
+                lazySessionMinutes = 10,
+            ),
+        )
+
+        assertEquals(490, store.lazyCarryInto(day("2026-11-25")))
     }
 
     @Test
     fun `lazyCarryInto carries debt when the previous day overran its lazy budget`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        // 24th: 100 productive earns 27, 40 lazy spent -> net -13 carried into the 25th.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 40))
+        // 24th: 2700 points earns 27m, 40 lazy spent -> net -13 carried into the 25th.
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 40))
 
-        assertEquals(-13, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(-13, store.lazyCarryInto(day("2026-11-25")))
+    }
+
+    @Test
+    fun `lazyCarryInto floors each day's points at the whole-minute boundary`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.save(lazyDay("2026-11-24", earnedPoints = 270)) // 2.7m -> 2m
+
+        assertEquals(2, store.lazyCarryInto(day("2026-11-25")))
     }
 
     @Test
@@ -401,58 +483,58 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 24th net +17, no record for the 25th, fresh on the 26th -> still 17 carried.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
 
-        assertEquals(17, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26")))
     }
 
     @Test
     fun `lazyCarryInto accumulates the net lazy position across multiple days`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        // 24th net +17, 25th: 100 productive earns 27, 20 lazy spent -> net +7.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
-        store.save(DailyStats.forDate(day("2026-11-25")).copy(focusMinutes = 100, lazySessionMinutes = 20))
+        // 24th net +17, 25th: 2700 points earns 27m, 20 lazy spent -> net +7.
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
+        store.save(lazyDay("2026-11-25", earnedPoints = 2700, spent = 20))
 
-        assertEquals(24, store.lazyCarryInto(day("2026-11-26"), 27)) // 17 + 7
+        assertEquals(24, store.lazyCarryInto(day("2026-11-26"))) // 17 + 7
     }
 
     @Test
     fun `lazyCarryInto is idempotent within the same day`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
 
-        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
-        assertEquals(17, store.lazyCarryInto(day("2026-11-25"), 27))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25")))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-25")))
     }
 
     @Test
     fun `deleting an expired day folds its lazy credit into the carried balance`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        // 24th: 100 productive earns 27 at 27%, 10 lazy spent -> net +17.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 10))
-        val before = store.lazyCarryInto(day("2026-11-25"), 27)
+        // 24th: 2700 points earns 27m, 10 lazy spent -> net +17.
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
+        val before = store.lazyCarryInto(day("2026-11-25"))
 
         store.clearDates(listOf(day("2026-11-24")))
 
-        assertEquals(before, store.lazyCarryInto(day("2026-11-25"), 27))
-        assertEquals(17, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(before, store.lazyCarryInto(day("2026-11-25")))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26")))
     }
 
     @Test
     fun `deleting an expired day folds its lazy debt into the carried balance`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        // 24th: 100 productive earns 27 at 27%, 40 lazy spent -> net -13.
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 40))
-        val before = store.lazyCarryInto(day("2026-11-25"), 27)
+        // 24th: 2700 points earns 27m, 40 lazy spent -> net -13.
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 40))
+        val before = store.lazyCarryInto(day("2026-11-25"))
 
         store.clearDates(listOf(day("2026-11-24")))
 
-        assertEquals(before, store.lazyCarryInto(day("2026-11-25"), 27))
-        assertEquals(-13, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(before, store.lazyCarryInto(day("2026-11-25")))
+        assertEquals(-13, store.lazyCarryInto(day("2026-11-26")))
     }
 
     @Test
@@ -460,16 +542,43 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         // 23rd net +17, 24th net +7 -> 24 carried into the 26th.
-        store.save(DailyStats.forDate(day("2026-11-23")).copy(focusMinutes = 100, lazySessionMinutes = 10))
-        store.save(DailyStats.forDate(day("2026-11-24")).copy(focusMinutes = 100, lazySessionMinutes = 20))
-        val before = store.lazyCarryInto(day("2026-11-26"), 27)
+        store.save(lazyDay("2026-11-23", earnedPoints = 2700, spent = 10))
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 20))
+        val before = store.lazyCarryInto(day("2026-11-26"))
         val writesBefore = prefs(ctx).applyCount
 
         store.clearDates(listOf(day("2026-11-23"), day("2026-11-24")))
 
-        assertEquals(before, store.lazyCarryInto(day("2026-11-26"), 27))
-        assertEquals(24, store.lazyCarryInto(day("2026-11-26"), 27))
+        assertEquals(before, store.lazyCarryInto(day("2026-11-26")))
+        assertEquals(24, store.lazyCarryInto(day("2026-11-26")))
         assertEquals(writesBefore + 1, prefs(ctx).applyCount)
+    }
+
+    @Test
+    fun `an already-carried day cannot be double-counted after reconciliation recreates its stats`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.save(lazyDay("2026-11-24", earnedPoints = 2700, spent = 10))
+        store.clearDates(listOf(day("2026-11-24")))
+
+        // A later reconciliation re-adds the old day from its note.
+        store.replaceObsidianStats(
+            date = day("2026-11-24"),
+            checkedTasks = 1,
+            allSessions = 1,
+            focusMinutes = 100,
+            extensionsCount = 0,
+            extensionsMinutes = 0,
+            lazySessionMinutes = 10,
+            taskCheckOffsBySessionHour = emptyMap(),
+            lazyEarnedPoints = 2700,
+        )
+
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26")))
+
+        // Clearing the recreated record again must not fold its net a second time.
+        store.clearDates(listOf(day("2026-11-24")))
+        assertEquals(17, store.lazyCarryInto(day("2026-11-26")))
     }
 
     // --- Suspected bugs (confirmed failing 2026-11 run; awaiting prod fix approval) ---

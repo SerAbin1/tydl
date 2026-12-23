@@ -89,6 +89,28 @@ class ReflectionNotesTest {
     }
 
     @Test
+    fun `session done writes the lazy rate marker after the done reflection`() {
+        val ended = "- 00:16 to 00:40 → finish the design doc"
+        val done = "\t- Took much longer but I'm the better for it, I think."
+        val marker = "\t- tydl-lazy-rate: 27%"
+        val updated = ReflectionNotes.withSessionDone(
+            sessionNote(),
+            "- 00:16 → finish the design doc",
+            ended,
+            done,
+            rateMarker = marker,
+        )
+
+        val extIdx = updated.indexOf("\t- 45m → Implementation underway.")
+        val doneIdx = updated.indexOf(done)
+        val markerIdx = updated.indexOf(marker)
+        val quoteIdx = updated.indexOf("> [!quote]")
+        assertTrue(extIdx < doneIdx)
+        assertTrue(doneIdx < markerIdx)
+        assertTrue(markerIdx < quoteIdx)
+    }
+
+    @Test
     fun `session done without a matching header appends a standalone completed block`() {
         val ended = "- 00:16 to 00:40 → finish the design doc"
         val done = "\t- Took much longer but I'm the better for it, I think."
@@ -97,6 +119,26 @@ class ReflectionNotesTest {
         assertTrue(updated.contains(ended))
         assertTrue(updated.contains(done))
         assertTrue(updated.indexOf(done) > updated.indexOf(ended))
+    }
+
+    @Test
+    fun `standalone completed block keeps header then done then lazy rate marker`() {
+        val ended = "- 00:16 to 00:40 → finish the design doc"
+        val done = "\t- Took much longer but I'm the better for it, I think."
+        val marker = "\t- tydl-lazy-rate: 50%"
+        val updated = ReflectionNotes.withSessionDone(
+            sessionNote(),
+            "- 00:99 → nowhere",
+            ended,
+            done,
+            rateMarker = marker,
+        )
+
+        val endedIdx = updated.indexOf(ended)
+        val doneIdx = updated.indexOf(done)
+        val markerIdx = updated.indexOf(marker)
+        assertTrue(endedIdx < doneIdx)
+        assertTrue(doneIdx < markerIdx)
     }
 
     @Test

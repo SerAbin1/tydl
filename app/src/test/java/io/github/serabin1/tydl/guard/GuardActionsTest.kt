@@ -70,7 +70,7 @@ class GuardActionsTest {
             requestedMinutes = 15,
             settings = defaultSettings,
             carriedOverMinutes = 0,
-            productiveMinutes = 0,
+            earnedMinutes = 0,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )
@@ -84,7 +84,7 @@ class GuardActionsTest {
             requestedMinutes = 5,
             settings = defaultSettings,
             carriedOverMinutes = 0,
-            productiveMinutes = 100,
+            earnedMinutes = 27,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )
@@ -100,7 +100,7 @@ class GuardActionsTest {
             requestedMinutes = 30,
             settings = defaultSettings,
             carriedOverMinutes = 0,
-            productiveMinutes = 100,
+            earnedMinutes = 27,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )
@@ -115,7 +115,7 @@ class GuardActionsTest {
             requestedMinutes = 1,
             settings = defaultSettings,
             carriedOverMinutes = 0,
-            productiveMinutes = 0,
+            earnedMinutes = 0,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )
@@ -130,11 +130,38 @@ class GuardActionsTest {
             requestedMinutes = 60,
             settings = defaultSettings,
             carriedOverMinutes = 0,
-            productiveMinutes = 0,
+            earnedMinutes = 0,
             lazySessionMinutes = 0,
             lazyExempt = true,
         )
         assertTrue(check.allowed)
+    }
+
+    @Test
+    fun `changing the rate setting does not re-rate already earned lazy minutes`() {
+        val check = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 27,
+            settings = defaultSettings.copy(lazyTimeRatioPercent = 50),
+            carriedOverMinutes = 0,
+            earnedMinutes = 27,
+            lazySessionMinutes = 0,
+            lazyExempt = false,
+        )
+        assertTrue(check.allowed)
+        assertEquals(27, check.remainingMinutes)
+
+        val tooLong = checkLazyStart(
+            taskText = null,
+            requestedMinutes = 28,
+            settings = defaultSettings.copy(lazyTimeRatioPercent = 50),
+            carriedOverMinutes = 0,
+            earnedMinutes = 27,
+            lazySessionMinutes = 0,
+            lazyExempt = false,
+        )
+        assertFalse(tooLong.allowed)
+        assertEquals(27, tooLong.remainingMinutes)
     }
 
     @Test
@@ -145,7 +172,7 @@ class GuardActionsTest {
             requestedMinutes = 60,
             settings = settings,
             carriedOverMinutes = 0,
-            productiveMinutes = 0,
+            earnedMinutes = 0,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )
@@ -160,7 +187,7 @@ class GuardActionsTest {
             requestedMinutes = 60,
             settings = settings,
             carriedOverMinutes = 0,
-            productiveMinutes = 0,
+            earnedMinutes = 0,
             lazySessionMinutes = 0,
             lazyExempt = false,
         )

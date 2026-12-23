@@ -78,6 +78,16 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `starting a session snapshots the earn rate passed by the shell`() {
+        val step = GuardEngine.reduce(
+            GuardState(),
+            GuardEvent.Start("Email", 5, t0, lazyRatePercent = 50),
+        )
+
+        assertEquals(50, step.state.session!!.lazyRatePercent)
+    }
+
+    @Test
     fun `a lock-in session still ends into the expiry flow`() {
         val step = deadline(started(minutes = 5, lockIn = true), t0 + 5 * minute)
 
