@@ -461,7 +461,11 @@ class MainActivity : ComponentActivity() {
         val result = io.github.serabin1.tydl.domain.obsidian.ObsidianStatsReconciliation(
             vault = obsidianVault,
             store = dailyStatsStore,
-        ).deleteOlderNotes(today = today, retentionDays = settings.dailyStatsRetentionDays)
+        ).deleteOlderNotes(
+            today = today,
+            retentionDays = settings.dailyStatsRetentionDays,
+            ratioPercent = settings.lazyTimeRatioPercent,
+        )
         return result.fold(
             onSuccess = { summary ->
                 TydlLog.i(

@@ -137,10 +137,25 @@ class DailyStatsStore(
         }
     }
 
-    /** Removes the given [dates] in one commit, used by the auto-delete policy. */
-    fun clearDates(dates: List<DayKey>) {
+    /** Removes the given [dates], first folding each day's lazy net into the carried balance.
+     *
+     * All expired days are folded oldest-first and removed in one SharedPreferences transaction,
+     * so deleting a day never changes the lazy balance: its `lazyEarned - lazySpent` moves into
+     * the persisted carried balance before the record disappears.
+     */
+    fun clearDates(
+        dates: List<DayKey>,
+        ratioPercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
+    ) {
         if (dates.isEmpty()) return
-        prefs.edit { dates.forEach { remove(keyFor(it)) } }
+        var lazyCarried = loadLazyCarried()
+        for (date in dates.sorted()) {
+            lazyCarried += lazyNet(load(date), ratioPercent)
+        }
+        prefs.edit {
+            putInt(KEY_LAZY_CARRIED, lazyCarried)
+            dates.forEach { remove(keyFor(it)) }
+        }
     }
 
     /** Returns every date that has stats stored. */
@@ -162,13 +177,11 @@ class DailyStatsStore(
      * [LazyTime.lazyTime].
      */
     fun lazyCarryInto(today: DayKey, ratioPercent: Int): Int {
-        var carried = 0
+        var lazyCarried = loadLazyCarried()
         for (date in dates().filter { it < today }) {
-            val stats = load(date)
-            carried += LazyTime.earnedMinutes(stats.focusMinutes, ratioPercent) -
-                stats.lazySessionMinutes.coerceAtLeast(0)
+            lazyCarried += lazyNet(load(date), ratioPercent)
         }
-        return carried
+        return lazyCarried
     }
 
     /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
@@ -183,6 +196,17 @@ class DailyStatsStore(
     }
 
     private fun keyFor(date: DayKey) = "$PREFIX${date.value}"
+
+    private fun loadLazyCarried(): Int = prefs.getInt(KEY_LAZY_CARRIED, 0)
+
+    private fun lazyEarned(stats: DailyStats, ratioPercent: Int): Int =
+        LazyTime.earnedMinutes(stats.focusMinutes, ratioPercent)
+
+    private fun lazySpent(stats: DailyStats): Int =
+        stats.lazySessionMinutes.coerceAtLeast(0)
+
+    private fun lazyNet(stats: DailyStats, ratioPercent: Int): Int =
+        lazyEarned(stats, ratioPercent) - lazySpent(stats)
 
     private fun encode(stats: DailyStats): String {
         return listOf(
@@ -245,5 +269,6 @@ class DailyStatsStore(
     private companion object {
         const val PREFS = "tydl_daily_stats"
         const val PREFIX = "stats_"
+        const val KEY_LAZY_CARRIED = "lazy_carried_minutes"
     }
 }

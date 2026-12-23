@@ -3,6 +3,7 @@ package io.github.serabin1.tydl.domain.obsidian
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.StatsRetention
 import java.time.LocalDate
 
@@ -74,7 +75,11 @@ class ObsidianStatsReconciliation(
         return Result.success(Summary(reconciledDates = reconstructed.map { it.first }, replaced = reconstructed.size))
     }
 
-    fun deleteOlderNotes(today: LocalDate, retentionDays: Int?): Result<DeleteSummary> {
+    fun deleteOlderNotes(
+        today: LocalDate,
+        retentionDays: Int?,
+        ratioPercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
+    ): Result<DeleteSummary> {
         if (!vault.isConfigured()) return Result.failure(IllegalStateException("Vault not configured"))
 
         // Notes and stats age out independently: the rollover prune may already have cleared
@@ -95,7 +100,7 @@ class ObsidianStatsReconciliation(
             .filter { it.second in oldNoteDates }
             .count { vault.deleteNote(it.first) }
 
-        store.clearDates(oldStatDates)
+        store.clearDates(oldStatDates, ratioPercent)
         return Result.success(DeleteSummary(deletedDates = oldStatDates, deletedNotes = deletedNotes))
     }
 
