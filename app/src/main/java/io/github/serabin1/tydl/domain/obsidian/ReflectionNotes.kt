@@ -42,14 +42,29 @@ fun withExtension(content: String, header: String, bullet: String): String {
  * done text `\t- ...` beneath it (after any extensions). When the header isn't in today's
  * note, a standalone completed block is appended.
  */
-fun withSessionDone(content: String, startedHeader: String, endedHeader: String, doneBullet: String): String {
+fun withSessionDone(
+    content: String,
+    startedHeader: String,
+    endedHeader: String,
+    doneBullet: String,
+    rateMarker: String? = null,
+): String {
     val lines = content.split("\n").toMutableList()
     val bounds = reflectionBounds(lines) ?: return content
     val headerIdx = lines.subList(bounds[0], bounds[1]).indexOfFirst { it.trim() == startedHeader }
-    if (headerIdx < 0) return withReflectionBullets(content, listOf(endedHeader, doneBullet))
+    if (headerIdx < 0) {
+        val block = buildList {
+            add(endedHeader)
+            add(doneBullet)
+            rateMarker?.let(::add)
+        }
+        return withReflectionBullets(content, block)
+    }
     val absHeader = bounds[0] + headerIdx
     lines[absHeader] = endedHeader
-    lines.add(insertionPointAfter(lines, bounds, absHeader), doneBullet)
+    val insertAt = insertionPointAfter(lines, bounds, absHeader)
+    lines.add(insertAt, doneBullet)
+    if (rateMarker != null) lines.add(insertAt + 1, rateMarker)
     return lines.joinToString("\n")
 }
 

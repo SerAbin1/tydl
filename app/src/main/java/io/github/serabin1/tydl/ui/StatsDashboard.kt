@@ -45,7 +45,6 @@ internal fun StatsDashboard(
     daysWindow: Int,
     onDaysWindowChange: (Int) -> Unit,
     lazyTimeEnabled: Boolean,
-    lazyTimeRatioPercent: Int,
     lazyCarriedOverMinutes: Int = 0,
 ) {
     val today = history.last()
@@ -59,16 +58,15 @@ internal fun StatsDashboard(
     val lazyTime = if (lazyTimeEnabled) {
         LazyTime.lazyTime(
             carriedOverMinutes = lazyCarriedOverMinutes,
-            productiveMinutes = today.focusMinutes,
+            earnedMinutes = today.lazyEarnedMinutes,
             lazySessionMinutes = today.lazySessionMinutes,
-            ratioPercent = lazyTimeRatioPercent,
         )
     } else {
         0
     }
     val lazyRemaining = if (lazyTimeEnabled) {
         StatsHistory.metricSummary(history) {
-            LazyTime.remainingMinutes(it.focusMinutes, it.lazySessionMinutes, lazyTimeRatioPercent).toDouble()
+            LazyTime.remainingMinutes(it.lazyEarnedMinutes, it.lazySessionMinutes).toDouble()
         }
     } else {
         null

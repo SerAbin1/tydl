@@ -69,7 +69,6 @@ fun MainScreen(
     statsEnabled: Boolean,
     habitGraphEnabled: Boolean,
     lazyTimeEnabled: Boolean,
-    lazyTimeRatioPercent: Int,
     lazyCarriedOverMinutes: Int = 0,
     minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     doneTextRequired: Boolean = true,
@@ -171,7 +170,6 @@ fun MainScreen(
                 daysWindow = daysWindow,
                 onDaysWindowChange = onDaysWindowChange,
                 lazyTimeEnabled = lazyTimeEnabled,
-                lazyTimeRatioPercent = lazyTimeRatioPercent,
                 lazyCarriedOverMinutes = lazyCarriedOverMinutes,
             )
         } else {

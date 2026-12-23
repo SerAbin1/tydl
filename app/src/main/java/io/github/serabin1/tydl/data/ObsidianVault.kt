@@ -199,10 +199,23 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     }
 
     /** Rewrites a session's start header to its start→end total and nests the done text beneath it. */
-    fun appendSessionDone(startedHeader: String, endedHeader: String, doneBullet: String): Boolean {
+    fun appendSessionDone(
+        startedHeader: String,
+        endedHeader: String,
+        doneBullet: String,
+        rateMarker: String? = null,
+    ): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
-        return writeToday(ReflectionNotes.withSessionDone(content, startedHeader, endedHeader, doneBullet))
+        return writeToday(
+            ReflectionNotes.withSessionDone(
+                content,
+                startedHeader,
+                endedHeader,
+                doneBullet,
+                rateMarker,
+            ),
+        )
     }
 
     fun todayFileName(now: LocalDateTime = LocalDateTime.now()): String {

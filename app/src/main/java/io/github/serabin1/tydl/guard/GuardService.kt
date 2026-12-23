@@ -243,14 +243,14 @@ class GuardService : Service() {
                     minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
                 val at = now()
                 val todayKey = TydlDay.key(at, settings.rolloverHour)
-                val carried = dailyStatsStore.lazyCarryInto(todayKey, settings.lazyTimeRatioPercent)
+                val carried = dailyStatsStore.lazyCarryInto(todayKey)
                 val today = dailyStatsStore.loadToday()
                 val check = checkLazyStart(
                     taskText = taskText,
                     requestedMinutes = requestedMinutes,
                     settings = settings,
                     carriedOverMinutes = carried,
-                    productiveMinutes = today.focusMinutes,
+                    earnedMinutes = today.lazyEarnedMinutes,
                     lazySessionMinutes = today.lazySessionMinutes,
                     lazyExempt = lazyExempt,
                 )
@@ -275,6 +275,7 @@ class GuardService : Service() {
                             now = now(),
                             task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
                             lockIn = lockIn,
+                            lazyRatePercent = settings.lazyTimeRatioPercent,
                         ),
                     )
                     // The session header is written up front: matching it later to the nth checked
@@ -570,7 +571,7 @@ class GuardService : Service() {
             lazyEnabled = settings.lazyTimeEnabled,
             seed = kotlin.random.Random.nextLong(),
         )
-        val lazyTime = if (settings.lazyTimeEnabled) currentLazyTime(settings) else 0
+        val lazyTime = if (settings.lazyTimeEnabled) currentLazyTime() else 0
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
@@ -707,7 +708,7 @@ class GuardService : Service() {
         if (live != null && live.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
-            val lazyTime = currentLazyTime(settings)
+            val lazyTime = currentLazyTime()
             val extensionAvailable = (lazyTime - elapsedMinutes).coerceAtLeast(0)
             if (!LazyTime.canAfford(extensionAvailable, safeMinutes)) {
                 TydlLog.i(
@@ -823,7 +824,7 @@ class GuardService : Service() {
             session.isBreakSession && settings.lazyTimeEnabled && settings.dailyStatsEnabled
         ) {
             val elapsedMinutes = session.elapsedMinutes(now())
-            val lazyTime = currentLazyTime(settings)
+            val lazyTime = currentLazyTime()
             (lazyTime - elapsedMinutes).coerceAtLeast(0)
         } else {
             null
@@ -913,14 +914,13 @@ class GuardService : Service() {
     private fun now(): Long = System.currentTimeMillis()
 
     /** Today's signed lazy-time balance, folding earlier Tydl days in. */
-    private fun currentLazyTime(settings: TydlSettings): Int {
+    private fun currentLazyTime(): Int {
         val today = dailyStatsStore.loadToday()
-        val carried = dailyStatsStore.lazyCarryInto(today.date, settings.lazyTimeRatioPercent)
+        val carried = dailyStatsStore.lazyCarryInto(today.date)
         return LazyTime.lazyTime(
             carriedOverMinutes = carried,
-            productiveMinutes = today.focusMinutes,
+            earnedMinutes = today.lazyEarnedMinutes,
             lazySessionMinutes = today.lazySessionMinutes,
-            ratioPercent = settings.lazyTimeRatioPercent,
         )
     }
 

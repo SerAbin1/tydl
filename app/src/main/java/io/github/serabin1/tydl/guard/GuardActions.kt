@@ -61,7 +61,7 @@ internal fun checkLazyStart(
     requestedMinutes: Int,
     settings: TydlSettings,
     carriedOverMinutes: Int,
-    productiveMinutes: Int,
+    earnedMinutes: Int,
     lazySessionMinutes: Int,
     lazyExempt: Boolean,
 ): LazyStartCheck {
@@ -71,9 +71,8 @@ internal fun checkLazyStart(
     }
     val lazyTime = LazyTime.lazyTime(
         carriedOverMinutes = carriedOverMinutes,
-        productiveMinutes = productiveMinutes,
+        earnedMinutes = earnedMinutes,
         lazySessionMinutes = lazySessionMinutes,
-        ratioPercent = settings.lazyTimeRatioPercent,
     )
     val remainingMinutes = lazyTime.coerceAtLeast(0)
     return LazyStartCheck(

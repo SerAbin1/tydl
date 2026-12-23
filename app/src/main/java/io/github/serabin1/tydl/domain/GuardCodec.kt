@@ -9,10 +9,10 @@ import java.net.URLEncoder
  */
 object GuardCodec {
 
-    private const val VERSION = "v11"
+    private const val VERSION = "v12"
     private const val NONE = "-"
     private const val SEPARATOR = "|"
-    private const val PARTS = 17
+    private const val PARTS = 19
 
     fun encode(state: GuardState): String {
         val session = state.session
@@ -34,6 +34,8 @@ object GuardCodec {
             state.selectedTask?.let { URLEncoder.encode(it.raw, Charsets.UTF_8.name()) } ?: "",
             state.selectedTask?.let { URLEncoder.encode(it.display, Charsets.UTF_8.name()) } ?: "",
             state.promptOnPauseEnd.toString(),
+            session?.lazyRatePercent?.toString() ?: NONE,
+            state.completedSession?.lazyRatePercent?.toString() ?: NONE,
         ).joinToString(SEPARATOR)
     }
 
@@ -43,8 +45,8 @@ object GuardCodec {
         return try {
             if (parts[0] != VERSION || parts.size != PARTS) return GuardState()
             GuardState(
-                session = decodeSession(parts, 1),
-                completedSession = decodeSession(parts, 8),
+                session = decodeSession(parts, 1, 17),
+                completedSession = decodeSession(parts, 8, 18),
                 pausedUntil = parts[7].toLong(),
                 selectedTask = run {
                     val raw = parts[14].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
@@ -77,7 +79,7 @@ object GuardCodec {
         }
     }
 
-    private fun decodeSession(parts: List<String>, reasonIndex: Int): Session? {
+    private fun decodeSession(parts: List<String>, reasonIndex: Int, rateIndex: Int): Session? {
         val reason = parts[reasonIndex]
         if (reason.isEmpty()) return null
         return Session(
@@ -87,6 +89,10 @@ object GuardCodec {
             requestedMinutes = parts[reasonIndex + 3].toInt(),
             extensionsUsed = parts[reasonIndex + 4].toInt(),
             lockIn = parts[reasonIndex + 5].toBoolean(),
+            lazyRatePercent = parts.getOrNull(rateIndex)
+                ?.takeIf { it != NONE }
+                ?.toIntOrNull()
+                ?: LazyTime.DEFAULT_RATIO_PERCENT,
         )
     }
 }

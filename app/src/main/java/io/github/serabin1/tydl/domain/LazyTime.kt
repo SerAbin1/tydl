@@ -1,14 +1,14 @@
 package io.github.serabin1.tydl.domain
 
 /**
- * The "earn your lazy time" policy: taskless (lazy) minutes are earned at a configurable
- * percentage of the day's productive (task-session) minutes. Pure arithmetic over a day's
- * [DailyStats]; no Android, no settings-store types — callers pass the percent in.
+ * The "earn your lazy time" policy: productive sessions contribute
+ * `durationMinutes × the rate captured when that session started` as minute-percent
+ * points. A day floors its accumulated points once to whole earned minutes, so
+ * fractions carry across sessions within the day without letting a later rate
+ * setting re-value work that was already done.
  *
- * Earned is computed from the day's *total* productive minutes, so fractions carry within
- * the day (3 min earns 0, but the next 7 reach 2) and a mid-day ratio change applies to
- * the whole day retroactively. Overrun lazy minutes are still recorded as spent, so the
- * excess must be out-earned before new lazy time unlocks that day.
+ * Balance is then carried-over minutes + stored daily earned minutes − lazy spend.
+ * Pure arithmetic over domain values; no Android or settings-store types.
  */
 object LazyTime {
 
@@ -18,39 +18,44 @@ object LazyTime {
     const val MIN_RATIO_PERCENT = 0
     const val MAX_RATIO_PERCENT = 200
 
-    fun earnedMinutes(productiveMinutes: Int, ratioPercent: Int): Int {
-        val productive = productiveMinutes.coerceAtLeast(0)
+    /** Minute-percent points: e.g. 45m at 27% = 1215 points. */
+    fun earnedPoints(minutes: Int, ratioPercent: Int): Int {
+        val safeMinutes = minutes.coerceAtLeast(0)
         val percent = ratioPercent.coerceIn(MIN_RATIO_PERCENT, MAX_RATIO_PERCENT)
-        return (productive.toLong() * percent / 100L).toInt()
+        return (safeMinutes.toLong() * percent).toInt()
     }
 
+    fun earnedMinutesFromPoints(points: Int): Int =
+        points.coerceAtLeast(0) / 100
+
+    /** One-rate convenience used when a single rate covers the whole productive quantity. */
+    fun earnedMinutes(productiveMinutes: Int, ratioPercent: Int): Int =
+        earnedMinutesFromPoints(earnedPoints(productiveMinutes, ratioPercent))
+
     /**
-     * Today's lazy-time balance including carry-over from prior Tydl days.
-     * Positive = credit (minutes available to spend), negative = debt (overrun that must be earned back).
-     * Zero = exactly at the limit.
+     * Today's signed lazy-time balance including carry-over from prior Tydl days.
+     * Positive = credit (minutes available to spend), negative = debt (overrun that must
+     * be earned back). Zero = exactly at the limit.
      *
-     * This is the single canonical number. Callers derive display values from it:
-     * - [remainingMinutes] for "X left" UI (floors at 0)
-     * - [extensionAvailable] for extension gate (floors at 0 after reserving elapsed session time)
-     * - direct display of this value shows debt as negative (e.g. "-48m")
+     * [earnedMinutes] is the stored daily credit from session rates, never recomputed
+     * from today's setting.
      */
     fun lazyTime(
         carriedOverMinutes: Int,
-        productiveMinutes: Int,
+        earnedMinutes: Int,
         lazySessionMinutes: Int,
-        ratioPercent: Int,
     ): Int {
         val spent = lazySessionMinutes.coerceAtLeast(0)
-        val earned = earnedMinutes(productiveMinutes, ratioPercent)
+        val earned = earnedMinutes.coerceAtLeast(0)
         return carriedOverMinutes + earned - spent
     }
 
     /**
-     * Today's lazy minutes available to start a new session (no carry-over).
+     * A day's lazy minutes available to start a new session (no carry-over).
      * Floors at 0 — callers use this for per-day trend charts where carry-over doesn't apply.
      */
-    fun remainingMinutes(productiveMinutes: Int, lazySessionMinutes: Int, ratioPercent: Int): Int =
-        (earnedMinutes(productiveMinutes, ratioPercent) - lazySessionMinutes.coerceAtLeast(0))
+    fun remainingMinutes(earnedMinutes: Int, lazySessionMinutes: Int): Int =
+        (earnedMinutes.coerceAtLeast(0) - lazySessionMinutes.coerceAtLeast(0))
             .coerceAtLeast(0)
 
     /** A new lazy session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */

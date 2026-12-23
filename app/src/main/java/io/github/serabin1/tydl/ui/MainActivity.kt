@@ -258,15 +258,11 @@ class MainActivity : ComponentActivity() {
                                     session.isBreakSession && obsidianSettings.lazyTimeEnabled &&
                                     obsidianSettings.dailyStatsEnabled
                                 ) {
-                                    val carried = dailyStatsStore.lazyCarryInto(
-                                        today.date,
-                                        obsidianSettings.lazyTimeRatioPercent,
-                                    )
+                                    val carried = dailyStatsStore.lazyCarryInto(today.date)
                                     val lazyTime = LazyTime.lazyTime(
                                         carriedOverMinutes = carried,
-                                        productiveMinutes = today.focusMinutes,
+                                        earnedMinutes = today.lazyEarnedMinutes,
                                         lazySessionMinutes = today.lazySessionMinutes,
-                                        ratioPercent = obsidianSettings.lazyTimeRatioPercent,
                                     )
                                     val elapsedMinutes = session.elapsedMinutes(nowMs)
                                     (lazyTime - elapsedMinutes).coerceAtLeast(0)
@@ -357,7 +353,7 @@ class MainActivity : ComponentActivity() {
         val todayKey = TydlDay.key(System.currentTimeMillis(), obsidianSettings.rolloverHour)
         val (history, lazyCarriedOverMinutes) = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
             val h = dailyStatsStore.loadRecent(daysWindow)
-            val carried = dailyStatsStore.lazyCarryInto(todayKey, obsidianSettings.lazyTimeRatioPercent)
+            val carried = dailyStatsStore.lazyCarryInto(todayKey)
             h to carried
         }
         MainScreen(
@@ -372,7 +368,6 @@ class MainActivity : ComponentActivity() {
             statsEnabled = obsidianSettings.dailyStatsEnabled,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             lazyTimeEnabled = obsidianSettings.lazyTimeEnabled,
-            lazyTimeRatioPercent = obsidianSettings.lazyTimeRatioPercent,
             lazyCarriedOverMinutes = lazyCarriedOverMinutes,
             minReasonWords = obsidianSettings.minReasonWords,
             doneTextRequired = obsidianSettings.doneTextRequired,
@@ -464,7 +459,6 @@ class MainActivity : ComponentActivity() {
         ).deleteOlderNotes(
             today = today,
             retentionDays = settings.dailyStatsRetentionDays,
-            ratioPercent = settings.lazyTimeRatioPercent,
         )
         return result.fold(
             onSuccess = { summary ->

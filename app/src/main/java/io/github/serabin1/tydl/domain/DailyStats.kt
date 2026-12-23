@@ -20,10 +20,20 @@ data class DailyStats(
     val wakeTime: Long? = null,
     /** Taskless (lazy/Break) session minutes today; productive time is [focusMinutes]. */
     val lazySessionMinutes: Int = 0,
+    /** Earned lazy credit today as minute-percent points (`minutes * session rate`). */
+    val lazyEarnedPoints: Int = 0,
 ) {
-    fun withSessionStarted(minutes: Int) = copy(
+    val lazyEarnedMinutes: Int
+        get() = LazyTime.earnedMinutesFromPoints(lazyEarnedPoints)
+
+    fun withSessionStarted(
+        minutes: Int,
+        lazyRatePercent: Int? = null,
+    ) = copy(
         allSessions = allSessions + 1,
         focusMinutes = focusMinutes + minutes,
+        lazyEarnedPoints = lazyEarnedPoints +
+            (lazyRatePercent?.let { LazyTime.earnedPoints(minutes, it) } ?: 0),
     )
 
     fun withLazySessionEnded(minutes: Int) = copy(

@@ -88,7 +88,7 @@ class Reminders(
             retentionDays = settings.dailyStatsRetentionDays,
         )
         if (toDelete.isEmpty()) return
-        dailyStatsStore.clearDates(toDelete, settings.lazyTimeRatioPercent)
+        dailyStatsStore.clearDates(toDelete)
         TydlLog.i(
             LogTag.SERVICE,
             "daily stats retention (${settings.dailyStatsRetentionDays}d): deleted ${toDelete.size} day(s)",

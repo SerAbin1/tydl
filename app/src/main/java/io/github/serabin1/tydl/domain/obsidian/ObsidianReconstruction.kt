@@ -1,5 +1,7 @@
 package io.github.serabin1.tydl.domain.obsidian
 
+import io.github.serabin1.tydl.domain.LazyTime
+
 /** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (focusMinutes and Break-session lazySessionMinutes), and per-hour check-offs. */
 object ObsidianReconstruction {
 
@@ -11,7 +13,11 @@ data class ReconstructedDayStats(
     val focusMinutes: Int = 0,
     val lazySessionMinutes: Int = 0,
     val taskCheckOffsBySessionHour: Map<Int, Int> = emptyMap(),
-)
+    val lazyEarnedPoints: Int = 0,
+) {
+    val lazyEarnedMinutes: Int
+        get() = LazyTime.earnedMinutesFromPoints(lazyEarnedPoints)
+}
 
 private data class SessionEntry(
     val startMinutes: Int,
@@ -20,6 +26,7 @@ private data class SessionEntry(
     val extensionCount: Int,
     val extensionMinutes: Int,
     val isComplete: Boolean,
+    val lazyRatePercent: Int? = null,
 ) {
     val durationMinutes: Int = ((endMinutes - startMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
     val startHour: Int = (startMinutes / 60) % 24
@@ -29,6 +36,7 @@ private data class SessionEntry(
 private val sessionRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+to\s+(\d{1,2}):(\d{2})\s+→\s+(.+)$""")
 private val sessionStartRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+→\s*(.*)$""")
 private val extensionMinutesRegex = Regex("""^(\d+)\s*m\b""", RegexOption.IGNORE_CASE)
+private val lazyRateRegex = Regex("""^tydl-lazy-rate:\s*(\d{1,3})\s*%\s*$""", RegexOption.IGNORE_CASE)
 
 fun reconstructDayStats(content: String): ReconstructedDayStats {
     val sessions = parseSessions(content)
@@ -52,6 +60,11 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
         focusMinutes = completedSessions.filter { !it.isBreak }.sumOf { it.durationMinutes },
         lazySessionMinutes = completedSessions.filter { it.isBreak }.sumOf { it.durationMinutes },
         taskCheckOffsBySessionHour = taskCheckOffsBySessionHour.toSortedMap(),
+        lazyEarnedPoints = completedSessions
+            .filter { !it.isBreak }
+            .sumOf { session ->
+                session.lazyRatePercent?.let { LazyTime.earnedPoints(session.durationMinutes, it) } ?: 0
+            },
     )
 }
 
@@ -113,6 +126,11 @@ private fun parseSessions(content: String): List<SessionEntry> {
         val session = current
         if (session != null && line.isNotEmpty() && line[0].isWhitespace() && line.trimStart().startsWith("- ")) {
             val bullet = line.trim().removePrefix("- ").trim()
+            val rate = lazyRateRegex.matchEntire(bullet)?.groupValues?.get(1)?.toIntOrNull()
+            if (rate != null) {
+                current = session.copy(lazyRatePercent = rate)
+                continue
+            }
             val minutes = extensionMinutesRegex.find(bullet)?.groupValues?.get(1)?.toIntOrNull()
             if (minutes != null) {
                 current = session.copy(

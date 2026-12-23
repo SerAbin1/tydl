@@ -345,7 +345,7 @@ private fun ProductivitySection(
                 if (ratio != null) onSettingsChange(settings.copy(lazyTimeRatioPercent = ratio))
             },
             label = { Text("Lazy earn rate (%)") },
-            supportingText = { Text("Percent of productive minutes earned as lazy time (0-200, default 27)") },
+            supportingText = { Text("Percent of productive session minutes earned as lazy time (0-200, default 27). Applies to sessions started after a change.") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),

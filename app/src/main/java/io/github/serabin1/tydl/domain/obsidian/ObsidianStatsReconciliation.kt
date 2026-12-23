@@ -3,7 +3,6 @@ package io.github.serabin1.tydl.domain.obsidian
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
-import io.github.serabin1.tydl.domain.LazyTime
 import io.github.serabin1.tydl.domain.StatsRetention
 import java.time.LocalDate
 
@@ -69,6 +68,7 @@ class ObsidianStatsReconciliation(
                 extensionsMinutes = stats.extensionsMinutes,
                 lazySessionMinutes = stats.lazySessionMinutes,
                 taskCheckOffsBySessionHour = stats.taskCheckOffsBySessionHour,
+                lazyEarnedPoints = stats.lazyEarnedPoints,
             )
         }
 
@@ -78,7 +78,6 @@ class ObsidianStatsReconciliation(
     fun deleteOlderNotes(
         today: LocalDate,
         retentionDays: Int?,
-        ratioPercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
     ): Result<DeleteSummary> {
         if (!vault.isConfigured()) return Result.failure(IllegalStateException("Vault not configured"))
 
@@ -96,11 +95,14 @@ class ObsidianStatsReconciliation(
         ).toSet()
         val oldStatDates = StatsRetention.datesToDelete(store.dates(), today, retentionDays)
 
+        // Fold expired lazy net into shared prefs before deleting stats or notes, so
+        // pruning cannot make the lazy balance jump.
+        store.clearDates(oldStatDates)
+
         val deletedNotes = parsedNotes
             .filter { it.second in oldNoteDates }
             .count { vault.deleteNote(it.first) }
 
-        store.clearDates(oldStatDates, ratioPercent)
         return Result.success(DeleteSummary(deletedDates = oldStatDates, deletedNotes = deletedNotes))
     }
 

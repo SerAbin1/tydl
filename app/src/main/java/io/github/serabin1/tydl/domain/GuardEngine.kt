@@ -37,6 +37,8 @@ sealed interface GuardEvent {
         val task: PickedTask? = null,
         /** Timer-only session: the overlay skips the usual prompts and just counts down. */
         val lockIn: Boolean = false,
+        /** Lazy earn rate active when this session starts; persisted with the session. */
+        val lazyRatePercent: Int = LazyTime.DEFAULT_RATIO_PERCENT,
     ) : GuardEvent
 
     /** Closes a live session early and opens the how-it-went (done) flow, like the app's button. */
@@ -114,6 +116,7 @@ object GuardEngine {
                     minutes = event.minutes,
                     now = event.now,
                     lockIn = event.lockIn,
+                    lazyRatePercent = event.lazyRatePercent,
                 ),
                 selectedTask = event.task,
                 promptOnPauseEnd = false,

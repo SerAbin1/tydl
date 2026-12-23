@@ -86,12 +86,14 @@ class NoteWriter(
     fun appendSessionDone(reflection: String, session: Session?, endedAt: Long) {
         val ended = session ?: return
         val actualMinutes = ended.elapsedMinutes(endedAt)
+        val rateMarker = if (ended.isBreakSession) null else Reflections.lazyRateMarker(ended.lazyRatePercent)
         if (settingsLoader().dailyStatsEnabled) {
             dailyStatsStore.recordSessionEnd(
                 actualMinutes,
                 ended.startedAt,
                 lazy = ended.isBreakSession,
                 now = endedAt,
+                lazyRatePercent = ended.lazyRatePercent,
             )
             dailyStatsStore.flush()
         }
@@ -104,7 +106,7 @@ class NoteWriter(
             val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
                 .ifBlank { "\t- " }
             val done = lock.withLock {
-                vault.appendSessionDone(startedHeader, endedHeader, doneBullet)
+                vault.appendSessionDone(startedHeader, endedHeader, doneBullet, rateMarker)
             }
             TydlLog.i(LogTag.REFLECTION, "session done=$done")
         }
