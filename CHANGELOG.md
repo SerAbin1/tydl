@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## v9.1.1
+
+### Removed
+
+- Removed trend from Leisure left card
+
 ## v9.1.0
 
 ### Added

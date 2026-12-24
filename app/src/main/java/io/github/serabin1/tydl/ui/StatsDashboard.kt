@@ -66,13 +66,6 @@ internal fun StatsDashboard(
     } else {
         0
     }
-    val leisureRemaining = if (leisureTimeEnabled) {
-        StatsHistory.metricSummary(history) {
-            LeisureTime.remainingMinutes(it.leisureEarnedMinutes, it.leisureSessionMinutes).toDouble()
-        }
-    } else {
-        null
-    }
 
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
@@ -103,9 +96,7 @@ internal fun StatsDashboard(
             // Signed and carry-over aware: overrun debt reads as e.g. -48m, carried credit
             // from earlier Tydl days is included instead of resetting at rollover.
             DurationFormat.minutes(leisureTime.toLong()),
-            minutesTrendLabel(leisureRemaining!!),
-            trendColor(leisureRemaining!!.trend),
-            Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 
@@ -144,7 +135,13 @@ internal fun StatsDashboard(
 }
 
 @Composable
-private fun StatCard(label: String, value: String, trend: String, trendTint: Color, modifier: Modifier = Modifier) {
+private fun StatCard(
+    label: String,
+    value: String,
+    trend: String? = null,
+    trendTint: Color = Mist,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -155,8 +152,10 @@ private fun StatCard(label: String, value: String, trend: String, trendTint: Col
             Text(label, style = MaterialTheme.typography.bodySmall, color = Mist)
             Spacer(Modifier.height(6.dp))
             Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Foam)
-            Spacer(Modifier.height(4.dp))
-            Text(trend, style = MaterialTheme.typography.labelSmall, color = trendTint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (trend != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(trend, style = MaterialTheme.typography.labelSmall, color = trendTint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
