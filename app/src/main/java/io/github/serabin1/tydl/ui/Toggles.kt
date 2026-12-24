@@ -18,8 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
+import io.github.serabin1.tydl.ui.theme.Ink
 import io.github.serabin1.tydl.ui.theme.Mist
-import io.github.serabin1.tydl.ui.theme.Tide
 
 @Composable
 internal fun DaysWindowToggle(
@@ -43,8 +43,8 @@ internal fun RowScope.ToggleSegment(
         modifier = Modifier
             .weight(1f)
             .height(40.dp)
-            .background(if (selected) Tide else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-            .border(if (selected) BorderStroke(0.dp, Tide) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
+            .background(if (selected) Ink else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .border(if (selected) BorderStroke(1.dp, Foam) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Foam else Mist)

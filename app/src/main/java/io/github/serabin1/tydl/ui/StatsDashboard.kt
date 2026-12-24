@@ -122,6 +122,15 @@ internal fun StatsDashboard(
     ChartCard("Sleep", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8)) { DurationFormat.hours(it) }
     Spacer(Modifier.height(10.dp))
     ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2)) { DurationFormat.minutes(it.roundToLong()) }
+    if (leisureTimeEnabled) {
+        Spacer(Modifier.height(10.dp))
+        ChartCard(
+            "Leisure minutes",
+            history.map { it.date.value },
+            history.map { it.leisureSessionMinutes.toDouble() },
+            Color(0xFFB7E28A),
+        ) { DurationFormat.minutes(it.roundToLong()) }
+    }
     Spacer(Modifier.height(10.dp))
     ChartCard("Unlocks", history.map { it.date.value }, unlocks.values, Color(0xFFB8C4FF)) { formatCount(it) }
 

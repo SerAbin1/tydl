@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## v9.1.0
+
+### Added
+
+- Leisure minutes chart
+
 ### Changed
 
 - Changed to consistent display format for time in app; removed redundant sign from trend display where arrow will do.
