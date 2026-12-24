@@ -22,13 +22,18 @@ class RelativeTimeTest {
 
     @Test
     fun `minutes are reported in minutes`() {
-        assertEquals("1 min ago", RelativeTime.describe(now, now - minute))
-        assertEquals("59 min ago", RelativeTime.describe(now, now - 59 * minute))
+        assertEquals("1m ago", RelativeTime.describe(now, now - minute))
+        assertEquals("59m ago", RelativeTime.describe(now, now - 59 * minute))
     }
 
     @Test
-    fun `hours and days roll over`() {
-        assertEquals("1 h ago", RelativeTime.describe(now, now - hour))
+    fun `hours are reported as xh ym`() {
+        assertEquals("1h ago", RelativeTime.describe(now, now - hour))
+        assertEquals("1h 36m ago", RelativeTime.describe(now, now - 96 * minute))
+    }
+
+    @Test
+    fun `days stay in days`() {
         assertEquals("2 d ago", RelativeTime.describe(now, now - 48 * hour))
     }
 

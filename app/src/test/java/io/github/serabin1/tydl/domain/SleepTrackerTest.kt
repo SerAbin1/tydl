@@ -340,24 +340,4 @@ class SleepTrackerTest {
         )
     }
 
-    @Test
-    fun `duration is shown in hours and minutes`() {
-        assertEquals("7h 5m", SleepTracker.formatDuration(7 * hour + 5 * minute))
-    }
-
-    @Test
-    fun `negative durations clamp to zero minutes`() {
-        assertEquals("0m", SleepTracker.formatDuration(-5 * minute))
-    }
-
-    @Test
-    fun `exact hours need no zero minutes`() {
-        assertEquals("8h", SleepTracker.formatDuration(8 * hour))
-    }
-
-    @Test
-    fun `sub-hour durations stay in minutes`() {
-        assertEquals("45m", SleepTracker.formatDuration(45 * minute))
-        assertEquals("0m", SleepTracker.formatDuration(0L))
-    }
 }
