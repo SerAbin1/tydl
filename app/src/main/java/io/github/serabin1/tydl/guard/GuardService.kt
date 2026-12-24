@@ -21,6 +21,7 @@ import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
@@ -375,7 +376,7 @@ class GuardService : Service() {
             dailyStatsStore.flush()
             TydlLog.i(
                 LogTag.SLEEP,
-                "sleep detected: ${SleepTracker.formatDuration(sleep.wakeTime - sleep.sleepStart)}",
+                "sleep detected: ${DurationFormat.minutes((sleep.wakeTime - sleep.sleepStart) / 60_000L)}",
             )
         }
     }
@@ -726,7 +727,7 @@ class GuardService : Service() {
                     overlays.show(
                         expiryScreen(
                             live,
-                            notice = "Not enough leisure time: $extensionAvailable min left.",
+                            notice = "Not enough leisure time: ${DurationFormat.minutes(extensionAvailable.toLong())} left.",
                         )
                     )
                 }

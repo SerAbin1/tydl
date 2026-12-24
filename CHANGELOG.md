@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Changed to consistent display format for time in app; removed redundant sign from trend display where arrow will do.
+
 ## v9.0.0
 
 ### Changed

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.domain.DailyStats
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
@@ -38,6 +39,7 @@ import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
+import kotlin.math.roundToLong
 
 @Composable
 internal fun StatsDashboard(
@@ -78,7 +80,7 @@ internal fun StatsDashboard(
         StatCard("Tasks done", today.checkedTasks.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
         StatCard(
             "Sleep",
-            sleepDisplay.sleepHours?.let { formatHours(it) } ?: "—",
+            sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
             sleepTrendLabel(sleepDisplay),
             trendColor(sleepDisplay.trend),
             Modifier.weight(1f)
@@ -86,7 +88,7 @@ internal fun StatsDashboard(
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Focus time", formatMinutes(today.focusMinutes), trendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
+        StatCard("Focus time", DurationFormat.minutes(today.focusMinutes.toLong()), minutesTrendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
         StatCard("Sessions", today.allSessions.toString(), trendLabel(allSessions), trendColor(allSessions.trend), Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
@@ -100,8 +102,8 @@ internal fun StatsDashboard(
             "Leisure left",
             // Signed and carry-over aware: overrun debt reads as e.g. -48m, carried credit
             // from earlier Tydl days is included instead of resetting at rollover.
-            formatMinutes(leisureTime),
-            trendLabel(leisureRemaining!!),
+            DurationFormat.minutes(leisureTime.toLong()),
+            minutesTrendLabel(leisureRemaining!!),
             trendColor(leisureRemaining!!.trend),
             Modifier.fillMaxWidth(),
         )
@@ -115,13 +117,13 @@ internal fun StatsDashboard(
     TrendSummaryCard(tasks = tasks, sleep = sleep, minutes = minutes, daysWindow = daysWindow)
 
     Spacer(Modifier.height(12.dp))
-    ChartCard("Tasks done", history.map { it.date.value }, tasks.values, Tide, " tasks")
+    ChartCard("Tasks done", history.map { it.date.value }, tasks.values, Tide) { formatCount(it) }
     Spacer(Modifier.height(10.dp))
-    ChartCard("Sleep", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8), "h")
+    ChartCard("Sleep", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8)) { DurationFormat.hours(it) }
     Spacer(Modifier.height(10.dp))
-    ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2), "m")
+    ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2)) { DurationFormat.minutes(it.roundToLong()) }
     Spacer(Modifier.height(10.dp))
-    ChartCard("Unlocks", history.map { it.date.value }, unlocks.values, Color(0xFFB8C4FF), " unlocks")
+    ChartCard("Unlocks", history.map { it.date.value }, unlocks.values, Color(0xFFB8C4FF)) { formatCount(it) }
 
     Spacer(Modifier.height(20.dp))
     Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
@@ -167,7 +169,7 @@ private fun TrendSummaryCard(
             Text("${daysWindow}-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(8.dp))
             Text(
-                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { "%.1f".format(it) + "h sleep" } ?: "sleep n/a"} • ${formatMinutesFromDouble(minutes.average)} focus",
+                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { DurationFormat.hours(it) + " sleep" } ?: "sleep n/a"} • ${DurationFormat.minutes(minutes.average.roundToLong())} focus",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Mist,
             )
@@ -176,7 +178,7 @@ private fun TrendSummaryCard(
 }
 
 @Composable
-private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color, suffix: String) {
+private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color, display: (Double) -> String) {
     var touchedIndex by remember { mutableStateOf<Int?>(null) }
     val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     Surface(
@@ -212,12 +214,7 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
             touchedIndex?.let { i ->
                 val v = values.getOrNull(i) ?: 0.0
                 if (v > 0) {
-                    val displayValue = when {
-                        title == "Focus minutes" -> formatMinutesFromDouble(v)
-                        title == "Sleep" -> formatHoursAsHm(v)
-                        else -> formatValue(v, suffix)
-                    }
-                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: $displayValue",
+                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: ${display(v)}",
                         style = MaterialTheme.typography.bodySmall, color = Foam, fontWeight = FontWeight.Medium)
                 }
             }
@@ -240,14 +237,14 @@ private fun DayRow(day: DailyStats, leisureTimeEnabled: Boolean) {
                 Text(day.date.value, style = MaterialTheme.typography.bodyMedium, color = Foam, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${day.checkedTasks} tasks • ${formatMinutes(day.focusMinutes)} • ${day.allSessions} sessions" +
-                        if (leisureTimeEnabled) " • ${formatMinutes(day.leisureSessionMinutes)} leisure" else "",
+                    "${day.checkedTasks} tasks • ${DurationFormat.minutes(day.focusMinutes.toLong())} • ${day.allSessions} sessions" +
+                        if (leisureTimeEnabled) " • ${DurationFormat.minutes(day.leisureSessionMinutes.toLong())} leisure" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = Mist,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(day.sleepDurationHours()?.let { formatHours(it) } ?: "no sleep", style = MaterialTheme.typography.bodySmall, color = Tide)
+                Text(day.sleepDurationHours()?.let { DurationFormat.hours(it) } ?: "no sleep", style = MaterialTheme.typography.bodySmall, color = Tide)
                 Text("${day.unlocks} unlocks", style = MaterialTheme.typography.labelSmall, color = Mist)
             }
         }

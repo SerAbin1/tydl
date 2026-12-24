@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
@@ -104,8 +105,8 @@ fun ExpiryScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "You asked for ${session.requestedMinutes} minutes. " +
-                        "It's been ${session.elapsedMinutes(now)}.",
+                    text = "You asked for ${DurationFormat.minutes(session.requestedMinutes.toLong())}. " +
+                        "It's been ${DurationFormat.minutes(session.elapsedMinutes(now).toLong())}.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = Mist,
                 )
@@ -165,7 +166,7 @@ fun ExpiryScreen(
                     ) {
                         Text(
                             text = if (leisureExtensionAvailableMinutes != null) {
-                                "Extend ($left left · $leisureExtensionAvailableMinutes min leisure left)"
+                                "Extend ($left left · ${DurationFormat.minutes(leisureExtensionAvailableMinutes.toLong())} leisure left)"
                             } else {
                                 "Extend ($left left)"
                             },

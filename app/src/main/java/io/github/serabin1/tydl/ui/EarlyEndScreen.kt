@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Ink
@@ -88,7 +89,7 @@ fun EarlyEndScreen(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "You still have ${session.remainingMinutes(System.currentTimeMillis())} min left.",
+                text = "You still have ${DurationFormat.minutes(session.remainingMinutes(System.currentTimeMillis()).toLong())} left.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Mist,
             )

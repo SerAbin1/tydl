@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.PromptAction
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
@@ -147,9 +148,9 @@ fun TasksScreen(
                         val leisureColor = if (remainingMinutes == 0) Mist else Tide
                         Text(
                             text = if (leisureTime < 0) {
-                                "Leisure · ${formatMinutes(-leisureTime)} in debt"
+                                "Leisure · ${DurationFormat.minutes(-leisureTime.toLong())} in debt"
                             } else {
-                                "Leisure · ${formatMinutes(remainingMinutes)} left"
+                                "Leisure · ${DurationFormat.minutes(remainingMinutes.toLong())} left"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = leisureColor,

@@ -25,8 +25,6 @@ object SleepTracker {
     /** Default minimum screen-off gap to count as sleep: 3 hours. */
     const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
 
-    private const val MINUTE_MS = 60_000L
-
     /** The screen/keyguard state observed at one moment. */
     enum class ScreenState {
         OFF,
@@ -116,17 +114,5 @@ object SleepTracker {
         }
 
         return gaps.maxByOrNull { it.wakeTime - it.sleepStart }
-    }
-
-    /** Human-readable duration, e.g. `7h 5m`, `8h`, or `45m`. */
-    fun formatDuration(durationMs: Long): String {
-        val totalMinutes = (durationMs / MINUTE_MS).coerceAtLeast(0L)
-        val hours = totalMinutes / 60L
-        val minutes = totalMinutes % 60L
-        return when {
-            hours > 0 && minutes > 0 -> "${hours}h ${minutes}m"
-            hours > 0 -> "${hours}h"
-            else -> "${minutes}m"
-        }
     }
 }

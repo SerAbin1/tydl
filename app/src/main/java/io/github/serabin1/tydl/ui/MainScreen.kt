@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import io.github.serabin1.tydl.domain.DailyStats
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.HabitInsights
 import io.github.serabin1.tydl.domain.Streak
@@ -112,12 +113,12 @@ fun MainScreen(
 
         session.isOverrun(now) -> {
             sessionTitle = "\u201C${session.reason}\u201D"
-            sessionDetail = "${session.elapsedMinutes(now)} min in — time's up."
+            sessionDetail = "${DurationFormat.minutes(session.elapsedMinutes(now).toLong())} in — time's up."
         }
 
         else -> {
             sessionTitle = "\u201C${session.reason}\u201D"
-            sessionDetail = "${session.remainingMinutes(now)} min left."
+            sessionDetail = "${DurationFormat.minutes(session.remainingMinutes(now).toLong())} left."
         }
     }
 

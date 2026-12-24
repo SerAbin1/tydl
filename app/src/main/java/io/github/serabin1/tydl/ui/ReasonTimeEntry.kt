@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.ReasonTimeDraft
 import io.github.serabin1.tydl.domain.Session
@@ -124,9 +125,9 @@ internal fun ReasonTimePopup(
                     val remaining = leisureBalance.coerceAtLeast(0)
                     Text(
                         text = if (leisureBalance < 0) {
-                            "${formatMinutes(-leisureBalance)} in debt"
+                            "${DurationFormat.minutes(-leisureBalance.toLong())} in debt"
                         } else {
-                            "${formatMinutes(remaining)} left"
+                            "${DurationFormat.minutes(remaining.toLong())} left"
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         color = Mist,
@@ -143,9 +144,9 @@ internal fun ReasonTimePopup(
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = if ((leisureBalance ?: 0) < 0) {
-                            "${formatMinutes(-(leisureBalance ?: 0))} in debt — do a task to earn more"
+                            "${DurationFormat.minutes(-(leisureBalance ?: 0).toLong())} in debt — do a task to earn more"
                         } else {
-                            "Only ${formatMinutes(draft.remainingMinutes ?: 0)} earned — do a task to earn more"
+                            "Only ${DurationFormat.minutes((draft.remainingMinutes ?: 0).toLong())} earned — do a task to earn more"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
