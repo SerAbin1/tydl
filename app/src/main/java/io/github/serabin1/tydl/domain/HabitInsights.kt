@@ -1,42 +1,22 @@
 package io.github.serabin1.tydl.domain
 
-/** The two bars of the compact habit graph: a peak hour and the dead hours, labelled for the card. */
-data class HabitGraphBars(
-    val peakLabel: String,
-    val deadLabel: String,
-    val hasCheckOffs: Boolean,
-    val peakReason: String? = null,
-    val deadReason: String? = null,
-)
+/** One day's cell in a ranked hour row. [shade] is `count / maxCellCount` across the window. */
+data class HabitCell(val date: DayKey, val count: Int, val shade: Float)
+
+/** One hour in the ranked habit table, with its per-day cells and window total. */
+data class HabitHourRow(val hour: Int, val label: String, val cells: List<HabitCell>, val total: Int)
+
+/** The ranked habit table: the window's days oldest-first and only hours with check-offs. */
+data class HabitRanking(val columns: List<DayKey>, val rows: List<HabitHourRow>)
 
 /**
- * Habit analysis over a window of [DailyStats] days: which hours of the day get task check-offs,
- * which are dead, and which hour is the peak.
+ * Habit analysis over a window of [DailyStats] days: how task check-offs are distributed across
+ * hours and days of the window.
  *
  * Pure: the caller supplies the window (already windowed and gap-filled by [StatsHistory]), so
- * nothing here reads a clock or storage. The window is the habit graph's "window" from the daybook.
+ * nothing here reads a clock or storage. The window is always oldest-first, ending with today.
  */
 object HabitInsights {
-
-    /**
-     * Labels for the phone-width, two-bar habit graph. Hours go inside the bars so the card no
-     * longer tries to fit 24 separately labelled bars across a portrait screen.
-     */
-    fun habitGraphBars(days: List<DailyStats>): HabitGraphBars {
-        val peak = peakHour(days)
-        val dead = deadHours(days)
-        val deadRange = deadHourRange(dead)
-        val totals = taskCheckOffsByHour(days)
-        val peakCount = peak?.let { totals[it] ?: 0 } ?: 0
-        val dayCount = days.size
-        return HabitGraphBars(
-            peakLabel = peak?.let { "${it.toString().padStart(2, '0')}:00" } ?: "No check-offs yet",
-            deadLabel = deadRange.ifEmpty { "None" },
-            hasCheckOffs = peak != null,
-            peakReason = peak?.let { "Most tasks completed ($peakCount) during ${it.toString().padStart(2, '0')}:00 across $dayCount days." },
-            deadReason = if (dead.isEmpty()) null else "No task check-offs during $deadRange across $dayCount days.",
-        )
-    }
 
     /** Task check-offs per wall-clock hour, aggregated over the window's days. */
     fun taskCheckOffsByHour(days: List<DailyStats>): Map<Int, Int> {
@@ -49,36 +29,42 @@ object HabitInsights {
         return totals
     }
 
-    /** Hours with zero task check-offs over the window are dead. */
-    fun deadHours(days: List<DailyStats>): Set<Int> {
-        val totals = taskCheckOffsByHour(days)
-        return (0..23).filter { (totals[it] ?: 0) == 0 }.toSet()
-    }
-
-    /** The hour with the most task check-offs over the window; null when nothing was ever checked off. */
-    fun peakHour(days: List<DailyStats>): Int? =
-        taskCheckOffsByHour(days).entries.filter { it.value > 0 }.maxByOrNull { it.value }?.key
-
     /**
-     * Human label for a set of dead hours: consecutive runs collapse to `a-b` ("5-7"), singletons
-     * stand alone ("8").
+     * Ranked hour table over the supplied days, oldest-first. Hours with no task check-offs are
+     * hidden. Rows are sorted by total descending (the top row is the peak), ties by earliest
+     * hour. Cell shading is normalized to the largest single-day count in the whole window.
      */
-    fun deadHourRange(deadHours: Set<Int>): String {
-        val sorted = deadHours.sorted()
-        if (sorted.isEmpty()) return ""
-        val runs = mutableListOf<String>()
-        var start = sorted.first()
-        var prev = sorted.first()
-        sorted.drop(1).forEach { hour ->
-            if (hour == prev + 1) {
-                prev = hour
-            } else {
-                runs.add(if (start == prev) "$start" else "$start-$prev")
-                start = hour
-                prev = hour
+    fun habitRanking(days: List<DailyStats>): HabitRanking {
+        val columns = days.map { it.date }
+        val countsByHour = HashMap<Int, IntArray>()
+        days.forEachIndexed { index, day ->
+            day.taskCheckOffsBySessionHour.forEach { (hour, count) ->
+                val counts = countsByHour.getOrPut(hour) { IntArray(days.size) }
+                counts[index] += count
             }
         }
-        runs.add(if (start == prev) "$start" else "$start-$prev")
-        return runs.joinToString(", ")
+        val maxCellCount = countsByHour.values.flatMap { it.toList() }.maxOrNull() ?: 0
+        val rows = countsByHour.entries
+            .filter { (_, counts) -> counts.sum() > 0 }
+            .sortedWith(
+                compareByDescending<Map.Entry<Int, IntArray>> { it.value.sum() }
+                    .thenBy { it.key },
+            )
+            .map { (hour, counts) ->
+                HabitHourRow(
+                    hour = hour,
+                    label = hour.toString().padStart(2, '0') + ":00",
+                    cells = days.mapIndexed { index, day ->
+                        val count = counts[index]
+                        HabitCell(
+                            date = day.date,
+                            count = count,
+                            shade = if (maxCellCount == 0) 0f else count.toFloat() / maxCellCount,
+                        )
+                    },
+                    total = counts.sum(),
+                )
+            }
+        return HabitRanking(columns = columns, rows = rows)
     }
 }

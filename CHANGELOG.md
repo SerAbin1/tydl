@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## v9.2.0
+
+### Changed
+
+- Habit graph is now a ranked hour table with a 7-day strip: highest total first, shaded per-day counts, zero-hour rows hidden
+
+### Removed
+
+- Dead-slot reminders
+
 ### Fixed
 
 - An hour is counted for task check-offs if a session overlaps it, not just start or end in that hour

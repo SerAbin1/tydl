@@ -25,7 +25,6 @@ data class TydlSettings(
     /** Rolling daily-stats retention in Tydl days (7 or 14); null/off keeps all history. */
     val dailyStatsRetentionDays: Int? = DEFAULT_DAILY_STATS_RETENTION_DAYS,
     // v3.0.0 productivity reminders and habit insights, each individually toggleable.
-    val deadSlotsEnabled: Boolean = DEFAULT_DEAD_SLOTS,
     val endOfDaySummaryEnabled: Boolean = DEFAULT_END_OF_DAY_SUMMARY,
     val streakEnabled: Boolean = DEFAULT_STREAK,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
@@ -64,7 +63,6 @@ data class TydlSettings(
         val DEFAULT_DAILY_STATS_RETENTION_DAYS: Int? = null
 
         // v3.0.0: productivity reminders and habit insights, individually toggleable.
-        const val DEFAULT_DEAD_SLOTS = true
         const val DEFAULT_END_OF_DAY_SUMMARY = true
         const val DEFAULT_STREAK = true
         const val DEFAULT_HABIT_GRAPH = true
@@ -111,7 +109,6 @@ class TydlSettingsStore(context: Context) {
         } else {
             null
         },
-        deadSlotsEnabled = prefs.getBoolean(KEY_DEAD_SLOTS, TydlSettings.DEFAULT_DEAD_SLOTS),
         endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
         streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
         habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
@@ -143,7 +140,6 @@ class TydlSettingsStore(context: Context) {
             putBoolean(KEY_SLEEP, settings.sleepTrackingEnabled)
             putInt(KEY_RETENTION_DAYS, settings.dailyStatsRetentionDays ?: 0)
             remove(KEY_AUTO_DELETE_WEEKEND_DAY) // migrated on load; never re-applied after save
-            putBoolean(KEY_DEAD_SLOTS, settings.deadSlotsEnabled)
             putBoolean(KEY_END_OF_DAY_SUMMARY, settings.endOfDaySummaryEnabled)
             putBoolean(KEY_STREAK, settings.streakEnabled)
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
@@ -183,7 +179,6 @@ class TydlSettingsStore(context: Context) {
         const val KEY_SLEEP = "sleep_tracking"
         const val KEY_RETENTION_DAYS = "daily_stats_retention_days"
         const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day" // legacy, read for migration only
-        const val KEY_DEAD_SLOTS = "dead_slots"
         const val KEY_END_OF_DAY_SUMMARY = "end_of_day_summary"
         const val KEY_STREAK = "streak"
         const val KEY_HABIT_GRAPH = "habit_graph"

@@ -123,7 +123,7 @@ fun MainScreen(
     }
 
     val streak = Streak.compute(statsHistory)
-    val habitBars = if (habitGraphEnabled) HabitInsights.habitGraphBars(statsHistory) else null
+    val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
 
     Column(
         modifier = Modifier
@@ -188,8 +188,8 @@ fun MainScreen(
             }
         }
 
-        if (statsEnabled && habitBars != null) {
-            HabitGraphCard(bars = habitBars)
+        if (statsEnabled && habitRanking != null) {
+            HabitGraphCard(ranking = habitRanking)
         }
 
         Spacer(Modifier.height(24.dp))

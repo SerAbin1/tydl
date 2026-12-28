@@ -354,14 +354,6 @@ private fun ProductivitySection(
     }
 
     SettingsToggleRow(
-        title = "Dead slot reminders",
-        subtitle = "Fires for hours with no task check-offs",
-        checked = settings.deadSlotsEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(deadSlotsEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
         title = "End-of-day summary",
         subtitle = "Summary on rollover: today vs yesterday",
         checked = settings.endOfDaySummaryEnabled,
@@ -421,7 +413,7 @@ private fun HabitInsightsSection(
 
     SettingsToggleRow(
         title = "Habit graph",
-        subtitle = "Mini bar chart of task check-offs per hour",
+        subtitle = "Ranked task hours across your 7-day window",
         checked = settings.habitGraphEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(habitGraphEnabled = it)) },
     )

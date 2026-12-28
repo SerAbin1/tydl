@@ -190,7 +190,6 @@ class GuardService : Service() {
         )
         TydlLog.i(LogTag.SERVICE, "foreground started")
         startDeadlineLoop()
-        reminders.checkReminders(state.session?.isBreakSession == true)
     }
 
     /**
@@ -417,7 +416,6 @@ class GuardService : Service() {
     }
 
     private fun handle(event: GuardEvent) {
-        reminders.checkReminders(state.session?.isBreakSession == true)
         val settings = settingsStore.load()
         // A start or extend opens a fresh expiry episode: allow the end sound to clang again.
         if (SessionSoundPlayer.startsNewExpiryEpisode(event)) settingsStore.resetSessionEndSounded()
