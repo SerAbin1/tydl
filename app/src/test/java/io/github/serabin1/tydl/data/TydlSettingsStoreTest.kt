@@ -38,7 +38,6 @@ class TydlSettingsStoreTest {
             dailyStatsEnabled = false,
             sleepTrackingEnabled = false,
             dailyStatsRetentionDays = 14,
-            deadSlotsEnabled = false,
             endOfDaySummaryEnabled = false,
             streakEnabled = false,
             habitGraphEnabled = false,

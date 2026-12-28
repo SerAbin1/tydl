@@ -74,8 +74,7 @@ class ObsidianStatsReconciliationTest {
             mapOf(8 to 2, 9 to 2, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 3, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
             HabitInsights.taskCheckOffsByHour(reconstructed),
         )
-        assertEquals(16, HabitInsights.peakHour(reconstructed))
-        assertEquals((0..23).toSet() - setOf(8, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 21), HabitInsights.deadHours(reconstructed))
+        assertEquals(16, HabitInsights.habitRanking(reconstructed).rows.first().hour)
     }
 
     // ---------------------------------------------------------------------
