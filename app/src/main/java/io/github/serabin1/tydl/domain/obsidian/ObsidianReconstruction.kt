@@ -30,7 +30,22 @@ private data class SessionEntry(
 ) {
     val durationMinutes: Int = ((endMinutes - startMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
     val startHour: Int = (startMinutes / 60) % 24
-    val endHour: Int = (endMinutes / 60) % 24
+
+    /**
+     * Wall-clock hours the session overlaps. Ending exactly on an hour boundary (e.g. 18:00) does not
+     * count the hour it ends in (hour 18); ending mid-hour (e.g. 18:12) does count hour 18.
+     */
+    fun hoursOverlapped(): List<Int> {
+        if (durationMinutes == 0) return listOf(startHour)
+        val hours = mutableListOf<Int>()
+        var elapsed = 0
+        while (elapsed < durationMinutes) {
+            val absMinute = startMinutes + elapsed
+            hours.add((absMinute / 60) % 24)
+            elapsed = ((absMinute / 60 + 1) * 60) - startMinutes
+        }
+        return hours
+    }
 }
 
 private val sessionRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+to\s+(\d{1,2}):(\d{2})\s+→\s+(.+)$""")
@@ -45,9 +60,8 @@ fun reconstructDayStats(content: String): ReconstructedDayStats {
     val taskCheckOffsBySessionHour = linkedMapOf<Int, Int>()
     completedSessions.forEach { session ->
         if (session.isBreak) return@forEach
-        // Count start and end hour (fixture 4 rule). Same hour counts once.
-        val hours = linkedSetOf(session.startHour, session.endHour)
-        hours.forEach { hour ->
+        // Count every wall-clock hour the session overlaps; each hour counts once per session.
+        session.hoursOverlapped().forEach { hour ->
             taskCheckOffsBySessionHour[hour] = (taskCheckOffsBySessionHour[hour] ?: 0) + 1
         }
     }

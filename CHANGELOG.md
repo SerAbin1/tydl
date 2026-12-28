@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- An hour is counted for task check-offs if a session overlaps it, not just start or end in that hour
+
 ## v9.1.1
 
 ### Removed

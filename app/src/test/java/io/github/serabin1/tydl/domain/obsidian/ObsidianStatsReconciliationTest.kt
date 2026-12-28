@@ -18,7 +18,7 @@ import java.time.LocalDateTime
  * TDD spec for Obsidian statistics reconciliation.
  *
  * Fixtures are inlined (user preference). Fixture 4 is the anchor case from the issue:
- * - completion hour counts when a non-break session starts or ends in that hour
+ * - every hour overlapped by a non-break session counts
  * - task text matches non-break session text
  * - a checked task with no matching session note still counts as done but gets no invented hour
  * - break sessions count as completed sessions but do not produce task completion hours
@@ -69,9 +69,9 @@ class ObsidianStatsReconciliationTest {
             dayStats("2026-12-04", note04),
         )
 
-        // Per reconstructed note: 01 -> 8,9,13,14 ; 02 -> 10,11 ; 03 -> 8,9,9,10,16,17 ; 04 -> 15,16,19,20,20,21
+        // Per reconstructed note: 01 -> 8,9,13,14,16 ; 02 -> 10,11 ; 03 -> 8,9,10,16,17 ; 04 -> 15,16,19,20,20,21
         assertEquals(
-            mapOf(8 to 2, 9 to 3, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 3, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
+            mapOf(8 to 2, 9 to 2, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 3, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
             HabitInsights.taskCheckOffsByHour(reconstructed),
         )
         assertEquals(16, HabitInsights.peakHour(reconstructed))
@@ -124,7 +124,7 @@ class ObsidianStatsReconciliationTest {
             checkedTasks = 3,
             allSessions = 3,
             extensionsCount = 0,
-            byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1),
+            byHour = mapOf(8 to 1, 9 to 1, 10 to 1, 16 to 1, 17 to 1),
         )
     }
 
@@ -154,7 +154,7 @@ class ObsidianStatsReconciliationTest {
         val afterFirst = snapshot(dailyStatsStore, "2026-12-01", "2026-12-02", "2026-12-03")
         assertDay(afterFirst[0], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
         assertDay(afterFirst[1], checkedTasks = 1, allSessions = 1, extensionsCount = 0, byHour = mapOf(10 to 1, 11 to 1))
-        assertDay(afterFirst[2], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1))
+        assertDay(afterFirst[2], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 10 to 1, 16 to 1, 17 to 1))
 
         val second = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
         assertTrue(second.isSuccess)
@@ -373,7 +373,7 @@ class ObsidianStatsReconciliationTest {
         assertEquals(312, stats.focusMinutes)
         assertEquals(283, stats.leisureSessionMinutes)
         assertEquals(
-            mapOf(8 to 1, 9 to 2, 11 to 2, 15 to 2, 16 to 1, 19 to 1, 21 to 3, 22 to 4, 23 to 1),
+            mapOf(8 to 1, 9 to 2, 10 to 1, 11 to 2, 15 to 2, 16 to 1, 19 to 1, 21 to 3, 22 to 4, 23 to 1),
             stats.taskCheckOffsBySessionHour,
         )
     }

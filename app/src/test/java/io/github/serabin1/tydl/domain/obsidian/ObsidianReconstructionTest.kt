@@ -34,7 +34,7 @@ class ObsidianReconstructionTest {
         assertEquals(3, stats.checkedTasks)
         assertEquals(3, stats.allSessionsCompleted)
         assertEquals(0, stats.extensionsCount)
-        assertEquals(mapOf(8 to 1, 9 to 2, 10 to 1, 16 to 1, 17 to 1), stats.taskCheckOffsBySessionHour)
+        assertEquals(mapOf(8 to 1, 9 to 1, 10 to 1, 16 to 1, 17 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
@@ -219,6 +219,7 @@ class ObsidianReconstructionTest {
     fun `hours above 23 currently wrap modulo 24`() {
         // Current behaviour: the regex accepts any 1-2 digit hour and the
         // hour computation wraps with % 24 instead of rejecting the line.
+        // 25:00-26:00 wraps to 01:00-02:00 and overlaps only hour 1.
         val content = """
             
             - [x] Odd
@@ -236,7 +237,7 @@ class ObsidianReconstructionTest {
 
         assertEquals(1, stats.allSessionsCompleted)
         assertEquals(60, stats.focusMinutes)
-        assertEquals(mapOf(1 to 1, 2 to 1), stats.taskCheckOffsBySessionHour)
+        assertEquals(mapOf(1 to 1), stats.taskCheckOffsBySessionHour)
     }
 
     @Test
