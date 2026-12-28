@@ -461,6 +461,26 @@ class ObsidianReconstructionTest {
     }
 
     @Test
+    fun `a session spanning hours counts every hour with overlap`() {
+        val content = """
+            
+            - [x] Long task
+
+            ---
+
+            -
+
+            ---
+
+            - 14:13 to 17:30 → Long task
+        """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(mapOf(14 to 1, 15 to 1, 16 to 1, 17 to 1), stats.taskCheckOffsBySessionHour)
+    }
+
+    @Test
     fun `a rate marker nested under a completed session is not counted as an extension`() {
         val content = listOf(
             "",
