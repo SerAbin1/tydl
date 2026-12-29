@@ -2,10 +2,20 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
 }
 
 ktlint {
     version.set(libs.versions.ktlintCli.get())
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = true
+    basePath.set(projectDir)
+    source.setFrom(files("src/main/java", "src/test/java"))
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/baseline.xml")
 }
 
 android {

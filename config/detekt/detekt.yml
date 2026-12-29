@@ -1,0 +1,67 @@
+# Overrides on top of detekt's defaults (buildUponDefaultConfig = true, allRules = true).
+# Rules are disabled when they duplicate ktlint, conflict with the codebase's
+# conventions, or are pure noise. The few remaining complexity findings are
+# recorded in baseline.xml so new ones still fail the build.
+
+comments:
+  active: false
+
+complexity:
+  LabeledExpression:
+    active: false
+  StringLiteralDuplication:
+    active: false
+
+exceptions:
+  SwallowedException:
+    active: false
+  TooGenericExceptionCaught:
+    active: false
+
+naming:
+  FunctionNameMaxLength:
+    active: false
+  FunctionNameMinLength:
+    active: false
+  # ktlint owns function naming and already allows PascalCase for @Composable.
+  FunctionNaming:
+    active: false
+
+potential-bugs:
+  LateinitUsage:
+    active: false
+
+standard-library:
+  AlsoCouldBeApply:
+    active: false
+  MultilineRawStringIndentation:
+    active: false
+  UseLet:
+    active: false
+
+style:
+  CascadingCallWrapping:
+    active: false
+  ClassOrdering:
+    active: false
+  CollapsibleIfStatements:
+    active: false
+  DataClassContainsFunctions:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  MagicNumber:
+    active: false
+  # ktlint owns line length (140).
+  MaxLineLength:
+    active: false
+  OneTopLevelClassOrObjectPerFile:
+    active: false
+  ReturnCount:
+    active: false
+  StringShouldBeRawString:
+    active: false
+  UnnecessaryParentheses:
+    active: false
+  UseIfInsteadOfWhen:
+    active: false
