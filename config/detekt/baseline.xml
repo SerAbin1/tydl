@@ -52,7 +52,7 @@
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun ProductivitySection</ID>
     <ID>LongMethod:StatsDashboard.kt:@Composable internal fun StatsDashboard</ID>
     <ID>LongMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
-    <ID>TooManyFunctions:DailyStatsStore.kt:DailyStatsStore</ID>
+    <ID>TooManyFunctions:DailyStatsStore.kt:DailyStatsStore : ObsidianStatsTarget</ID>
     <ID>TooManyFunctions:GuardActions.kt:GuardActions</ID>
     <ID>TooManyFunctions:GuardService.kt:GuardService : Service</ID>
     <ID>TooManyFunctions:MainActivity.kt:MainActivity : ComponentActivity</ID>

@@ -6,6 +6,7 @@ import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.TydlDay
+import io.github.serabin1.tydl.domain.obsidian.ObsidianStatsTarget
 
 /**
  * Persists [DailyStats] per Tydl day in SharedPreferences. Local records survive deleted weekly
@@ -19,7 +20,7 @@ import io.github.serabin1.tydl.domain.TydlDay
 class DailyStatsStore(
     context: Context,
     private val rolloverHour: () -> Int,
-) {
+) : ObsidianStatsTarget {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** In-memory pending stats that get coalesced into a single save at flush time. */
@@ -75,7 +76,7 @@ class DailyStatsStore(
      * Replaces Obsidian-owned stats for [date], including leisure spend and leisure earned points.
      * Tydl-owned fields (unlocks, sleep) are preserved.
      */
-    fun replaceObsidianStats(
+    override fun replaceObsidianStats(
         date: DayKey,
         checkedTasks: Int,
         allSessions: Int,
@@ -84,7 +85,7 @@ class DailyStatsStore(
         extensionsMinutes: Int,
         leisureSessionMinutes: Int,
         taskCheckOffsBySessionHour: Map<Int, Int>,
-        leisureEarnedPoints: Int = 0,
+        leisureEarnedPoints: Int,
     ) {
         save(
             load(date).copy(
@@ -154,7 +155,7 @@ class DailyStatsStore(
      * using a later setting. The carry update, folded-date cutoff, and removals happen in one
      * SharedPreferences transaction, making a retry safe: dates already folded are skipped.
      */
-    fun clearDates(dates: List<DayKey>) {
+    override fun clearDates(dates: List<DayKey>) {
         if (dates.isEmpty()) return
         val foldedThrough = loadLeisureFoldedThrough()
         var leisureCarried = loadLeisureCarried()
@@ -172,7 +173,7 @@ class DailyStatsStore(
     }
 
     /** Returns every date that has stats stored. */
-    fun dates(): List<DayKey> =
+    override fun dates(): List<DayKey> =
         prefs.all.keys
             .filter { it.startsWith(PREFIX) }
             .mapNotNull { runCatching { DayKey.parse(it.removePrefix(PREFIX)) }.getOrNull() }

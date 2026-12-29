@@ -1,6 +1,5 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.StatsRetention
@@ -15,7 +14,7 @@ import java.time.LocalDate
  */
 class ObsidianStatsReconciliation(
     private val vault: DailyNoteVault,
-    private val store: DailyStatsStore,
+    private val store: ObsidianStatsTarget,
 ) {
     data class Summary(
         val reconciledDates: List<DayKey>,
