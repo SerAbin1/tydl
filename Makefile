@@ -19,7 +19,7 @@ help:
 	@echo "make run               install and launch Tydl"
 	@echo "make logs              follow only Tydl's log output"
 	@echo "make release           build the release APK (debug-signed locally; CI uses the release key)"
-	@echo "make hooks             install the repo's git hooks (lint pre-commit)"
+	@echo "make hooks             install the repo's git hooks (lint pre-commit, verify pre-push)"
 	@echo "make clean             delete build outputs"
 
 test:

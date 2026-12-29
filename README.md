@@ -2,7 +2,10 @@
 
 ## Development
 
-Run `make hooks` once to install the git pre-commit hook (`ktlintCheck`, `detekt`, `lintDebug`). Tests are run separately with `make test` so a failing TDD test can be committed before its fix.
+Run `make hooks` once to install the repo's git hooks:
+
+- pre-commit runs `ktlintCheck`, `detekt`, `lintDebug`. Tests are intentionally not run here so a failing TDD test can be committed before its fix.
+- pre-push runs the full `make verify` gate: `ktlintCheck`, `detekt`, `lintDebug`, `testDebugUnitTest`.
 
 Tydl (pronounced tidal) lets you be intentional about your phone usage and helps accomplish your tasks and record your day in your own words.
 
