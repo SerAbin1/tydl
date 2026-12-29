@@ -71,30 +71,54 @@ internal fun StatsDashboard(
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Tasks done", today.checkedTasks.toString(), trendLabel(tasks), trendColor(tasks.trend), Modifier.weight(1f))
         StatCard(
-            "Sleep",
-            sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
-            sleepTrendLabel(sleepDisplay),
-            trendColor(sleepDisplay.trend),
-            Modifier.weight(1f),
+            label = "Tasks done",
+            value = today.checkedTasks.toString(),
+            modifier = Modifier.weight(1f),
+            trend = trendLabel(tasks),
+            trendTint = trendColor(tasks.trend),
+        )
+        StatCard(
+            label = "Sleep",
+            value = sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
+            modifier = Modifier.weight(1f),
+            trend = sleepTrendLabel(sleepDisplay),
+            trendTint = trendColor(sleepDisplay.trend),
         )
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatCard(
-            "Focus time",
-            DurationFormat.minutes(today.focusMinutes.toLong()),
-            minutesTrendLabel(minutes),
-            trendColor(minutes.trend),
-            Modifier.weight(1f),
+            label = "Focus time",
+            value = DurationFormat.minutes(today.focusMinutes.toLong()),
+            modifier = Modifier.weight(1f),
+            trend = minutesTrendLabel(minutes),
+            trendTint = trendColor(minutes.trend),
         )
-        StatCard("Sessions", today.allSessions.toString(), trendLabel(allSessions), trendColor(allSessions.trend), Modifier.weight(1f))
+        StatCard(
+            label = "Sessions",
+            value = today.allSessions.toString(),
+            modifier = Modifier.weight(1f),
+            trend = trendLabel(allSessions),
+            trendTint = trendColor(allSessions.trend),
+        )
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend), Modifier.weight(1f))
-        StatCard("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend), Modifier.weight(1f))
+        StatCard(
+            label = "Unlocks",
+            value = today.unlocks.toString(),
+            modifier = Modifier.weight(1f),
+            trend = trendLabel(unlocks),
+            trendTint = trendColor(unlocks.trend),
+        )
+        StatCard(
+            label = "Extensions",
+            value = today.extensionsCount.toString(),
+            modifier = Modifier.weight(1f),
+            trend = trendLabel(extensions),
+            trendTint = trendColor(extensions.trend),
+        )
     }
     if (leisureTimeEnabled) {
         Spacer(Modifier.height(10.dp))
@@ -150,9 +174,9 @@ internal fun StatsDashboard(
 private fun StatCard(
     label: String,
     value: String,
+    modifier: Modifier = Modifier,
     trend: String? = null,
     trendTint: Color = Mist,
-    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),

@@ -48,7 +48,8 @@ private enum class DateChoice { Today, Tomorrow, Custom }
 
 private val TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)
-private val MONTH_FORMAT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+
+private fun monthFormatter(): DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 
 /**
  * In-overlay reminder editor: typed `HH:mm` time plus Today / Tomorrow / Custom date.
@@ -235,7 +236,7 @@ private fun InlineDatePicker(
         ) {
             TextButton(onClick = { month = month.minusMonths(1) }) { Text("<") }
             Text(
-                text = month.format(MONTH_FORMAT),
+                text = month.format(monthFormatter()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Foam,
                 textAlign = TextAlign.Center,
