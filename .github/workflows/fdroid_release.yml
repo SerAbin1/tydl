@@ -90,9 +90,52 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           mv repo "$RUNNER_TEMP/site/repo"
 
-      - uses: actions/upload-pages-artifact@v5
+      - id: upload
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
 
-      - id: deploy
-        uses: actions/deploy-pages@v5
+      # Deploy by artifact ID instead of using actions/deploy-pages: that action
+      # lists artifacts by name, and the Actions artifact index is eventually
+      # consistent, so it can return 0 right after upload. The upload step's
+      # artifact_id is authoritative and available immediately.
+      - name: Deploy to GitHub Pages
+        id: deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        run: |
+          set -euo pipefail
+
+          oidc=$(curl -fsS \
+            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
+
+          deployment=$(jq -n \
+            --argjson artifact_id "$ARTIFACT_ID" \
+            --arg pages_build_version "$GITHUB_SHA" \
+            --arg oidc_token "$oidc" \
+            '{artifact_id: $artifact_id, pages_build_version: $pages_build_version, oidc_token: $oidc_token}' |
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input -)
+
+          id=$(jq -r '.id' <<<"$deployment")
+          page_url=$(jq -r '.page_url // empty' <<<"$deployment")
+          echo "page_url=$page_url" >> "$GITHUB_OUTPUT"
+          echo "Created Pages deployment $id"
+
+          for _ in $(seq 1 120); do
+            sleep 5
+            status=$(gh api "repos/$GITHUB_REPOSITORY/pages/deployments/$id" --jq .status)
+            case "$status" in
+              succeed)
+                echo "Deployed $page_url"
+                exit 0
+                ;;
+              deployment_failed | deployment_content_failed | deployment_cancelled | deployment_lost)
+                echo "::error::Pages deployment $id failed: $status"
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::Timed out waiting for Pages deployment $id"
+          exit 1
