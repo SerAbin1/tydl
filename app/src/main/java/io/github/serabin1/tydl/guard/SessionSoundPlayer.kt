@@ -8,8 +8,8 @@ import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.domain.SessionEndSound
-import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.log.TydlLog
 
 /**
  * One-shot playback of the session-end tick/cling.
@@ -19,15 +19,16 @@ import io.github.serabin1.tydl.domain.log.LogTag
  * or dozing when the session timer ends.
  */
 object SessionSoundPlayer {
-
     /**
      * Pure decision: whether the session-end sound should play right now.
      *
      * Plays once per expiry episode — once [alreadySounded] is true, stay silent until a new
      * session resets it (caller resets [alreadySounded] to false when a new session starts).
      */
-    fun shouldPlay(settings: TydlSettings, alreadySounded: Boolean): Boolean =
-        settings.sessionEndSoundEnabled && !alreadySounded
+    fun shouldPlay(
+        settings: TydlSettings,
+        alreadySounded: Boolean,
+    ): Boolean = settings.sessionEndSoundEnabled && !alreadySounded
 
     /**
      * Pure decision: does this event open a new expiry episode (i.e. reset the sounded flag)?
@@ -35,15 +36,15 @@ object SessionSoundPlayer {
      * A start creates a fresh deadline; an extend moves the deadline later, so the clang must
      * re-arm for the new instant even if the previous deadline already sounded.
      */
-    fun startsNewExpiryEpisode(event: GuardEvent): Boolean =
-        event is GuardEvent.Start || event is GuardEvent.Extend
+    fun startsNewExpiryEpisode(event: GuardEvent): Boolean = event is GuardEvent.Start || event is GuardEvent.Extend
 
     /** Shell mapping: the picked sound's raw audio resource. */
-    fun rawResFor(sound: SessionEndSound): Int = when (sound) {
-        SessionEndSound.ARPEGGIO -> R.raw.session_end
-        SessionEndSound.CHIME -> R.raw.session_end_chime
-        SessionEndSound.CLANG -> R.raw.session_end_clang
-    }
+    fun rawResFor(sound: SessionEndSound): Int =
+        when (sound) {
+            SessionEndSound.ARPEGGIO -> R.raw.session_end
+            SessionEndSound.CHIME -> R.raw.session_end_chime
+            SessionEndSound.CLANG -> R.raw.session_end_clang
+        }
 
     /**
      * Plays the session-end sound once. Safe to call from any thread.
@@ -60,16 +61,19 @@ object SessionSoundPlayer {
         onFinished: () -> Unit = {},
     ): Boolean {
         var finished = false
+
         fun finish() {
             if (finished) return
             finished = true
             onFinished()
         }
 
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
+        val attributes =
+            AudioAttributes
+                .Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
 
         var player: MediaPlayer? = null
         try {

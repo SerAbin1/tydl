@@ -7,16 +7,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GuardStoreTest {
-
     private val t0 = 1_700_000_000_000L
 
     @Test
     fun `sleep state survives a store recreation`() {
         val ctx = FakeContext()
-        val state = SleepTracker.State(
-            screenOffAt = t0,
-            lastSleepWakeDay = "2026-12-19",
-        )
+        val state =
+            SleepTracker.State(
+                screenOffAt = t0,
+                lastSleepWakeDay = "2026-12-19",
+            )
 
         GuardStore(ctx).saveSleepState(state)
 
@@ -27,10 +27,11 @@ class GuardStoreTest {
     fun `saving an unchanged sleep state does not commit again`() {
         val ctx = FakeContext()
         val store = GuardStore(ctx)
-        val state = SleepTracker.State(
-            screenOffAt = t0,
-            lastSleepWakeDay = "2026-12-19",
-        )
+        val state =
+            SleepTracker.State(
+                screenOffAt = t0,
+                lastSleepWakeDay = "2026-12-19",
+            )
 
         store.saveSleepState(state)
         store.saveSleepState(state)

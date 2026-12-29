@@ -5,28 +5,31 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HabitInsightsTest {
-
-    private fun day(date: String, checkOffs: Map<Int, Int>) =
-        DailyStats.forDate(DayKey.parse(date)).copy(taskCheckOffsBySessionHour = checkOffs)
+    private fun day(
+        date: String,
+        checkOffs: Map<Int, Int>,
+    ) = DailyStats.forDate(DayKey.parse(date)).copy(taskCheckOffsBySessionHour = checkOffs)
 
     private fun emptyDay(date: String) = DailyStats.forDate(DayKey.parse(date))
 
-    private val week = listOf(
-        "2026-11-20",
-        "2026-11-21",
-        "2026-11-22",
-        "2026-11-23",
-        "2026-11-24",
-        "2026-11-25",
-        "2026-11-26",
-    )
+    private val week =
+        listOf(
+            "2026-11-20",
+            "2026-11-21",
+            "2026-11-22",
+            "2026-11-23",
+            "2026-11-24",
+            "2026-11-25",
+            "2026-11-26",
+        )
 
     @Test
     fun `task check offs are aggregated per hour across the window`() {
-        val days = listOf(
-            day("2026-11-20", mapOf(9 to 1, 14 to 2)),
-            day("2026-11-21", mapOf(14 to 1)),
-        )
+        val days =
+            listOf(
+                day("2026-11-20", mapOf(9 to 1, 14 to 2)),
+                day("2026-11-21", mapOf(14 to 1)),
+            )
 
         val counts = HabitInsights.taskCheckOffsByHour(days)
 
@@ -46,15 +49,16 @@ class HabitInsightsTest {
 
     @Test
     fun `habit ranking keeps a count per day and sums the hour total`() {
-        val days = listOf(
-            day(week[0], mapOf(15 to 3)),
-            day(week[1], mapOf(15 to 1)),
-            emptyDay(week[2]),
-            day(week[3], mapOf(15 to 2)),
-            day(week[4], mapOf(15 to 4)),
-            emptyDay(week[5]),
-            day(week[6], mapOf(15 to 1)),
-        )
+        val days =
+            listOf(
+                day(week[0], mapOf(15 to 3)),
+                day(week[1], mapOf(15 to 1)),
+                emptyDay(week[2]),
+                day(week[3], mapOf(15 to 2)),
+                day(week[4], mapOf(15 to 4)),
+                emptyDay(week[5]),
+                day(week[6], mapOf(15 to 1)),
+            )
 
         val ranking = HabitInsights.habitRanking(days)
 
@@ -67,10 +71,11 @@ class HabitInsightsTest {
 
     @Test
     fun `habit ranking sorts rows by total highest first`() {
-        val days = listOf(
-            day(week[0], mapOf(9 to 2, 14 to 1, 21 to 5)),
-            day(week[1], mapOf(9 to 1, 14 to 3, 21 to 1)),
-        )
+        val days =
+            listOf(
+                day(week[0], mapOf(9 to 2, 14 to 1, 21 to 5)),
+                day(week[1], mapOf(9 to 1, 14 to 3, 21 to 1)),
+            )
 
         val ranking = HabitInsights.habitRanking(days)
 
@@ -89,10 +94,11 @@ class HabitInsightsTest {
 
     @Test
     fun `habit ranking hides hours with zero task check offs`() {
-        val days = listOf(
-            day(week[0], mapOf(9 to 1)),
-            emptyDay(week[1]),
-        )
+        val days =
+            listOf(
+                day(week[0], mapOf(9 to 1)),
+                emptyDay(week[1]),
+            )
 
         val ranking = HabitInsights.habitRanking(days)
 
@@ -101,10 +107,11 @@ class HabitInsightsTest {
 
     @Test
     fun `habit ranking shades cells by the global max single day count`() {
-        val days = listOf(
-            day(week[0], mapOf(9 to 4, 10 to 2)),
-            day(week[1], mapOf(9 to 1, 11 to 3)),
-        )
+        val days =
+            listOf(
+                day(week[0], mapOf(9 to 4, 10 to 2)),
+                day(week[1], mapOf(9 to 1, 11 to 3)),
+            )
 
         val ranking = HabitInsights.habitRanking(days)
         val byHour = ranking.rows.associateBy { it.hour }

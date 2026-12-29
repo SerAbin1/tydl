@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TurnOffPhoneTest {
-
     @Test
     fun `a successful lock needs no warning`() {
         assertNull(TurnOffPhone.warning(lockSucceeded = true))

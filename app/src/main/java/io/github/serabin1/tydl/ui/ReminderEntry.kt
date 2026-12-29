@@ -66,9 +66,10 @@ fun ReminderEntry(
     val today = LocalDate.now()
     val initial = task.reminder
     val initialDate = initial?.toLocalDate()
-    val initialIsCustom = initialDate != null &&
-        initialDate != today &&
-        initialDate != today.plusDays(1)
+    val initialIsCustom =
+        initialDate != null &&
+            initialDate != today &&
+            initialDate != today.plusDays(1)
 
     var timeText by remember(task) { mutableStateOf(initial?.format(TIME_FORMAT) ?: "") }
     var choice by remember(task) {
@@ -77,42 +78,45 @@ fun ReminderEntry(
                 initialDate == today.plusDays(1) -> DateChoice.Tomorrow
                 initialIsCustom -> DateChoice.Custom
                 else -> DateChoice.Today
-            }
+            },
         )
     }
     var customDate by remember(task) { mutableStateOf(initialDate ?: today) }
     var showCalendar by remember(task) { mutableStateOf(initialIsCustom) }
 
-    val chosenDate = when (choice) {
-        DateChoice.Today -> today
-        DateChoice.Tomorrow -> today.plusDays(1)
-        DateChoice.Custom -> customDate
-    }
+    val chosenDate =
+        when (choice) {
+            DateChoice.Today -> today
+            DateChoice.Tomorrow -> today.plusDays(1)
+            DateChoice.Custom -> customDate
+        }
     val validation = TaskReminders.validate(timeText, chosenDate, LocalDateTime.now())
     val error = (validation as? TaskReminders.ReminderInput.Invalid)?.error
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Card(
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
@@ -135,11 +139,17 @@ fun ReminderEntry(
                     isError = error != null && timeText.isNotBlank(),
                     supportingText = {
                         when {
-                            timeText.isBlank() -> Text("24-hour time, e.g. 14:30")
-                            error == TaskReminders.ReminderInputError.INVALID_TIME ->
+                            timeText.isBlank() -> {
+                                Text("24-hour time, e.g. 14:30")
+                            }
+
+                            error == TaskReminders.ReminderInputError.INVALID_TIME -> {
                                 Text("Use 24-hour HH:mm, e.g. 14:30")
-                            error == TaskReminders.ReminderInputError.PAST ->
+                            }
+
+                            error == TaskReminders.ReminderInputError.PAST -> {
                                 Text("That time has already passed")
+                            }
                         }
                     },
                     keyboardOptions = KeyboardOptions(),
@@ -250,32 +260,33 @@ private fun InlineDatePicker(
                     val selectable = date != null && !date.isBefore(today)
                     val isSelected = date == selected
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp)
-                            .padding(2.dp)
-                            .background(
-                                if (isSelected) Tide else Color.Transparent,
-                                RoundedCornerShape(8.dp),
-                            )
-                            .then(
-                                if (date != null && selectable) {
-                                    Modifier.clickable { onSelect(date) }
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .padding(2.dp)
+                                .background(
+                                    if (isSelected) Tide else Color.Transparent,
+                                    RoundedCornerShape(8.dp),
+                                ).then(
+                                    if (date != null && selectable) {
+                                        Modifier.clickable { onSelect(date) }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (date != null) {
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = when {
-                                    isSelected -> Foam
-                                    !selectable -> Mist.copy(alpha = 0.35f)
-                                    else -> Foam
-                                },
+                                color =
+                                    when {
+                                        isSelected -> Foam
+                                        !selectable -> Mist.copy(alpha = 0.35f)
+                                        else -> Foam
+                                    },
                             )
                         }
                     }

@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlaySlotTest {
-
     private val changes = mutableListOf<String?>()
     private val slot = OverlaySlot<String> { changes.add(it) }
 

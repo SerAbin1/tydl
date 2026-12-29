@@ -7,9 +7,10 @@ import io.github.serabin1.tydl.domain.obsidian.Task
  * actions (Leisure, Add task, Just 1 min) are inserted at random positions among them.
  */
 sealed interface PromptAction {
-
     /** A task button; tapping it opens the reason/time form for [task]. */
-    data class TaskAction(val task: Task) : PromptAction
+    data class TaskAction(
+        val task: Task,
+    ) : PromptAction
 
     /** Spends earned leisure time on a taskless Break session; present only when leisure time is enabled. */
     data object LeisureAction : PromptAction
@@ -27,18 +28,18 @@ sealed interface PromptAction {
  * reorder, so their positions stay familiar, while Just 1 min has no fixed spot.
  */
 object PromptActions {
-
     fun build(
         tasks: List<Task>,
         leisureEnabled: Boolean,
         seed: Long,
     ): List<PromptAction> {
         val random = kotlin.random.Random(seed)
-        val specials = buildList {
-            if (leisureEnabled) add(PromptAction.LeisureAction)
-            add(PromptAction.AddTaskAction)
-            add(PromptAction.JustAMinuteAction)
-        }.shuffled(random)
+        val specials =
+            buildList {
+                if (leisureEnabled) add(PromptAction.LeisureAction)
+                add(PromptAction.AddTaskAction)
+                add(PromptAction.JustAMinuteAction)
+            }.shuffled(random)
         val actions: MutableList<PromptAction> = tasks.map { PromptAction.TaskAction(it) }.toMutableList()
         specials.forEach { special ->
             actions.add(random.nextInt(actions.size + 1), special)

@@ -1,18 +1,18 @@
 package io.github.serabin1.tydl.domain.obsidian
 
 import io.github.serabin1.tydl.domain.Reflections
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class TaskRemindersTest {
-
-    private val note = """
+    private val note =
+        """
         Today, 22-11-2026
 
         - [ ] Write the design doc
@@ -28,7 +28,8 @@ class TaskRemindersTest {
         > [!quote] Consistency Before Greatness
         """.trimIndent()
 
-    private val template = """
+    private val template =
+        """
         Today, 22-11-2026
 
         - [ ] Write the design doc
@@ -43,10 +44,11 @@ class TaskRemindersTest {
 
     private val reminderAt = LocalDateTime.of(2026, 11, 25, 14, 30)
     private val reminderToken = "(@25-11-2026 14:30)"
-    private val noteWithReminder = note.replace(
-        "- [ ] Write the design doc",
-        "- [ ] Write the design doc $reminderToken",
-    )
+    private val noteWithReminder =
+        note.replace(
+            "- [ ] Write the design doc",
+            "- [ ] Write the design doc $reminderToken",
+        )
 
     @Test
     fun `format and parse round trip the exact reminder token`() {
@@ -76,10 +78,11 @@ class TaskRemindersTest {
     @Test
     fun `editing a reminder modifies the existing line without duplicating the token`() {
         val editedAt = LocalDateTime.of(2026, 11, 26, 8, 15)
-        val expected = note.replace(
-            "- [ ] Write the design doc",
-            "- [ ] Write the design doc (@26-11-2026 08:15)",
-        )
+        val expected =
+            note.replace(
+                "- [ ] Write the design doc",
+                "- [ ] Write the design doc (@26-11-2026 08:15)",
+            )
 
         val updated = NoteMutations.withTaskReminder(noteWithReminder, "Write the design doc", editedAt)
 
@@ -114,10 +117,11 @@ class TaskRemindersTest {
     @Test
     fun `session end checks the task off and keeps the reminder text`() {
         val updated = NoteMutations.withTaskChecked(noteWithReminder, "Write the design doc")
-        val expected = noteWithReminder.replace(
-            "- [ ] Write the design doc $reminderToken",
-            "- [x] Write the design doc $reminderToken",
-        )
+        val expected =
+            noteWithReminder.replace(
+                "- [ ] Write the design doc $reminderToken",
+                "- [x] Write the design doc $reminderToken",
+            )
 
         assertEquals(expected, updated)
         val task = ObsidianNotes.parse(updated).routineTasks.first { it.text == "Write the design doc" }
@@ -128,7 +132,12 @@ class TaskRemindersTest {
     @Test
     fun `reflection never contains reminder text while the task line keeps it`() {
         val zone = ZoneId.of("UTC")
-        val startedAt = LocalDateTime.of(2026, 11, 24, 10, 30).atZone(zone).toInstant().toEpochMilli()
+        val startedAt =
+            LocalDateTime
+                .of(2026, 11, 24, 10, 30)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
         val task = ObsidianNotes.parse(noteWithReminder).pendingTasks.first { it.text == "Write the design doc" }
         val reason = NoteMutations.sessionReason(picked = task.text, reason = TaskDisplay.display(task))
         assertEquals("Write the design doc", reason)
@@ -153,7 +162,8 @@ class TaskRemindersTest {
 
     @Test
     fun `rollover carries the reminder token with the backlog task`() {
-        val previous = """
+        val previous =
+            """
             Today, 21-11-2026
 
             - [ ] Write the design doc
@@ -168,10 +178,11 @@ class TaskRemindersTest {
             -
             > [!quote] Consistency Before Greatness
             """.trimIndent()
-        val expectedToday = template.replace(
-            "---\n\n-",
-            "---\n- [ ] Buy groceries $reminderToken\n\n-",
-        )
+        val expectedToday =
+            template.replace(
+                "---\n\n-",
+                "---\n- [ ] Buy groceries $reminderToken\n\n-",
+            )
 
         val plan = NoteMutations.planRollover(template, previous)
         assertNotNull(plan)
@@ -222,12 +233,13 @@ class TaskRemindersTest {
     fun `alarm decision notifies when the task still has the expected reminder`() {
         val task = ObsidianNotes.parse(noteWithReminder).routineTasks.first { it.text == "Write the design doc" }
 
-        val decision = TaskReminders.decide(
-            tasks = listOf(task),
-            taskText = task.text,
-            expectedAt = reminderAt,
-            now = reminderAt.plusSeconds(5),
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = listOf(task),
+                taskText = task.text,
+                expectedAt = reminderAt,
+                now = reminderAt.plusSeconds(5),
+            )
 
         assertEquals(TaskReminders.Decision.Notify(task), decision)
     }
@@ -235,18 +247,20 @@ class TaskRemindersTest {
     @Test
     fun `alarm decision reschedules when the reminder moved later`() {
         val later = LocalDateTime.of(2026, 11, 25, 16, 0)
-        val noteWithLater = note.replace(
-            "- [ ] Write the design doc",
-            "- [ ] Write the design doc (@25-11-2026 16:00)",
-        )
+        val noteWithLater =
+            note.replace(
+                "- [ ] Write the design doc",
+                "- [ ] Write the design doc (@25-11-2026 16:00)",
+            )
         val task = ObsidianNotes.parse(noteWithLater).routineTasks.first { it.text == "Write the design doc" }
 
-        val decision = TaskReminders.decide(
-            tasks = listOf(task),
-            taskText = task.text,
-            expectedAt = reminderAt,
-            now = reminderAt.minusMinutes(1),
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = listOf(task),
+                taskText = task.text,
+                expectedAt = reminderAt,
+                now = reminderAt.minusMinutes(1),
+            )
 
         assertEquals(TaskReminders.Decision.Reschedule(task, later), decision)
     }
@@ -256,12 +270,13 @@ class TaskRemindersTest {
         val checkedNote = NoteMutations.withTaskChecked(noteWithReminder, "Write the design doc")
         val tasks = ObsidianNotes.parse(checkedNote).let { it.routineTasks + it.carryOverTasks }
 
-        val decision = TaskReminders.decide(
-            tasks = tasks,
-            taskText = "Write the design doc",
-            expectedAt = reminderAt,
-            now = reminderAt,
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = tasks,
+                taskText = "Write the design doc",
+                expectedAt = reminderAt,
+                now = reminderAt,
+            )
 
         assertEquals(TaskReminders.Decision.Skip(TaskReminders.SkipReason.DONE), decision)
     }
@@ -271,12 +286,13 @@ class TaskRemindersTest {
         val removed = NoteMutations.withTaskRemoved(noteWithReminder, "Write the design doc")
         val tasks = ObsidianNotes.parse(removed).let { it.routineTasks + it.carryOverTasks }
 
-        val decision = TaskReminders.decide(
-            tasks = tasks,
-            taskText = "Write the design doc",
-            expectedAt = reminderAt,
-            now = reminderAt,
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = tasks,
+                taskText = "Write the design doc",
+                expectedAt = reminderAt,
+                now = reminderAt,
+            )
 
         assertEquals(TaskReminders.Decision.Skip(TaskReminders.SkipReason.REMOVED), decision)
     }
@@ -285,12 +301,13 @@ class TaskRemindersTest {
     fun `alarm decision skips when the reminder was removed from the task`() {
         val tasks = ObsidianNotes.parse(note).let { it.routineTasks + it.carryOverTasks }
 
-        val decision = TaskReminders.decide(
-            tasks = tasks,
-            taskText = "Write the design doc",
-            expectedAt = reminderAt,
-            now = reminderAt,
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = tasks,
+                taskText = "Write the design doc",
+                expectedAt = reminderAt,
+                now = reminderAt,
+            )
 
         assertEquals(TaskReminders.Decision.Skip(TaskReminders.SkipReason.NO_REMINDER), decision)
     }
@@ -298,18 +315,20 @@ class TaskRemindersTest {
     @Test
     fun `alarm decision skips a stale past reminder that does not match the alarm`() {
         val past = LocalDateTime.of(2026, 11, 25, 9, 0)
-        val staleNote = note.replace(
-            "- [ ] Write the design doc",
-            "- [ ] Write the design doc (@25-11-2026 09:00)",
-        )
+        val staleNote =
+            note.replace(
+                "- [ ] Write the design doc",
+                "- [ ] Write the design doc (@25-11-2026 09:00)",
+            )
         val task = ObsidianNotes.parse(staleNote).routineTasks.first { it.text == "Write the design doc" }
 
-        val decision = TaskReminders.decide(
-            tasks = listOf(task),
-            taskText = task.text,
-            expectedAt = reminderAt,
-            now = LocalDateTime.of(2026, 11, 25, 10, 0),
-        )
+        val decision =
+            TaskReminders.decide(
+                tasks = listOf(task),
+                taskText = task.text,
+                expectedAt = reminderAt,
+                now = LocalDateTime.of(2026, 11, 25, 10, 0),
+            )
 
         assertEquals(TaskReminders.Decision.Skip(TaskReminders.SkipReason.STALE), decision)
         assertEquals(past, task.reminder)
@@ -320,12 +339,13 @@ class TaskRemindersTest {
         val now = LocalDateTime.of(2026, 11, 25, 10, 0)
         val future = LocalDateTime.of(2026, 11, 25, 14, 30)
         val past = LocalDateTime.of(2026, 11, 25, 9, 0)
-        val tasks = listOf(
-            Task("Future task", checked = false, reminder = future),
-            Task("Past task", checked = false, reminder = past),
-            Task("Checked task", checked = true, reminder = future),
-            Task("No reminder", checked = false),
-        )
+        val tasks =
+            listOf(
+                Task("Future task", checked = false, reminder = future),
+                Task("Past task", checked = false, reminder = past),
+                Task("Checked task", checked = true, reminder = future),
+                Task("No reminder", checked = false),
+            )
 
         val plan = TaskReminders.syncPlan(tasks, now)
 

@@ -24,15 +24,19 @@ import io.github.serabin1.tydl.ui.theme.Tide
  * reason itself.
  */
 @Composable
-internal fun LockInToggle(lockedIn: Boolean, onToggle: () -> Unit) {
+internal fun LockInToggle(
+    lockedIn: Boolean,
+    onToggle: () -> Unit,
+) {
     IconButton(
         onClick = onToggle,
-        modifier = Modifier
-            .size(48.dp)
-            .semantics {
-                contentDescription = "Lock-in mode"
-                stateDescription = if (lockedIn) "On" else "Off"
-            },
+        modifier =
+            Modifier
+                .size(48.dp)
+                .semantics {
+                    contentDescription = "Lock-in mode"
+                    stateDescription = if (lockedIn) "On" else "Off"
+                },
     ) {
         val color = if (lockedIn) Tide else Mist
         Canvas(Modifier.size(28.dp)) {

@@ -11,7 +11,6 @@ package io.github.serabin1.tydl.domain
  * only a decrease breaks the run.
  */
 object Streak {
-
     fun compute(days: List<DailyStats>): Int {
         if (days.isEmpty()) return 0
         var streak = 0

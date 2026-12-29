@@ -23,7 +23,9 @@ import java.util.Locale
  * replaces the same alarm instead of stacking another. Scheduled keys are remembered so a
  * resync from the overlay can cancel alarms for tasks that were removed or completed.
  */
-class TaskReminderAlarms(context: Context) {
+class TaskReminderAlarms(
+    context: Context,
+) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -44,20 +46,24 @@ class TaskReminderAlarms(context: Context) {
     }
 
     /** Schedules (or replaces) the exact alarm for one task. */
-    fun schedule(taskText: String, at: LocalDateTime): Boolean {
+    fun schedule(
+        taskText: String,
+        at: LocalDateTime,
+    ): Boolean {
         if (!canScheduleExact()) {
             TydlLog.w(LogTag.TASKS, "exact-alarm permission missing; task reminder NOT scheduled")
             return false
         }
         val triggerAt = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val pending = PendingIntent.getBroadcast(
-            appContext,
-            REQUEST_CODE,
-            reminderIntent(taskText).apply {
-                putExtra(TaskReminderReceiver.EXTRA_EXPECTED_AT, at.toString())
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val pending =
+            PendingIntent.getBroadcast(
+                appContext,
+                REQUEST_CODE,
+                reminderIntent(taskText).apply {
+                    putExtra(TaskReminderReceiver.EXTRA_EXPECTED_AT, at.toString())
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
         addScheduled(taskText)
         TydlLog.i(LogTag.TASKS, "task reminder scheduled ${at.format(LOG_TIME)}")
@@ -76,16 +82,16 @@ class TaskReminderAlarms(context: Context) {
         removeScheduled(taskText)
     }
 
-    private fun canScheduleExact(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+    private fun canScheduleExact(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     private fun cancelPendingIntent(taskText: String): Boolean {
-        val pending = PendingIntent.getBroadcast(
-            appContext,
-            REQUEST_CODE,
-            reminderIntent(taskText),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        ) ?: return false
+        val pending =
+            PendingIntent.getBroadcast(
+                appContext,
+                REQUEST_CODE,
+                reminderIntent(taskText),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            ) ?: return false
         alarmManager.cancel(pending)
         pending.cancel()
         return true
@@ -94,11 +100,13 @@ class TaskReminderAlarms(context: Context) {
     private fun reminderIntent(taskText: String): Intent =
         Intent(appContext, TaskReminderReceiver::class.java).apply {
             action = TaskReminderReceiver.ACTION_TASK_REMINDER
-            data = Uri.Builder()
-                .scheme("tydl")
-                .authority("task-reminder")
-                .appendPath(taskText)
-                .build()
+            data =
+                Uri
+                    .Builder()
+                    .scheme("tydl")
+                    .authority("task-reminder")
+                    .appendPath(taskText)
+                    .build()
             putExtra(TaskReminderReceiver.EXTRA_TASK, taskText)
         }
 

@@ -4,9 +4,9 @@ import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.Reflections
-import io.github.serabin1.tydl.domain.obsidian.NoteGate
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.domain.obsidian.NoteGate
 import io.github.serabin1.tydl.log.TydlLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,13 +28,14 @@ class NoteWriter(
     private val now: () -> Long,
     private val lock: Mutex = NoteGate.mutex,
 ) {
-
     /** Adds a task to today's backlog note, serialized with the other note writes. */
     suspend fun addTask(text: String): Boolean = lock.withLock { vault.addTask(text) }
 
     /** Sets or removes a task reminder in today's note, serialized with the other note writes. */
-    suspend fun setTaskReminder(taskText: String, reminder: java.time.LocalDateTime?): Boolean =
-        lock.withLock { vault.setTaskReminder(taskText, reminder) }
+    suspend fun setTaskReminder(
+        taskText: String,
+        reminder: java.time.LocalDateTime?,
+    ): Boolean = lock.withLock { vault.setTaskReminder(taskText, reminder) }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
     fun completeTask(taskText: String?) {
@@ -58,7 +59,10 @@ class NoteWriter(
     }
 
     /** Appends the session start header `- HH:MM → reason` to today's note. */
-    fun appendSessionStarted(startedAt: Long, reason: String) {
+    fun appendSessionStarted(
+        startedAt: Long,
+        reason: String,
+    ) {
         scope.launch(Dispatchers.IO) {
             val header = Reflections.session(startedAt, reason)
             val done = lock.withLock { vault.appendSessionStarted(header) }
@@ -67,7 +71,12 @@ class NoteWriter(
     }
 
     /** Appends an extension note `\t- Nm → note` nested under its session header. */
-    fun appendExtension(startedAt: Long, sessionReason: String, minutes: Int, extensionNote: String) {
+    fun appendExtension(
+        startedAt: Long,
+        sessionReason: String,
+        minutes: Int,
+        extensionNote: String,
+    ) {
         scope.launch(Dispatchers.IO) {
             val header = Reflections.session(startedAt, sessionReason)
             val bullet = Reflections.extension(minutes, extensionNote)
@@ -83,7 +92,11 @@ class NoteWriter(
      * Also records the actual elapsed minutes to daily stats: leisure minutes for a break
      * session, productive minutes otherwise.
      */
-    fun appendSessionDone(reflection: String, session: Session?, endedAt: Long) {
+    fun appendSessionDone(
+        reflection: String,
+        session: Session?,
+        endedAt: Long,
+    ) {
         val ended = session ?: return
         val actualMinutes = ended.elapsedMinutes(endedAt)
         val rateMarker = if (ended.isBreakSession) null else Reflections.leisureRateMarker(ended.leisureRatePercent)
@@ -100,14 +113,21 @@ class NoteWriter(
         scope.launch(Dispatchers.IO) {
             val startedHeader = Reflections.session(ended.startedAt, ended.reason)
             val endedHeader = Reflections.sessionTime(ended.startedAt, endedAt, ended.reason)
-            val paragraphs = reflection.trim().split(Regex("\\n\\s*\\n"))
-                .map { it.trim().replace(Regex("\\s+"), " ") }
-                .filter { it.isNotBlank() }
-            val doneBullet = paragraphs.map { "\t- $it" }.joinToString("\n")
-                .ifBlank { "\t- " }
-            val done = lock.withLock {
-                vault.appendSessionDone(startedHeader, endedHeader, doneBullet, rateMarker)
-            }
+            val paragraphs =
+                reflection
+                    .trim()
+                    .split(Regex("\\n\\s*\\n"))
+                    .map { it.trim().replace(Regex("\\s+"), " ") }
+                    .filter { it.isNotBlank() }
+            val doneBullet =
+                paragraphs
+                    .map { "\t- $it" }
+                    .joinToString("\n")
+                    .ifBlank { "\t- " }
+            val done =
+                lock.withLock {
+                    vault.appendSessionDone(startedHeader, endedHeader, doneBullet, rateMarker)
+                }
             TydlLog.i(LogTag.REFLECTION, "session done=$done")
         }
     }

@@ -11,13 +11,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PromptActionsTest {
-
-    private val tasks = listOf(
-        Task("task one", checked = false),
-        Task("task two", checked = false),
-        Task("task three", checked = false),
-        Task("task four", checked = false),
-    )
+    private val tasks =
+        listOf(
+            Task("task one", checked = false),
+            Task("task two", checked = false),
+            Task("task three", checked = false),
+            Task("task four", checked = false),
+        )
 
     @Test
     fun `build contains every task in note order and each special action once`() {
@@ -50,20 +50,23 @@ class PromptActionsTest {
 
     @Test
     fun `special positions vary across seeds`() {
-        val positions = (0L until 50L).map { seed ->
-            val actions = PromptActions.build(tasks, leisureEnabled = true, seed = seed)
-            Triple(
-                actions.indexOf(LeisureAction),
-                actions.indexOf(AddTaskAction),
-                actions.indexOf(JustAMinuteAction),
-            )
-        }
+        val positions =
+            (0L until 50L).map { seed ->
+                val actions = PromptActions.build(tasks, leisureEnabled = true, seed = seed)
+                Triple(
+                    actions.indexOf(LeisureAction),
+                    actions.indexOf(AddTaskAction),
+                    actions.indexOf(JustAMinuteAction),
+                )
+            }
 
         assertTrue("expected varied positions, got $positions", positions.toSet().size > 1)
         assertEquals(50, positions.size)
-        assertTrue(positions.all { (leisure, add, minute) ->
-            listOf(leisure, add, minute).all { it in 0..6 }
-        })
+        assertTrue(
+            positions.all { (leisure, add, minute) ->
+                listOf(leisure, add, minute).all { it in 0..6 }
+            },
+        )
     }
 
     @Test

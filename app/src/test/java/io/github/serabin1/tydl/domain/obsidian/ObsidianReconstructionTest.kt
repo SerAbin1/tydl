@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObsidianReconstructionTest {
-
     @Test
     fun `fixture 01 reconstructs Obsidian-owned stats`() {
         val stats = ObsidianReconstruction.reconstructDayStats(note01)
@@ -63,7 +62,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a checked task is counted once even if multiple sessions match it`() {
-        val content = """
+        val content =
+            """
             
             - [x] Same task
 
@@ -75,7 +75,7 @@ class ObsidianReconstructionTest {
 
             - 09:00 to 09:30 → Same task
             - 10:00 to 10:15 → Same task
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -86,7 +86,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `multiple tasks completed in the same hour accumulate correctly`() {
-        val content = """
+        val content =
+            """
             
             - [x] Task A
             - [x] Task B
@@ -99,7 +100,7 @@ class ObsidianReconstructionTest {
 
             - 09:00 to 09:30 → Task A
             - 09:10 to 09:40 → Task B
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -123,7 +124,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `extensions under a start-only session are counted`() {
-        val content = """
+        val content =
+            """
             
             - [x] Study Rust
 
@@ -136,7 +138,7 @@ class ObsidianReconstructionTest {
             - 09:00 → Study Rust
             	- 10m → Still studying
             - 09:30 to 10:00 → Study Rust
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -148,7 +150,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a session crossing midnight counts its minutes across the wrap`() {
-        val content = """
+        val content =
+            """
             
             - [x] Night task
 
@@ -160,7 +163,7 @@ class ObsidianReconstructionTest {
 
             - 23:45 to 00:15 → Night task
             	- 10m → more
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -172,7 +175,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `an unindented minutes bullet is not an extension`() {
-        val content = """
+        val content =
+            """
             
             - [x] Task
 
@@ -185,7 +189,7 @@ class ObsidianReconstructionTest {
             - 09:00 to 09:30 → Task
             - 45m → stray bullet at top level
             	- 10m → real extension
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -195,7 +199,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a session-shaped line outside the reflection section is ignored`() {
-        val content = """
+        val content =
+            """
             
             - [x] Task
             - 09:00 to 09:30 → Task
@@ -207,7 +212,7 @@ class ObsidianReconstructionTest {
             ---
 
             -
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -220,7 +225,8 @@ class ObsidianReconstructionTest {
         // Current behaviour: the regex accepts any 1-2 digit hour and the
         // hour computation wraps with % 24 instead of rejecting the line.
         // 25:00-26:00 wraps to 01:00-02:00 and overlaps only hour 1.
-        val content = """
+        val content =
+            """
             
             - [x] Odd
 
@@ -231,7 +237,7 @@ class ObsidianReconstructionTest {
             ---
 
             - 25:00 to 26:00 → Odd
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -242,7 +248,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `break sessions are excluded from total focus minutes`() {
-        val content = """
+        val content =
+            """
             
             - [x] Study Rust
 
@@ -254,7 +261,7 @@ class ObsidianReconstructionTest {
 
             - 10:00 to 10:30 → Break: Rest
             - 11:00 to 11:15 → Study Rust
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -265,7 +272,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `mixed day splits focusMinutes and leisureSessionMinutes`() {
-        val content = """
+        val content =
+            """
             
             - [x] Study Rust
 
@@ -279,7 +287,7 @@ class ObsidianReconstructionTest {
             - 09:30 to 09:45 → Break: Rest
             - 10:00 to 10:20 → Study Rust
             - 10:20 to 11:05 → Break: Scrolling
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -290,7 +298,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `break-only day has zero focusMinutes and counts breaks as sessions`() {
-        val content = """
+        val content =
+            """
             
             - [ ] Study Rust
 
@@ -302,7 +311,7 @@ class ObsidianReconstructionTest {
 
             - 09:00 to 09:45 → Break: Rest
             - 23:45 to 00:15 → Break: Late scroll
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -314,7 +323,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `task-only day has zero leisureSessionMinutes`() {
-        val content = """
+        val content =
+            """
             
             - [x] Study Rust
 
@@ -325,7 +335,7 @@ class ObsidianReconstructionTest {
             ---
 
             - 09:00 to 09:30 → Study Rust
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -337,20 +347,21 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `leisure rate marker after the done reflection derives earned minutes from session duration`() {
-        val content = listOf(
-            "",
-            "- [x] Study Rust",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 08:30 to 09:15 → Study Rust",
-            "\t- Finished the parser implementation.",
-            "\t- tydl-leisure-rate: 27%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [x] Study Rust",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 08:30 to 09:15 → Study Rust",
+                "\t- Finished the parser implementation.",
+                "\t- tydl-leisure-rate: 27%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -363,23 +374,24 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `session points accumulate fractionally within a day before flooring`() {
-        val content = listOf(
-            "",
-            "- [x] Task A",
-            "- [x] Task B",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 09:00 to 09:03 → Task A",
-            "\t- 3m → extension",
-            "\t- tydl-leisure-rate: 27%",
-            "- 09:10 to 09:17 → Task B",
-            "\t- tydl-leisure-rate: 27%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [x] Task A",
+                "- [x] Task B",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 09:00 to 09:03 → Task A",
+                "\t- 3m → extension",
+                "\t- tydl-leisure-rate: 27%",
+                "- 09:10 to 09:17 → Task B",
+                "\t- tydl-leisure-rate: 27%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -392,21 +404,22 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `each session is earned at its own stamped rate`() {
-        val content = listOf(
-            "",
-            "- [x] Task A",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 09:00 to 09:10 → Task A",
-            "\t- tydl-leisure-rate: 27%",
-            "- 10:00 to 10:10 → Task B",
-            "\t- tydl-leisure-rate: 50%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [x] Task A",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 09:00 to 09:10 → Task A",
+                "\t- tydl-leisure-rate: 27%",
+                "- 10:00 to 10:10 → Task B",
+                "\t- tydl-leisure-rate: 50%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -417,19 +430,20 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a break session marker is ignored and its duration stays leisure spend`() {
-        val content = listOf(
-            "",
-            "- [ ] Task A",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 09:00 to 09:30 → Break: Rest",
-            "\t- tydl-leisure-rate: 27%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [ ] Task A",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 09:00 to 09:30 → Break: Rest",
+                "\t- tydl-leisure-rate: 27%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -440,19 +454,20 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `an incomplete session with a rate marker does not earn`() {
-        val content = listOf(
-            "",
-            "- [ ] Task A",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 09:00 → Task A",
-            "\t- tydl-leisure-rate: 27%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [ ] Task A",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 09:00 → Task A",
+                "\t- tydl-leisure-rate: 27%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -463,7 +478,8 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a session spanning hours counts every hour with overlap`() {
-        val content = """
+        val content =
+            """
             
             - [x] Long task
 
@@ -474,7 +490,7 @@ class ObsidianReconstructionTest {
             ---
 
             - 14:13 to 17:30 → Long task
-        """.trimIndent()
+            """.trimIndent()
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 
@@ -483,20 +499,21 @@ class ObsidianReconstructionTest {
 
     @Test
     fun `a rate marker nested under a completed session is not counted as an extension`() {
-        val content = listOf(
-            "",
-            "- [x] Study Rust",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 09:00 to 09:30 → Study Rust",
-            "\t- 10m → more time",
-            "\t- tydl-leisure-rate: 27%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [x] Study Rust",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 09:00 to 09:30 → Study Rust",
+                "\t- 10m → more time",
+                "\t- tydl-leisure-rate: 27%",
+            ).joinToString("\n")
 
         val stats = ObsidianReconstruction.reconstructDayStats(content)
 

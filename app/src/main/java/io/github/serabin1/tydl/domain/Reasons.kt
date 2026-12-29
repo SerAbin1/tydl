@@ -12,15 +12,21 @@ object Reasons {
 
     private val SPACES = Regex("\\s+")
 
-    fun typed(text: String, minWords: Int = DEFAULT_MIN_WORDS): String? {
+    fun typed(
+        text: String,
+        minWords: Int = DEFAULT_MIN_WORDS,
+    ): String? {
         val n = normalize(text)
         return if (minWords <= 0) n else n.takeIf { words(n) >= minWords }
     }
 
     fun picked(text: String): String? = normalize(text).ifBlank { null }
 
-    fun accepted(text: String, preFilled: Boolean, minWords: Int = DEFAULT_MIN_WORDS): String? =
-        typed(text, minWords) ?: if (preFilled) picked(text) else null
+    fun accepted(
+        text: String,
+        preFilled: Boolean,
+        minWords: Int = DEFAULT_MIN_WORDS,
+    ): String? = typed(text, minWords) ?: if (preFilled) picked(text) else null
 
     fun words(text: String): Int = normalize(text).split(SPACES).count { it.isNotEmpty() }
 

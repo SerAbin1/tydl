@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LogBufferTest {
-
     private fun entry(n: Int) = LogEntry(n.toLong(), LogTag.APP, "line $n")
 
     @Test

@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RelativeTimeTest {
-
     private val now = 10_000_000_000L
     private val second = 1_000L
     private val minute = 60 * second

@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReflectionNotesTest {
-
     @Test
     fun `the first reflection replaces the lone placeholder`() {
         val updated = ReflectionNotes.withReflection(noteContent, "went well")
@@ -36,13 +35,16 @@ class ReflectionNotesTest {
 
     @Test
     fun `extension nests under its own session even when a sibling session follows`() {
-        val content = "Today, 22-11-2026\n\n---\n\n---\n\n" +
+        val content =
+            "Today, 22-11-2026\n\n---\n\n---\n\n" +
                 "- 00:16 → finish the design doc\n\t- 45m → design note\n" +
                 "- 00:30 → clear the inbox\n> [!quote] Consistency Before Greatness"
-        val updated = ReflectionNotes.withExtension(
-            content, "- 00:16 → finish the design doc",
-            "\t- 13m → more design note"
-        )
+        val updated =
+            ReflectionNotes.withExtension(
+                content,
+                "- 00:16 → finish the design doc",
+                "\t- 13m → more design note",
+            )
 
         val designIdx = updated.indexOf("- 00:16 → finish the design doc")
         val moreIdx = updated.indexOf("\t- 13m → more design note")
@@ -54,10 +56,12 @@ class ReflectionNotesTest {
 
     @Test
     fun `extension stacks after earlier extensions for the same session`() {
-        val updated = ReflectionNotes.withExtension(
-            sessionNote(), "- 00:16 → finish the design doc",
-            "\t- 13m → Some more refactors done"
-        )
+        val updated =
+            ReflectionNotes.withExtension(
+                sessionNote(),
+                "- 00:16 → finish the design doc",
+                "\t- 13m → Some more refactors done",
+            )
 
         val headerIdx = updated.indexOf("- 00:16 → finish the design doc")
         val firstIdx = updated.indexOf("\t- 45m → Implementation underway.")
@@ -93,13 +97,14 @@ class ReflectionNotesTest {
         val ended = "- 00:16 to 00:40 → finish the design doc"
         val done = "\t- Took much longer but I'm the better for it, I think."
         val marker = "\t- tydl-leisure-rate: 27%"
-        val updated = ReflectionNotes.withSessionDone(
-            sessionNote(),
-            "- 00:16 → finish the design doc",
-            ended,
-            done,
-            rateMarker = marker,
-        )
+        val updated =
+            ReflectionNotes.withSessionDone(
+                sessionNote(),
+                "- 00:16 → finish the design doc",
+                ended,
+                done,
+                rateMarker = marker,
+            )
 
         val extIdx = updated.indexOf("\t- 45m → Implementation underway.")
         val doneIdx = updated.indexOf(done)
@@ -126,13 +131,14 @@ class ReflectionNotesTest {
         val ended = "- 00:16 to 00:40 → finish the design doc"
         val done = "\t- Took much longer but I'm the better for it, I think."
         val marker = "\t- tydl-leisure-rate: 50%"
-        val updated = ReflectionNotes.withSessionDone(
-            sessionNote(),
-            "- 00:99 → nowhere",
-            ended,
-            done,
-            rateMarker = marker,
-        )
+        val updated =
+            ReflectionNotes.withSessionDone(
+                sessionNote(),
+                "- 00:99 → nowhere",
+                ended,
+                done,
+                rateMarker = marker,
+            )
 
         val endedIdx = updated.indexOf(ended)
         val doneIdx = updated.indexOf(done)

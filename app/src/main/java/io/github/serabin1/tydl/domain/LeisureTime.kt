@@ -11,7 +11,6 @@ package io.github.serabin1.tydl.domain
  * Pure arithmetic over domain values; no Android or settings-store types.
  */
 object LeisureTime {
-
     /** Default earn rate: 27 leisure minutes per 100 productive minutes (×0.27). */
     const val DEFAULT_RATIO_PERCENT = 27
 
@@ -19,18 +18,22 @@ object LeisureTime {
     const val MAX_RATIO_PERCENT = 200
 
     /** Minute-percent points: e.g. 45m at 27% = 1215 points. */
-    fun earnedPoints(minutes: Int, ratioPercent: Int): Int {
+    fun earnedPoints(
+        minutes: Int,
+        ratioPercent: Int,
+    ): Int {
         val safeMinutes = minutes.coerceAtLeast(0)
         val percent = ratioPercent.coerceIn(MIN_RATIO_PERCENT, MAX_RATIO_PERCENT)
         return (safeMinutes.toLong() * percent).toInt()
     }
 
-    fun earnedMinutesFromPoints(points: Int): Int =
-        points.coerceAtLeast(0) / 100
+    fun earnedMinutesFromPoints(points: Int): Int = points.coerceAtLeast(0) / 100
 
     /** One-rate convenience used when a single rate covers the whole productive quantity. */
-    fun earnedMinutes(productiveMinutes: Int, ratioPercent: Int): Int =
-        earnedMinutesFromPoints(earnedPoints(productiveMinutes, ratioPercent))
+    fun earnedMinutes(
+        productiveMinutes: Int,
+        ratioPercent: Int,
+    ): Int = earnedMinutesFromPoints(earnedPoints(productiveMinutes, ratioPercent))
 
     /**
      * Today's signed leisure-time balance including carry-over from prior Tydl days.
@@ -54,15 +57,19 @@ object LeisureTime {
      * A day's leisure minutes available to start a new session (no carry-over).
      * Floors at 0 — callers use this for per-day trend charts where carry-over doesn't apply.
      */
-    fun remainingMinutes(earnedMinutes: Int, leisureSessionMinutes: Int): Int =
+    fun remainingMinutes(
+        earnedMinutes: Int,
+        leisureSessionMinutes: Int,
+    ): Int =
         (earnedMinutes.coerceAtLeast(0) - leisureSessionMinutes.coerceAtLeast(0))
             .coerceAtLeast(0)
 
     /** A new leisure session (or extension) of [requestedMinutes] fits iff it is positive and within [remainingMinutes]. */
-    fun canAfford(remainingMinutes: Int, requestedMinutes: Int): Boolean =
-        requestedMinutes > 0 && requestedMinutes <= remainingMinutes
+    fun canAfford(
+        remainingMinutes: Int,
+        requestedMinutes: Int,
+    ): Boolean = requestedMinutes > 0 && requestedMinutes <= remainingMinutes
 
     /** Parses a Settings percent field, or null when the text is not an in-range integer. */
-    fun parseRatioPercent(text: String): Int? =
-        text.trim().toIntOrNull()?.takeIf { it in MIN_RATIO_PERCENT..MAX_RATIO_PERCENT }
+    fun parseRatioPercent(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in MIN_RATIO_PERCENT..MAX_RATIO_PERCENT }
 }

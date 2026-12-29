@@ -3,16 +3,16 @@ package io.github.serabin1.tydl.guard
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.QuickPause
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.TurnOffPhone
-import io.github.serabin1.tydl.data.TydlSettings
-import io.github.serabin1.tydl.domain.obsidian.NoteMutations
-import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
-import io.github.serabin1.tydl.domain.obsidian.Task
 import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.domain.obsidian.NoteMutations
+import io.github.serabin1.tydl.domain.obsidian.Task
+import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
 import io.github.serabin1.tydl.log.TydlLog
 
 /** The fields that describe a session start, resolved without touching Android types. */
@@ -69,11 +69,12 @@ internal fun checkLeisureStart(
     if (!leisure || !settings.leisureTimeEnabled || !settings.dailyStatsEnabled || leisureExempt) {
         return LeisureStartCheck(allowed = true, remainingMinutes = 0)
     }
-    val leisureTime = LeisureTime.leisureTime(
-        carriedOverMinutes = carriedOverMinutes,
-        earnedMinutes = earnedMinutes,
-        leisureSessionMinutes = leisureSessionMinutes,
-    )
+    val leisureTime =
+        LeisureTime.leisureTime(
+            carriedOverMinutes = carriedOverMinutes,
+            earnedMinutes = earnedMinutes,
+            leisureSessionMinutes = leisureSessionMinutes,
+        )
     val remainingMinutes = leisureTime.coerceAtLeast(0)
     return LeisureStartCheck(
         allowed = LeisureTime.canAfford(remainingMinutes, requestedMinutes),
@@ -110,6 +111,7 @@ object GuardActions {
     internal const val EXTRA_PROMPT_ON_END = "prompt_on_end"
     internal const val EXTRA_TASK = "task"
     internal const val EXTRA_TASK_DISPLAY = "task_display"
+
     // Q13: set only for the no-tasks direct form so the gate can skip it.
     internal const val EXTRA_LEISURE_EXEMPT = "leisure_exempt"
     const val EXTRA_SHOW_EXPIRY = "show_expiry"
@@ -134,12 +136,13 @@ object GuardActions {
         lockIn: Boolean = false,
         leisureExempt: Boolean = false,
     ) {
-        val start = resolveSessionStartFields(
-            taskText = taskText,
-            taskDisplay = taskDisplay,
-            lockIn = lockIn,
-            leisureExempt = leisureExempt,
-        )
+        val start =
+            resolveSessionStartFields(
+                taskText = taskText,
+                taskDisplay = taskDisplay,
+                lockIn = lockIn,
+                leisureExempt = leisureExempt,
+            )
         send(
             context,
             base(context)
@@ -185,7 +188,10 @@ object GuardActions {
             .putExtra(EXTRA_REASON, reason),
     )
 
-    fun pause(context: Context, minutes: Int) = send(
+    fun pause(
+        context: Context,
+        minutes: Int,
+    ) = send(
         context,
         base(context).setAction(ACTION_PAUSE).putExtra(
             EXTRA_UNTIL,
@@ -193,13 +199,17 @@ object GuardActions {
         ),
     )
 
-    fun resume(context: Context) = send(
-        context,
-        base(context).setAction(ACTION_RESUME),
-    )
+    fun resume(context: Context) =
+        send(
+            context,
+            base(context).setAction(ACTION_RESUME),
+        )
 
     /** The R&T escape hatch: one quiet minute, then the prompt comes back on its own. */
-    fun quickPause(context: Context, minutes: Int = QuickPause.DEFAULT_MINUTES) = send(
+    fun quickPause(
+        context: Context,
+        minutes: Int = QuickPause.DEFAULT_MINUTES,
+    ) = send(
         context,
         base(context)
             .setAction(ACTION_PAUSE)
@@ -208,29 +218,39 @@ object GuardActions {
     )
 
     /** Diagnostics: run the unlock path without locking the phone. */
-    fun simulateUnlock(context: Context) = send(
-        context,
-        base(context).setAction(ACTION_UNLOCK),
-    )
+    fun simulateUnlock(context: Context) =
+        send(
+            context,
+            base(context).setAction(ACTION_UNLOCK),
+        )
 
     /** Checks the picked task off in today's note via the running service (mutex + rollover). */
     fun completeTask(context: Context) = send(context, base(context).setAction(ACTION_COMPLETE_TASK))
 
     /** Appends the how-it-went reflection via the running service (mutex + rollover). */
-    fun appendReflection(context: Context, reflection: String) = send(
+    fun appendReflection(
+        context: Context,
+        reflection: String,
+    ) = send(
         context,
         base(context).setAction(ACTION_APPEND_REFLECTION).putExtra(EXTRA_REFLECTION, reflection),
     )
 
     /** Appends the end-of-session reflection (start→end total + done text) via the running service. */
-    fun appendSessionDone(context: Context, reflection: String) = send(
+    fun appendSessionDone(
+        context: Context,
+        reflection: String,
+    ) = send(
         context,
         base(context).setAction(ACTION_APPEND_SESSION_DONE).putExtra(EXTRA_REFLECTION, reflection),
     )
 
     private fun base(context: Context) = Intent(context, GuardService::class.java)
 
-    private fun send(context: Context, intent: Intent) {
+    private fun send(
+        context: Context,
+        intent: Intent,
+    ) {
         try {
             ContextCompat.startForegroundService(context, intent)
         } catch (e: Exception) {

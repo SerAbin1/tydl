@@ -6,11 +6,9 @@ package io.github.serabin1.tydl.domain
  * the shell must say so instead of silently pretending it worked.
  */
 object TurnOffPhone {
-
     private const val LOCK_FAILED_MESSAGE =
         "Tydl could not turn off the phone. " +
             "Enable device admin in Tydl setup so the power button can turn it off."
 
-    fun warning(lockSucceeded: Boolean): String? =
-        if (lockSucceeded) null else LOCK_FAILED_MESSAGE
+    fun warning(lockSucceeded: Boolean): String? = if (lockSucceeded) null else LOCK_FAILED_MESSAGE
 }

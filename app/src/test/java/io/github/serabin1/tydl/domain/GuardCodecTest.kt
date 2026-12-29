@@ -6,7 +6,6 @@ import org.junit.Ignore
 import org.junit.Test
 
 class GuardCodecTest {
-
     private val t0 = 1_000_000L
     private val minute = 60_000L
 
@@ -19,18 +18,23 @@ class GuardCodecTest {
 
     @Test
     fun `a full state round-trips`() {
-        val state = GuardState(
-            session = Session.start(reason = "check the build", minutes = 5, now = t0).extend(t0 + minute, 5),
-            selectedTask = PickedTask(raw = "[[Tydl]]: check the build", display = "[[Tydl]]: check the build"),
-            pausedUntil = t0 + 30 * minute,
-        )
+        val state =
+            GuardState(
+                session = Session.start(reason = "check the build", minutes = 5, now = t0).extend(t0 + minute, 5),
+                selectedTask = PickedTask(raw = "[[Tydl]]: check the build", display = "[[Tydl]]: check the build"),
+                pausedUntil = t0 + 30 * minute,
+            )
 
         assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
     }
 
     @Test
     fun `a task session round-trips`() {
-        val state = GuardState(session = Session.start(reason = "Write the design doc", minutes = 5, now = t0), selectedTask = PickedTask(raw = "Write the design doc", display = "Write the design doc"))
+        val state =
+            GuardState(
+                session = Session.start(reason = "Write the design doc", minutes = 5, now = t0),
+                selectedTask = PickedTask(raw = "Write the design doc", display = "Write the design doc"),
+            )
 
         assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
     }
@@ -44,10 +48,11 @@ class GuardCodecTest {
 
     @Test
     fun `selected task with pipe round-trips`() {
-        val state = GuardState(
-            session = Session.start(reason = "BullMQ", minutes = 5, now = t0),
-            selectedTask = PickedTask(raw = "[[System_Design/LLD/BullMQ|BullMQ]]", display = "BullMQ"),
-        )
+        val state =
+            GuardState(
+                session = Session.start(reason = "BullMQ", minutes = 5, now = t0),
+                selectedTask = PickedTask(raw = "[[System_Design/LLD/BullMQ|BullMQ]]", display = "BullMQ"),
+            )
 
         assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
     }
@@ -64,20 +69,23 @@ class GuardCodecTest {
 
     @Test
     fun `session leisure rates round-trip for live and completed sessions`() {
-        val state = GuardState(
-            session = Session.start(
-                reason = "Write the design doc",
-                minutes = 5,
-                now = t0,
-                leisureRatePercent = 50,
-            ),
-            completedSession = Session.start(
-                reason = "Break: rest",
-                minutes = 15,
-                now = t0 - minute,
-                leisureRatePercent = 27,
-            ),
-        )
+        val state =
+            GuardState(
+                session =
+                    Session.start(
+                        reason = "Write the design doc",
+                        minutes = 5,
+                        now = t0,
+                        leisureRatePercent = 50,
+                    ),
+                completedSession =
+                    Session.start(
+                        reason = "Break: rest",
+                        minutes = 15,
+                        now = t0 - minute,
+                        leisureRatePercent = 27,
+                    ),
+            )
 
         val restored = GuardCodec.decode(GuardCodec.encode(state))
 
@@ -88,20 +96,22 @@ class GuardCodecTest {
 
     @Test
     fun `a quick pause flag round-trips`() {
-        val state = GuardState(
-            pausedUntil = t0 + 2 * minute,
-            promptOnPauseEnd = true,
-        )
+        val state =
+            GuardState(
+                pausedUntil = t0 + 2 * minute,
+                promptOnPauseEnd = true,
+            )
 
         assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
     }
 
     @Test
     fun `sleep state round-trips`() {
-        val state = SleepTracker.State(
-            screenOffAt = 1_700_000_000_000L,
-            lastSleepWakeDay = "2026-12-19",
-        )
+        val state =
+            SleepTracker.State(
+                screenOffAt = 1_700_000_000_000L,
+                lastSleepWakeDay = "2026-12-19",
+            )
 
         assertEquals(state, GuardCodec.decodeSleep(GuardCodec.encodeSleep(state)))
     }

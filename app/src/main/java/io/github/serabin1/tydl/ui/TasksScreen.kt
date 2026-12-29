@@ -91,17 +91,19 @@ fun TasksScreen(
     var optionsTask by remember { mutableStateOf<Task?>(null) }
     var reminderTask by remember { mutableStateOf<Task?>(null) }
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp),
         ) {
             Spacer(Modifier.height(48.dp))
             Box(
@@ -113,51 +115,58 @@ fun TasksScreen(
             Spacer(Modifier.height(24.dp))
             actions.forEach { action ->
                 when (action) {
-                    is PromptAction.TaskAction -> PromptActionButton(
-                        onClick = {
-                            pendingTask = action.task
-                            showReasonTime = true
-                        },
-                        onLongClick = { optionsTask = action.task },
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = TaskDisplay.display(action.task),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Tide,
-                            )
-                            action.task.reminder?.let { at ->
-                                Spacer(Modifier.height(2.dp))
+                    is PromptAction.TaskAction -> {
+                        PromptActionButton(
+                            onClick = {
+                                pendingTask = action.task
+                                showReasonTime = true
+                            },
+                            onLongClick = { optionsTask = action.task },
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = "\uD83D\uDD14 ${reminderLabel(at)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Mist,
+                                    text = TaskDisplay.display(action.task),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Tide,
                                 )
+                                action.task.reminder?.let { at ->
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "\uD83D\uDD14 ${reminderLabel(at)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Mist,
+                                    )
+                                }
                             }
                         }
                     }
 
-                    PromptAction.AddTaskAction -> PromptActionButton(onClick = { showAddTask = true }) {
-                        Text("Add task", style = MaterialTheme.typography.titleSmall, color = Tide)
+                    PromptAction.AddTaskAction -> {
+                        PromptActionButton(onClick = { showAddTask = true }) {
+                            Text("Add task", style = MaterialTheme.typography.titleSmall, color = Tide)
+                        }
                     }
 
-                    PromptAction.LeisureAction -> PromptActionButton(onClick = { showLeisure = true }) {
-                        // Always tappable: at 0 (or in debt) the popup opens with Start disabled.
-                        val remainingMinutes = leisureTime.coerceAtLeast(0)
-                        val leisureColor = if (remainingMinutes == 0) Mist else Tide
-                        Text(
-                            text = if (leisureTime < 0) {
-                                "Leisure · ${DurationFormat.minutes(-leisureTime.toLong())} in debt"
-                            } else {
-                                "Leisure · ${DurationFormat.minutes(remainingMinutes.toLong())} left"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = leisureColor,
-                        )
+                    PromptAction.LeisureAction -> {
+                        PromptActionButton(onClick = { showLeisure = true }) {
+                            // Always tappable: at 0 (or in debt) the popup opens with Start disabled.
+                            val remainingMinutes = leisureTime.coerceAtLeast(0)
+                            val leisureColor = if (remainingMinutes == 0) Mist else Tide
+                            Text(
+                                text =
+                                    if (leisureTime < 0) {
+                                        "Leisure · ${DurationFormat.minutes(-leisureTime.toLong())} in debt"
+                                    } else {
+                                        "Leisure · ${DurationFormat.minutes(remainingMinutes.toLong())} left"
+                                    },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = leisureColor,
+                            )
+                        }
                     }
 
-                    PromptAction.JustAMinuteAction ->
+                    PromptAction.JustAMinuteAction -> {
                         PromptActionButton(onClick = onJustAMinute) {
                             Text(
                                 "Just 1 min",
@@ -165,6 +174,7 @@ fun TasksScreen(
                                 color = Tide,
                             )
                         }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -232,27 +242,29 @@ private fun TaskOptionsMenu(
     onRemoveReminder: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Card(
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
@@ -289,11 +301,12 @@ private fun TaskOptionsMenu(
 
 private fun reminderLabel(at: LocalDateTime): String {
     val today = LocalDate.now()
-    val formatter = if (at.toLocalDate() == today) {
-        DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-    } else {
-        DateTimeFormatter.ofPattern("dd-MM HH:mm", Locale.ROOT)
-    }
+    val formatter =
+        if (at.toLocalDate() == today) {
+            DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+        } else {
+            DateTimeFormatter.ofPattern("dd-MM HH:mm", Locale.ROOT)
+        }
     return formatter.format(at)
 }
 
@@ -303,9 +316,10 @@ private fun PowerButton(onClick: () -> Unit) {
         onClick = onClick,
         shape = CircleShape,
         contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .size(56.dp)
-            .semantics { contentDescription = "Turn off phone" },
+        modifier =
+            Modifier
+                .size(56.dp)
+                .semantics { contentDescription = "Turn off phone" },
     ) {
         Canvas(Modifier.size(26.dp)) {
             val strokeWidth = 2.5.dp.toPx()
@@ -342,14 +356,15 @@ private fun PromptActionButton(
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.background,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = if (onLongClick != null) "Task options" else null,
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onLongClickLabel = if (onLongClick != null) "Task options" else null,
+                ),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

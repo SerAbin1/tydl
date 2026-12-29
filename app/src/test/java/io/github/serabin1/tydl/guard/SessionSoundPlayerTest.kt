@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SessionSoundPlayerTest {
-
     @Test
     fun `sound on by default plays once per episode`() {
         val settings = TydlSettings(sessionEndSoundEnabled = true)

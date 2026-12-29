@@ -26,7 +26,6 @@ import java.time.LocalDateTime
  * Fixtures 1-3 follow the same rule (updated from the original end-time-only draft).
  */
 class ObsidianStatsReconciliationTest {
-
     // ---------------------------------------------------------------------
     // Fixtures (inline)
     // ---------------------------------------------------------------------
@@ -41,20 +40,20 @@ class ObsidianStatsReconciliationTest {
 
     private fun store(ctx: FakeContext = FakeContext()): DailyStatsStore = DailyStatsStore(ctx) { 4 }
 
-    private fun vault(vararg entries: Pair<String, String>): FakeDailyNoteVault {
-        return FakeDailyNoteVault(
+    private fun vault(vararg entries: Pair<String, String>): FakeDailyNoteVault =
+        FakeDailyNoteVault(
             configured = true,
             format = format,
             files = linkedMapOf(*entries),
         )
-    }
 
-    private fun allFourVault(): FakeDailyNoteVault = vault(
-        "01-12-2026.md" to note01,
-        "02-12-2026.md" to note02,
-        "03-12-2026.md" to note03,
-        "04-12-2026.md" to note04,
-    )
+    private fun allFourVault(): FakeDailyNoteVault =
+        vault(
+            "01-12-2026.md" to note01,
+            "02-12-2026.md" to note02,
+            "03-12-2026.md" to note03,
+            "04-12-2026.md" to note04,
+        )
 
     // ---------------------------------------------------------------------
     // 2/3. Per-day reconstruction (pure parsing)
@@ -62,19 +61,27 @@ class ObsidianStatsReconciliationTest {
 
     @Test
     fun `aggregate habit insights use actual reconstructed statistics`() {
-        val reconstructed = listOf(
-            dayStats("2026-12-01", note01),
-            dayStats("2026-12-02", note02),
-            dayStats("2026-12-03", note03),
-            dayStats("2026-12-04", note04),
-        )
+        val reconstructed =
+            listOf(
+                dayStats("2026-12-01", note01),
+                dayStats("2026-12-02", note02),
+                dayStats("2026-12-03", note03),
+                dayStats("2026-12-04", note04),
+            )
 
         // Per reconstructed note: 01 -> 8,9,13,14,16 ; 02 -> 10,11 ; 03 -> 8,9,10,16,17 ; 04 -> 15,16,19,20,20,21
         assertEquals(
             mapOf(8 to 2, 9 to 2, 10 to 2, 11 to 1, 13 to 1, 14 to 1, 15 to 1, 16 to 3, 17 to 1, 19 to 1, 20 to 2, 21 to 1),
             HabitInsights.taskCheckOffsByHour(reconstructed),
         )
-        assertEquals(16, HabitInsights.habitRanking(reconstructed).rows.first().hour)
+        assertEquals(
+            16,
+            HabitInsights
+                .habitRanking(reconstructed)
+                .rows
+                .first()
+                .hour,
+        )
     }
 
     // ---------------------------------------------------------------------
@@ -85,18 +92,20 @@ class ObsidianStatsReconciliationTest {
     fun `reconciliation reconstructs missing days from vault notes`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        val vault = vault(
-            "01-12-2026.md" to note01,
-            "02-12-2026.md" to note02,
-            "03-12-2026.md" to note03,
-        )
+        val vault =
+            vault(
+                "01-12-2026.md" to note01,
+                "02-12-2026.md" to note02,
+                "03-12-2026.md" to note03,
+            )
 
-        val result = reconcile(
-            vault = vault,
-            store = dailyStatsStore,
-            today = localDate("2026-12-04"),
-            windowDays = 14,
-        )
+        val result =
+            reconcile(
+                vault = vault,
+                store = dailyStatsStore,
+                today = localDate("2026-12-04"),
+                windowDays = 14,
+            )
 
         assertTrue(result.isSuccess)
         val summary = result.getOrThrow()
@@ -135,15 +144,52 @@ class ObsidianStatsReconciliationTest {
     fun `reconciliation replaces incorrect Obsidian-owned data and is idempotent`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(checkedTasks = 8, taskCheckOffsBySessionHour = mapOf(9 to 8), allSessions = 99, extensionsCount = 99, leisureSessionMinutes = 99, focusMinutes = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(checkedTasks = 7, taskCheckOffsBySessionHour = mapOf(14 to 7), allSessions = 99, extensionsCount = 99, leisureSessionMinutes = 99, focusMinutes = 99))
-        dailyStatsStore.save(DailyStats.forDate(day("2026-12-03")).copy(checkedTasks = 12, taskCheckOffsBySessionHour = mapOf(17 to 12), allSessions = 99, extensionsCount = 99, leisureSessionMinutes = 99, focusMinutes = 99))
-
-        val vault = vault(
-            "01-12-2026.md" to note01,
-            "02-12-2026.md" to note02,
-            "03-12-2026.md" to note03,
+        dailyStatsStore.save(
+            DailyStats
+                .forDate(
+                    day("2026-12-01"),
+                ).copy(
+                    checkedTasks = 8,
+                    taskCheckOffsBySessionHour = mapOf(9 to 8),
+                    allSessions = 99,
+                    extensionsCount = 99,
+                    leisureSessionMinutes = 99,
+                    focusMinutes = 99,
+                ),
         )
+        dailyStatsStore.save(
+            DailyStats
+                .forDate(
+                    day("2026-12-02"),
+                ).copy(
+                    checkedTasks = 7,
+                    taskCheckOffsBySessionHour = mapOf(14 to 7),
+                    allSessions = 99,
+                    extensionsCount = 99,
+                    leisureSessionMinutes = 99,
+                    focusMinutes = 99,
+                ),
+        )
+        dailyStatsStore.save(
+            DailyStats
+                .forDate(
+                    day("2026-12-03"),
+                ).copy(
+                    checkedTasks = 12,
+                    taskCheckOffsBySessionHour = mapOf(17 to 12),
+                    allSessions = 99,
+                    extensionsCount = 99,
+                    leisureSessionMinutes = 99,
+                    focusMinutes = 99,
+                ),
+        )
+
+        val vault =
+            vault(
+                "01-12-2026.md" to note01,
+                "02-12-2026.md" to note02,
+                "03-12-2026.md" to note03,
+            )
 
         val first = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
         assertTrue(first.isSuccess)
@@ -151,9 +197,35 @@ class ObsidianStatsReconciliationTest {
         assertEquals(3, first.getOrThrow().replaced)
 
         val afterFirst = snapshot(dailyStatsStore, "2026-12-01", "2026-12-02", "2026-12-03")
-        assertDay(afterFirst[0], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 13 to 1, 14 to 1, 16 to 1))
+        assertDay(
+            afterFirst[0],
+            checkedTasks = 3,
+            allSessions = 3,
+            extensionsCount = 0,
+            byHour =
+                mapOf(
+                    8 to 1,
+                    9 to 1,
+                    13 to 1,
+                    14 to 1,
+                    16 to 1,
+                ),
+        )
         assertDay(afterFirst[1], checkedTasks = 1, allSessions = 1, extensionsCount = 0, byHour = mapOf(10 to 1, 11 to 1))
-        assertDay(afterFirst[2], checkedTasks = 3, allSessions = 3, extensionsCount = 0, byHour = mapOf(8 to 1, 9 to 1, 10 to 1, 16 to 1, 17 to 1))
+        assertDay(
+            afterFirst[2],
+            checkedTasks = 3,
+            allSessions = 3,
+            extensionsCount = 0,
+            byHour =
+                mapOf(
+                    8 to 1,
+                    9 to 1,
+                    10 to 1,
+                    16 to 1,
+                    17 to 1,
+                ),
+        )
 
         val second = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
         assertTrue(second.isSuccess)
@@ -193,12 +265,13 @@ class ObsidianStatsReconciliationTest {
             ),
         )
 
-        val result = reconcile(
-            vault = vault("01-12-2026.md" to note01),
-            store = dailyStatsStore,
-            today = localDate("2026-12-04"),
-            windowDays = 7,
-        )
+        val result =
+            reconcile(
+                vault = vault("01-12-2026.md" to note01),
+                store = dailyStatsStore,
+                today = localDate("2026-12-04"),
+                windowDays = 7,
+            )
 
         assertTrue(result.isSuccess)
         val updated = dailyStatsStore.load(day("2026-12-01"))
@@ -240,12 +313,13 @@ class ObsidianStatsReconciliationTest {
             ),
         )
 
-        val result = reconcile(
-            vault = vault("04-12-2026.md" to note04),
-            store = dailyStatsStore,
-            today = localDate("2026-12-04"),
-            windowDays = 7,
-        )
+        val result =
+            reconcile(
+                vault = vault("04-12-2026.md" to note04),
+                store = dailyStatsStore,
+                today = localDate("2026-12-04"),
+                windowDays = 7,
+            )
 
         assertTrue(result.isSuccess)
         val updated = dailyStatsStore.load(day("2026-12-04"))
@@ -258,24 +332,25 @@ class ObsidianStatsReconciliationTest {
 
     @Test
     fun `reconciliation rebuilds leisureEarnedPoints from session rate markers and ignores break markers`() {
-        val content = listOf(
-            "",
-            "- [x] Study Rust",
-            "",
-            "---",
-            "",
-            "-",
-            "",
-            "---",
-            "",
-            "- 08:30 to 09:15 → Study Rust",
-            "\t- Finished the parser implementation.",
-            "\t- tydl-leisure-rate: 27%",
-            "- 09:15 to 09:45 → Break: Rest",
-            "\t- tydl-leisure-rate: 50%",
-            "- 10:00 to 10:10 → Quick task",
-            "\t- tydl-leisure-rate: 50%",
-        ).joinToString("\n")
+        val content =
+            listOf(
+                "",
+                "- [x] Study Rust",
+                "",
+                "---",
+                "",
+                "-",
+                "",
+                "---",
+                "",
+                "- 08:30 to 09:15 → Study Rust",
+                "\t- Finished the parser implementation.",
+                "\t- tydl-leisure-rate: 27%",
+                "- 09:15 to 09:45 → Break: Rest",
+                "\t- tydl-leisure-rate: 50%",
+                "- 10:00 to 10:10 → Quick task",
+                "\t- tydl-leisure-rate: 50%",
+            ).joinToString("\n")
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(
@@ -286,12 +361,13 @@ class ObsidianStatsReconciliationTest {
             ),
         )
 
-        val result = reconcile(
-            vault = vault("02-12-2026.md" to content),
-            store = dailyStatsStore,
-            today = localDate("2026-12-04"),
-            windowDays = 7,
-        )
+        val result =
+            reconcile(
+                vault = vault("02-12-2026.md" to content),
+                store = dailyStatsStore,
+                today = localDate("2026-12-04"),
+                windowDays = 7,
+            )
 
         assertTrue(result.isSuccess)
         val updated = dailyStatsStore.load(day("2026-12-02"))
@@ -304,7 +380,8 @@ class ObsidianStatsReconciliationTest {
 
     @Test
     fun `reconciliation rebuilds leisureSessionMinutes for break-only and task-only days`() {
-        val breakOnly = """
+        val breakOnly =
+            """
             
             - [ ] Study Rust
 
@@ -316,21 +393,23 @@ class ObsidianStatsReconciliationTest {
 
             - 09:00 to 09:45 → Break: Rest
             - 23:50 to 00:20 → Break: Late scroll
-        """.trimIndent()
+            """.trimIndent()
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
         dailyStatsStore.save(DailyStats.forDate(day("2026-12-01")).copy(leisureSessionMinutes = 999, focusMinutes = 999))
         dailyStatsStore.save(DailyStats.forDate(day("2026-12-02")).copy(leisureSessionMinutes = 999, focusMinutes = 999))
 
-        val result = reconcile(
-            vault = vault(
-                "01-12-2026.md" to breakOnly,
-                "02-12-2026.md" to note02,
-            ),
-            store = dailyStatsStore,
-            today = localDate("2026-12-04"),
-            windowDays = 14,
-        )
+        val result =
+            reconcile(
+                vault =
+                    vault(
+                        "01-12-2026.md" to breakOnly,
+                        "02-12-2026.md" to note02,
+                    ),
+                store = dailyStatsStore,
+                today = localDate("2026-12-04"),
+                windowDays = 14,
+            )
 
         assertTrue(result.isSuccess)
         val breakDay = dailyStatsStore.load(day("2026-12-01"))
@@ -353,12 +432,13 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
 
-        val result = reconcile(
-            vault = vault("18-12-2026.md" to note05),
-            store = dailyStatsStore,
-            today = localDate("2026-12-18"),
-            windowDays = 7,
-        )
+        val result =
+            reconcile(
+                vault = vault("18-12-2026.md" to note05),
+                store = dailyStatsStore,
+                today = localDate("2026-12-18"),
+                windowDays = 7,
+            )
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(day("2026-12-18")), result.getOrThrow().reconciledDates)
@@ -385,11 +465,12 @@ class ObsidianStatsReconciliationTest {
     fun `retention off considers all available daily notes`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        val vault = vault(
-            "01-11-2026.md" to note01, // old
-            "03-12-2026.md" to note03,
-            "04-12-2026.md" to note04,
-        )
+        val vault =
+            vault(
+                "01-11-2026.md" to note01, // old
+                "03-12-2026.md" to note03,
+                "04-12-2026.md" to note04,
+            )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = null)
 
@@ -409,11 +490,12 @@ class ObsidianStatsReconciliationTest {
     fun `retention 7 days includes oldest included day and excludes day before it`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        val vault = vault(
-            "27-11-2026.md" to note01, // day before oldest included
-            "28-11-2026.md" to note02, // oldest included (today=04-12, window=7 => 28..04)
-            "04-12-2026.md" to note04,
-        )
+        val vault =
+            vault(
+                "27-11-2026.md" to note01, // day before oldest included
+                "28-11-2026.md" to note02, // oldest included (today=04-12, window=7 => 28..04)
+                "04-12-2026.md" to note04,
+            )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 7)
 
@@ -430,11 +512,12 @@ class ObsidianStatsReconciliationTest {
     fun `retention 14 days includes oldest included day and excludes day before it`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        val vault = vault(
-            "20-11-2026.md" to note01, // day before oldest included
-            "21-11-2026.md" to note02, // oldest included (today=04-12, window=14 => 21..04)
-            "04-12-2026.md" to note04,
-        )
+        val vault =
+            vault(
+                "20-11-2026.md" to note01, // day before oldest included
+                "21-11-2026.md" to note02, // oldest included (today=04-12, window=14 => 21..04)
+                "04-12-2026.md" to note04,
+            )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
@@ -447,11 +530,12 @@ class ObsidianStatsReconciliationTest {
 
     @Test
     fun `the three fixture dates are included in 7 and 14 day windows`() {
-        val vault = vault(
-            "01-12-2026.md" to note01,
-            "02-12-2026.md" to note02,
-            "03-12-2026.md" to note03,
-        )
+        val vault =
+            vault(
+                "01-12-2026.md" to note01,
+                "02-12-2026.md" to note02,
+                "03-12-2026.md" to note03,
+            )
 
         val seven = store()
         val fourteen = store()
@@ -475,12 +559,13 @@ class ObsidianStatsReconciliationTest {
     fun `non-daily markdown files and non-matching names are ignored`() {
         val ctx = FakeContext()
         val dailyStatsStore = store(ctx)
-        val vault = vault(
-            "README.md" to "# not a daily note",
-            "2026-12-01.md" to note01, // wrong format
-            "note-01-12-2026.md" to note01, // wrong format
-            "01-12-2026.md" to note01, // matching
-        )
+        val vault =
+            vault(
+                "README.md" to "# not a daily note",
+                "2026-12-01.md" to note01, // wrong format
+                "note-01-12-2026.md" to note01, // wrong format
+                "01-12-2026.md" to note01, // matching
+            )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
@@ -520,16 +605,18 @@ class ObsidianStatsReconciliationTest {
                 wakeTime = 20L,
             ),
         )
-        val vault = FakeDailyNoteVault(
-            configured = true,
-            format = format,
-            files = linkedMapOf(
-                "01-12-2026.md" to note01,
-                "02-12-2026.md" to note02,
-            ),
-            unreadable = setOf("02-12-2026.md"),
-            unreadableThrows = true,
-        )
+        val vault =
+            FakeDailyNoteVault(
+                configured = true,
+                format = format,
+                files =
+                    linkedMapOf(
+                        "01-12-2026.md" to note01,
+                        "02-12-2026.md" to note02,
+                    ),
+                unreadable = setOf("02-12-2026.md"),
+                unreadableThrows = true,
+            )
 
         val result = reconcile(vault, dailyStatsStore, today = localDate("2026-12-04"), windowDays = 14)
 
@@ -549,13 +636,14 @@ class ObsidianStatsReconciliationTest {
     @Test
     fun `missing note is not conflated with unreadable note`() {
         val missingVault = vault("01-12-2026.md" to note01) // 02 missing
-        val unreadableVault = FakeDailyNoteVault(
-            configured = true,
-            format = format,
-            files = linkedMapOf("01-12-2026.md" to note01, "02-12-2026.md" to note02),
-            unreadable = setOf("02-12-2026.md"),
-            unreadableThrows = true,
-        )
+        val unreadableVault =
+            FakeDailyNoteVault(
+                configured = true,
+                format = format,
+                files = linkedMapOf("01-12-2026.md" to note01, "02-12-2026.md" to note02),
+                unreadable = setOf("02-12-2026.md"),
+                unreadableThrows = true,
+            )
 
         val missingStore = store()
         val unreadableStore = store()
@@ -600,11 +688,13 @@ class ObsidianStatsReconciliationTest {
         store: DailyStatsStore,
         today: LocalDate,
         windowDays: Int?,
-    ): Result<ObsidianStatsReconciliation.Summary> {
-        return ObsidianStatsReconciliation(vault, store).reconcile(today = today, windowDays = windowDays)
-    }
+    ): Result<ObsidianStatsReconciliation.Summary> =
+        ObsidianStatsReconciliation(vault, store).reconcile(today = today, windowDays = windowDays)
 
-    private fun dayStats(date: String, content: String): DailyStats {
+    private fun dayStats(
+        date: String,
+        content: String,
+    ): DailyStats {
         val r = ObsidianReconstruction.reconstructDayStats(content)
         return DailyStats.forDate(day(date)).copy(
             checkedTasks = r.checkedTasks,
@@ -634,9 +724,10 @@ class ObsidianStatsReconciliationTest {
         if (focusMinutes != null) assertEquals(focusMinutes, actual.focusMinutes)
     }
 
-    private fun snapshot(store: DailyStatsStore, vararg dates: String): List<DailyStats> =
-        dates.map { store.load(day(it)) }
-
+    private fun snapshot(
+        store: DailyStatsStore,
+        vararg dates: String,
+    ): List<DailyStats> = dates.map { store.load(day(it)) }
 
     @Test
     fun `deleteOlderNotes carries leisure net into shared prefs before pruning old stats`() {
@@ -649,14 +740,16 @@ class ObsidianStatsReconciliationTest {
                 leisureSessionMinutes = 10,
             ),
         )
-        val v = FakeDailyNoteVault(
-            configured = true,
-            format = format,
-            files = linkedMapOf(
-                "01-12-2026.md" to "note",
-                "10-12-2026.md" to "note",
-            ),
-        )
+        val v =
+            FakeDailyNoteVault(
+                configured = true,
+                format = format,
+                files =
+                    linkedMapOf(
+                        "01-12-2026.md" to "note",
+                        "10-12-2026.md" to "note",
+                    ),
+            )
         val before = store.leisureCarryInto(day("2026-12-10"))
 
         val res = ObsidianStatsReconciliation(v, store).deleteOlderNotes(today, 7)
@@ -673,10 +766,14 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val store = store(ctx)
         val today = localDate("2026-12-10")
-        val notes = linkedMapOf<String,String>()
+        val notes = linkedMapOf<String, String>()
         for (i in 0..9) {
             val d = today.minusDays(i.toLong())
-            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            val name =
+                d.format(
+                    java.time.format.DateTimeFormatter
+                        .ofPattern("dd-MM-yyyy"),
+                ) + ".md"
             notes[name] = "note"
             store.save(DailyStats(date = DayKey.of(d)))
         }
@@ -696,10 +793,14 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val store = store(ctx)
         val today = localDate("2026-12-10")
-        val notes = linkedMapOf<String,String>()
+        val notes = linkedMapOf<String, String>()
         for (i in 0..9) {
             val d = today.minusDays(i.toLong())
-            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            val name =
+                d.format(
+                    java.time.format.DateTimeFormatter
+                        .ofPattern("dd-MM-yyyy"),
+                ) + ".md"
             notes[name] = "note"
             store.save(DailyStats(date = DayKey.of(d)))
         }
@@ -725,10 +826,14 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val store = store(ctx)
         val today = localDate("2026-12-10")
-        val notes = linkedMapOf<String,String>()
+        val notes = linkedMapOf<String, String>()
         for (i in 0..9) {
             val d = today.minusDays(i.toLong())
-            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            val name =
+                d.format(
+                    java.time.format.DateTimeFormatter
+                        .ofPattern("dd-MM-yyyy"),
+                ) + ".md"
             notes[name] = "note"
         }
         val v = FakeDailyNoteVault(true, format, notes)
@@ -769,10 +874,14 @@ class ObsidianStatsReconciliationTest {
         val ctx = FakeContext()
         val store = store(ctx)
         val today = localDate("2026-12-10")
-        val notes = linkedMapOf<String,String>()
+        val notes = linkedMapOf<String, String>()
         for (i in 0..9) {
             val d = today.minusDays(i.toLong())
-            val name = d.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")) + ".md"
+            val name =
+                d.format(
+                    java.time.format.DateTimeFormatter
+                        .ofPattern("dd-MM-yyyy"),
+                ) + ".md"
             notes[name] = "note"
         }
         notes["README.md"] = "note"
@@ -812,10 +921,12 @@ class ObsidianStatsReconciliationTest {
         // 03:40 before a 04:00 rollover is still Tydl day 12-10, so retention
         // pruning must delete exactly what it deletes at 23:00 that same day.
         val dates = listOf("2026-12-03", "2026-12-04", "2026-12-10").map(DayKey::parse)
-        val beforeRollover = io.github.serabin1.tydl.domain.TydlDay.of(
-            java.time.LocalDateTime.of(2026, 12, 11, 3, 40), 4)
-        val afterRollover = io.github.serabin1.tydl.domain.TydlDay.of(
-            java.time.LocalDateTime.of(2026, 12, 10, 23, 0), 4)
+        val beforeRollover =
+            io.github.serabin1.tydl.domain.TydlDay
+                .of(java.time.LocalDateTime.of(2026, 12, 11, 3, 40), 4)
+        val afterRollover =
+            io.github.serabin1.tydl.domain.TydlDay
+                .of(java.time.LocalDateTime.of(2026, 12, 10, 23, 0), 4)
         val expected = listOf(day("2026-12-03")) // 7-day window keeps 12-04..12-10
 
         assertEquals(expected, StatsRetention.datesToDelete(dates, beforeRollover, 7))

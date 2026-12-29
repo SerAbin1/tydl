@@ -8,5 +8,8 @@ package io.github.serabin1.tydl.domain
 object QuickPause {
     const val DEFAULT_MINUTES = 1
 
-    fun until(now: Long, minutes: Int = DEFAULT_MINUTES): Long = now + minutes * Session.MINUTE_MS
+    fun until(
+        now: Long,
+        minutes: Int = DEFAULT_MINUTES,
+    ): Long = now + minutes * Session.MINUTE_MS
 }

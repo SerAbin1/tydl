@@ -21,10 +21,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import io.github.serabin1.tydl.R
-import io.github.serabin1.tydl.data.TydlSettings
-import io.github.serabin1.tydl.data.TydlSettingsStore
-import io.github.serabin1.tydl.data.ObsidianVault
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -40,30 +36,33 @@ import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import io.github.serabin1.tydl.data.GuardStore
+import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.DailyStatsStore
+import io.github.serabin1.tydl.data.GuardStore
+import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.data.TydlSettings
+import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
+import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.guard.GuardActions
 import io.github.serabin1.tydl.guard.LockAdminReceiver
-import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.tile.DailyNoteTileService
 import io.github.serabin1.tydl.ui.theme.TydlTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Not a settings screen in v0.1: status, the pause escape hatch, permissions the guard cannot
  * work without, and the diagnostics needed to make unlock detection trustworthy on OEM ROMs.
  */
 class MainActivity : ComponentActivity() {
-
     private var guardState by mutableStateOf(GuardState())
     private var lastUnlockAt by mutableLongStateOf(0L)
     private var overlayGranted by mutableStateOf(false)
@@ -86,35 +85,37 @@ class MainActivity : ComponentActivity() {
     private val requestNotifications =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
-    private val vaultPickerLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { treeUri ->
-        if (treeUri != null) {
-            contentResolver.takePersistableUriPermission(
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-            obsidianSettings = obsidianSettings.copy(vaultUri = treeUri.toString())
-            settingsStore.save(obsidianSettings)
-            TydlLog.i(LogTag.SETTINGS, "vault folder selected")
-            refresh()
+    private val vaultPickerLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.OpenDocumentTree(),
+        ) { treeUri ->
+            if (treeUri != null) {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+                obsidianSettings = obsidianSettings.copy(vaultUri = treeUri.toString())
+                settingsStore.save(obsidianSettings)
+                TydlLog.i(LogTag.SETTINGS, "vault folder selected")
+                refresh()
+            }
         }
-    }
 
-    private val templatePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-            obsidianSettings = obsidianSettings.copy(templateUri = uri.toString())
-            settingsStore.save(obsidianSettings)
-            TydlLog.i(LogTag.SETTINGS, "template file selected")
-            refresh()
+    private val templatePickerLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+                obsidianSettings = obsidianSettings.copy(templateUri = uri.toString())
+                settingsStore.save(obsidianSettings)
+                TydlLog.i(LogTag.SETTINGS, "template file selected")
+                refresh()
+            }
         }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,17 +131,20 @@ class MainActivity : ComponentActivity() {
 
         // Listen for guard state changes from the service (e.g., pause/resume)
         val guardPrefs = applicationContext.getSharedPreferences(GuardStore.PREFS, Context.MODE_PRIVATE)
-        val guardPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == GuardStore.KEY_STATE || key == GuardStore.KEY_LAST_UNLOCK) {
-                refresh()
+        val guardPrefsListener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == GuardStore.KEY_STATE || key == GuardStore.KEY_LAST_UNLOCK) {
+                    refresh()
+                }
             }
-        }
         guardPrefs.registerOnSharedPreferenceChangeListener(guardPrefsListener)
-        lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onDestroy(owner: LifecycleOwner) {
-                guardPrefs.unregisterOnSharedPreferenceChangeListener(guardPrefsListener)
-            }
-        })
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    guardPrefs.unregisterOnSharedPreferenceChangeListener(guardPrefsListener)
+                }
+            },
+        )
 
         setContent {
             TydlTheme {
@@ -168,33 +172,41 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    showQuotes -> QuotesScreen(onBack = { showQuotes = false })
+                    showQuotes -> {
+                        QuotesScreen(onBack = { showQuotes = false })
+                    }
 
-                    showSettings -> SettingsScreen(
-                        settings = obsidianSettings,
-                        onReconcileNow = ::reconcileTasksDoneFromNotes,
-                        onDeleteOlderNotes = ::deleteOlderNotesFromNotes,
-                        lastReconcile = lastReconcile,
-                        onPickVault = { vaultPickerLauncher.launch(null) },
-                        onPickTemplate = { templatePickerLauncher.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) },
-                        onAddTile = ::requestAddDailyNoteTile,
-                        onViewLogs = { showLogs = true },
-                        onSettingsChange = { s ->
-                            logSettingsChange(obsidianSettings, s)
-                            val wasSoundOn = obsidianSettings.sessionEndSoundEnabled
-                            obsidianSettings = s
-                            settingsStore.save(s)
-                            // The exact-alarm permission must be granted by the user before the
-                            // session-end clang can fire while the phone is off.
-                            if (!wasSoundOn && s.sessionEndSoundEnabled) {
-                                requestExactAlarmPermission()
-                            }
-                        },
-                        batteryExempt = batteryExempt,
-                        onAllowBattery = ::requestBatteryExemption,
-                        onTestUnlock = { GuardActions.simulateUnlock(this) },
-                        onOpenQuotes = { showQuotes = true },
-                    )
+                    showSettings -> {
+                        SettingsScreen(
+                            settings = obsidianSettings,
+                            onReconcileNow = ::reconcileTasksDoneFromNotes,
+                            onDeleteOlderNotes = ::deleteOlderNotesFromNotes,
+                            lastReconcile = lastReconcile,
+                            onPickVault = { vaultPickerLauncher.launch(null) },
+                            onPickTemplate = {
+                                templatePickerLauncher.launch(
+                                    arrayOf("text/*", "text/markdown", "application/octet-stream"),
+                                )
+                            },
+                            onAddTile = ::requestAddDailyNoteTile,
+                            onViewLogs = { showLogs = true },
+                            onSettingsChange = { s ->
+                                logSettingsChange(obsidianSettings, s)
+                                val wasSoundOn = obsidianSettings.sessionEndSoundEnabled
+                                obsidianSettings = s
+                                settingsStore.save(s)
+                                // The exact-alarm permission must be granted by the user before the
+                                // session-end clang can fire while the phone is off.
+                                if (!wasSoundOn && s.sessionEndSoundEnabled) {
+                                    requestExactAlarmPermission()
+                                }
+                            },
+                            batteryExempt = batteryExempt,
+                            onAllowBattery = ::requestBatteryExemption,
+                            onTestUnlock = { GuardActions.simulateUnlock(this) },
+                            onOpenQuotes = { showQuotes = true },
+                        )
+                    }
 
                     earlyEnd -> {
                         val session = guardState.session
@@ -232,72 +244,76 @@ class MainActivity : ComponentActivity() {
                         val session = guardState.session
                         val nowMs = System.currentTimeMillis()
                         when {
-                            completed != null -> DoneScreen(
-                                session = completed,
-                                task = guardState.selectedTask?.raw,
-                                doneTextRequired = obsidianSettings.doneTextRequired,
-                                onTaskFinished = {
-                                    if (guardState.selectedTask == null) return@DoneScreen
-                                    GuardActions.completeTask(this)
-                                },
-                                onDone = { reflection ->
-                                    GuardActions.appendSessionDone(this, reflection)
-                                    GuardActions.end(this)
-                                    GuardActions.simulateUnlock(this)
-                                    fallback = null
-                                    refresh()
-                                },
-                            )
+                            completed != null -> {
+                                DoneScreen(
+                                    session = completed,
+                                    task = guardState.selectedTask?.raw,
+                                    doneTextRequired = obsidianSettings.doneTextRequired,
+                                    onTaskFinished = {
+                                        if (guardState.selectedTask == null) return@DoneScreen
+                                        GuardActions.completeTask(this)
+                                    },
+                                    onDone = { reflection ->
+                                        GuardActions.appendSessionDone(this, reflection)
+                                        GuardActions.end(this)
+                                        GuardActions.simulateUnlock(this)
+                                        fallback = null
+                                        refresh()
+                                    },
+                                )
+                            }
 
                             // Visibility derives from state, not the tap: a refused extension
                             // leaves the session overrun, so the expiry stays; a successful
                             // one persists a future end and falls through to MainContent.
                             session != null && session.isOverrun(nowMs) -> {
                                 val today = dailyStatsStore.loadToday()
-                                val leisureAvailable = if (
-                                    session.isBreakSession && obsidianSettings.leisureTimeEnabled &&
-                                    obsidianSettings.dailyStatsEnabled
-                                ) {
-                                    val carried = dailyStatsStore.leisureCarryInto(today.date)
-                                    val leisureTime = LeisureTime.leisureTime(
-                                        carriedOverMinutes = carried,
-                                        earnedMinutes = today.leisureEarnedMinutes,
-                                        leisureSessionMinutes = today.leisureSessionMinutes,
-                                    )
-                                    val elapsedMinutes = session.elapsedMinutes(nowMs)
-                                    (leisureTime - elapsedMinutes).coerceAtLeast(0)
-                                } else {
-                                    null
-                                }
+                                val leisureAvailable =
+                                    if (
+                                        session.isBreakSession && obsidianSettings.leisureTimeEnabled &&
+                                        obsidianSettings.dailyStatsEnabled
+                                    ) {
+                                        val carried = dailyStatsStore.leisureCarryInto(today.date)
+                                        val leisureTime =
+                                            LeisureTime.leisureTime(
+                                                carriedOverMinutes = carried,
+                                                earnedMinutes = today.leisureEarnedMinutes,
+                                                leisureSessionMinutes = today.leisureSessionMinutes,
+                                            )
+                                        val elapsedMinutes = session.elapsedMinutes(nowMs)
+                                        (leisureTime - elapsedMinutes).coerceAtLeast(0)
+                                    } else {
+                                        null
+                                    }
                                 ExpiryScreen(
-                                session = session,
-                                now = nowMs,
-                                task = guardState.selectedTask?.raw,
-                                leisureExtensionAvailableMinutes = leisureAvailable,
-                                onTaskFinished = {
-                                    if (guardState.selectedTask == null) return@ExpiryScreen
-                                    GuardActions.completeTask(this)
-                                },
-                                onDone = { reflection ->
-                                    GuardActions.appendSessionDone(this, reflection)
-                                    GuardActions.endAndLock(this)
-                                    fallback = null
-                                    refresh()
-                                },
-                                onStartAnother = { reflection ->
-                                    GuardActions.appendSessionDone(this, reflection)
-                                    GuardActions.end(this)
-                                    GuardActions.simulateUnlock(this)
-                                    fallback = null
-                                    refresh()
-                                },
-                                onExtend = { reason, minutes ->
-                                    GuardActions.extend(this, reason, minutes, maxMinutes = obsidianSettings.maxSessionMinutes)
-                                },
-                                maxMinutes = obsidianSettings.maxSessionMinutes,
-                                maxExtensions = obsidianSettings.maxExtensions,
-                                doneTextRequired = obsidianSettings.doneTextRequired,
-                                minReasonWords = obsidianSettings.minReasonWords,
+                                    session = session,
+                                    now = nowMs,
+                                    task = guardState.selectedTask?.raw,
+                                    leisureExtensionAvailableMinutes = leisureAvailable,
+                                    onTaskFinished = {
+                                        if (guardState.selectedTask == null) return@ExpiryScreen
+                                        GuardActions.completeTask(this)
+                                    },
+                                    onDone = { reflection ->
+                                        GuardActions.appendSessionDone(this, reflection)
+                                        GuardActions.endAndLock(this)
+                                        fallback = null
+                                        refresh()
+                                    },
+                                    onStartAnother = { reflection ->
+                                        GuardActions.appendSessionDone(this, reflection)
+                                        GuardActions.end(this)
+                                        GuardActions.simulateUnlock(this)
+                                        fallback = null
+                                        refresh()
+                                    },
+                                    onExtend = { reason, minutes ->
+                                        GuardActions.extend(this, reason, minutes, maxMinutes = obsidianSettings.maxSessionMinutes)
+                                    },
+                                    maxMinutes = obsidianSettings.maxSessionMinutes,
+                                    maxExtensions = obsidianSettings.maxExtensions,
+                                    doneTextRequired = obsidianSettings.doneTextRequired,
+                                    minReasonWords = obsidianSettings.minReasonWords,
                                 )
                             }
 
@@ -308,7 +324,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    else -> MainContent()
+                    else -> {
+                        MainContent()
+                    }
                 }
             }
         }
@@ -320,11 +338,16 @@ class MainActivity : ComponentActivity() {
         fallbackFrom(intent)?.let { fallback = it }
     }
 
-    private fun fallbackFrom(intent: Intent?): String? = when {
-        intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_EXPIRY, false) == true ->
-            GuardActions.EXTRA_SHOW_EXPIRY
-        else -> null
-    }
+    private fun fallbackFrom(intent: Intent?): String? =
+        when {
+            intent?.getBooleanExtra(GuardActions.EXTRA_SHOW_EXPIRY, false) == true -> {
+                GuardActions.EXTRA_SHOW_EXPIRY
+            }
+
+            else -> {
+                null
+            }
+        }
 
     /** Android 13+ system prompt; the user must approve, and the call needs a foreground app. */
     private fun requestAddDailyNoteTile() {
@@ -336,12 +359,13 @@ class MainActivity : ComponentActivity() {
             Icon.createWithResource(this, R.drawable.ic_tile_daily_note),
             mainExecutor,
         ) { result ->
-            val message = when (result) {
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Daily note tile added"
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Daily note tile is already added"
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "Daily note tile not added"
-                else -> "Could not add the daily note tile"
-            }
+            val message =
+                when (result) {
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Daily note tile added"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "Daily note tile is already added"
+                    StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "Daily note tile not added"
+                    else -> "Could not add the daily note tile"
+                }
             TydlLog.i(LogTag.SETTINGS, "tile add: $message")
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
@@ -351,11 +375,12 @@ class MainActivity : ComponentActivity() {
     private fun MainContent() {
         var daysWindow by remember { mutableIntStateOf(7) }
         val todayKey = TydlDay.key(System.currentTimeMillis(), obsidianSettings.rolloverHour)
-        val (history, leisureCarriedOverMinutes) = remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
-            val h = dailyStatsStore.loadRecent(daysWindow)
-            val carried = dailyStatsStore.leisureCarryInto(todayKey)
-            h to carried
-        }
+        val (history, leisureCarriedOverMinutes) =
+            remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
+                val h = dailyStatsStore.loadRecent(daysWindow)
+                val carried = dailyStatsStore.leisureCarryInto(todayKey)
+                h to carried
+            }
         MainScreen(
             state = guardState,
             lastUnlockAt = lastUnlockAt,
@@ -416,13 +441,17 @@ class MainActivity : ComponentActivity() {
         deviceAdminGranted = LockAdminReceiver.isActive(this)
         exactAlarmGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-        batteryExempt = getSystemService(PowerManager::class.java)
-            .isIgnoringBatteryOptimizations(packageName)
+        batteryExempt =
+            getSystemService(PowerManager::class.java)
+                .isIgnoringBatteryOptimizations(packageName)
         statsRefresh++
     }
 
     /** Discrete settings only: the filename field fires per keystroke, so it stays out of the log. */
-    private fun logSettingsChange(old: TydlSettings, new: TydlSettings) {
+    private fun logSettingsChange(
+        old: TydlSettings,
+        new: TydlSettings,
+    ) {
         if (old.rolloverHour != new.rolloverHour) {
             TydlLog.i(LogTag.SETTINGS, "rollover hour = ${new.rolloverHour}")
         }
@@ -453,13 +482,15 @@ class MainActivity : ComponentActivity() {
     private fun deleteOlderNotesFromNotesNow(): String {
         val settings = settingsStore.load()
         val today = TydlDay.of(System.currentTimeMillis(), settings.rolloverHour)
-        val result = io.github.serabin1.tydl.domain.obsidian.ObsidianStatsReconciliation(
-            vault = obsidianVault,
-            store = dailyStatsStore,
-        ).deleteOlderNotes(
-            today = today,
-            retentionDays = settings.dailyStatsRetentionDays,
-        )
+        val result =
+            io.github.serabin1.tydl.domain.obsidian
+                .ObsidianStatsReconciliation(
+                    vault = obsidianVault,
+                    store = dailyStatsStore,
+                ).deleteOlderNotes(
+                    today = today,
+                    retentionDays = settings.dailyStatsRetentionDays,
+                )
         return result.fold(
             onSuccess = { summary ->
                 TydlLog.i(
@@ -481,15 +512,20 @@ class MainActivity : ComponentActivity() {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled) return "No days needed reconciliation"
         val today = TydlDay.of(System.currentTimeMillis(), settings.rolloverHour)
-        val result = io.github.serabin1.tydl.domain.obsidian.ObsidianStatsReconciliation(
-            vault = obsidianVault,
-            store = dailyStatsStore,
-        ).reconcile(today = today, windowDays = settings.dailyStatsRetentionDays)
+        val result =
+            io.github.serabin1.tydl.domain.obsidian
+                .ObsidianStatsReconciliation(
+                    vault = obsidianVault,
+                    store = dailyStatsStore,
+                ).reconcile(today = today, windowDays = settings.dailyStatsRetentionDays)
 
         return result.fold(
             onSuccess = { summary ->
-                if (summary.replaced == 0) "No days needed reconciliation"
-                else "Reconciled ${summary.replaced} day(s): ${summary.reconciledDates.joinToString(", ")}"
+                if (summary.replaced == 0) {
+                    "No days needed reconciliation"
+                } else {
+                    "Reconciled ${summary.replaced} day(s): ${summary.reconciledDates.joinToString(", ")}"
+                }
             },
             onFailure = { e ->
                 TydlLog.w(LogTag.SERVICE, "Obsidian stats reconciliation failed", e)
@@ -500,11 +536,12 @@ class MainActivity : ComponentActivity() {
 
     private fun shareLogs(entries: List<LogEntry>) {
         val text = entries.asReversed().joinToString("\n") { LogFormat.line(it) }
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "Tydl logs")
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
+        val intent =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Tydl logs")
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
         startActivity(Intent.createChooser(intent, "Share Tydl logs"))
     }
 

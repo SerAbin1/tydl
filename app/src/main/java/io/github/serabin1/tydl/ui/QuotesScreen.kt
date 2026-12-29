@@ -49,17 +49,28 @@ fun QuotesScreen(onBack: () -> Unit) {
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
                 label = { Text("New quote") },
-                textStyle = androidx.compose.ui.text.TextStyle(color = MaterialTheme.colorScheme.onBackground),
+                textStyle =
+                    androidx.compose.ui.text
+                        .TextStyle(color = MaterialTheme.colorScheme.onBackground),
             )
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { if (input.isNotBlank()) { store.add(input.trim()); quotes = store.load(); input = "" } }) { Text("Add") }
+            Button(onClick = {
+                if (input.isNotBlank()) {
+                    store.add(input.trim())
+                    quotes = store.load()
+                    input = ""
+                }
+            }) { Text("Add") }
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxWidth().height(400.dp)) {
             items(quotes) { q ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(q, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground)
-                    TextButton(onClick = { store.remove(q); quotes = store.load() }) { Text("Remove") }
+                    TextButton(onClick = {
+                        store.remove(q)
+                        quotes = store.load()
+                    }) { Text("Remove") }
                 }
             }
         }

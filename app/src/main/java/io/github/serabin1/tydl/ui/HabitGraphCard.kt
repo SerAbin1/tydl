@@ -100,11 +100,12 @@ private fun HabitRow(row: HabitHourRow) {
         )
         row.cells.forEach { cell ->
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 2.dp)
-                    .aspectRatio(1f)
-                    .background(cellColor(cell), RoundedCornerShape(6.dp)),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 2.dp)
+                        .aspectRatio(1f)
+                        .background(cellColor(cell), RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (cell.count > 0) {
@@ -128,8 +129,7 @@ private fun HabitRow(row: HabitHourRow) {
     }
 }
 
-private fun dayLabel(date: DayKey): String =
-    date.toLocalDate().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+private fun dayLabel(date: DayKey): String = date.toLocalDate().dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 private fun cellColor(cell: HabitCell): Color =
     if (cell.count == 0) {

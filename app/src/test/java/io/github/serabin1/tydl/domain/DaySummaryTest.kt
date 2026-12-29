@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DaySummaryTest {
-
     @Test
     fun `summary compares today with yesterday`() {
         val today = DailyStats.forDate(DayKey.parse("2026-11-22")).copy(checkedTasks = 3, focusMinutes = 125)

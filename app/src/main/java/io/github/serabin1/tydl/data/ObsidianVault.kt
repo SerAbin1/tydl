@@ -5,11 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import io.github.serabin1.tydl.domain.TydlDay
-import io.github.serabin1.tydl.domain.obsidian.DailyNoteVault
-import io.github.serabin1.tydl.domain.obsidian.ReflectionNotes
-import io.github.serabin1.tydl.domain.obsidian.NoteMutations
-import io.github.serabin1.tydl.domain.obsidian.DailyNoteNames
 import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.domain.obsidian.DailyNoteNames
+import io.github.serabin1.tydl.domain.obsidian.DailyNoteVault
+import io.github.serabin1.tydl.domain.obsidian.NoteMutations
+import io.github.serabin1.tydl.domain.obsidian.ReflectionNotes
 import io.github.serabin1.tydl.log.TydlLog
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -22,8 +22,9 @@ import java.time.LocalDateTime
  * Uses [DocumentsContract] directly (no `DocumentFile` wrapper): child document URIs are built
  * from the tree's document id so a read opens the note without listing its parent directory.
  */
-class ObsidianVault(private val context: Context) : DailyNoteVault {
-
+class ObsidianVault(
+    private val context: Context,
+) : DailyNoteVault {
     private val settingsStore = TydlSettingsStore(context)
     private val settings get() = settingsStore.load()
     private val resolver get() = context.contentResolver
@@ -39,7 +40,10 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         return writeDocument(uri, content)
     }
 
-    override fun writeNote(name: String, content: String): Boolean {
+    override fun writeNote(
+        name: String,
+        content: String,
+    ): Boolean {
         val uri = documentUri(name) ?: return false
         return writeDocument(uri, content)
     }
@@ -60,28 +64,32 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     override fun createFromTemplate(name: String): Boolean {
         val targetUri = documentUri(name)
         if (targetUri != null && documentExists(targetUri)) return true
-        val templateContent = readTemplate() ?: run {
-            TydlLog.w(LogTag.VAULT, "createFromTemplate: no template selected for $name")
-            return false
-        }
-        val treeUri = treeUri() ?: run {
-            TydlLog.w(LogTag.VAULT, "createFromTemplate: vault folder unavailable")
-            return false
-        }
-        val treeDocId = treeDocumentId() ?: run {
-            TydlLog.w(LogTag.VAULT, "createFromTemplate: vault folder unavailable")
-            return false
-        }
+        val templateContent =
+            readTemplate() ?: run {
+                TydlLog.w(LogTag.VAULT, "createFromTemplate: no template selected for $name")
+                return false
+            }
+        val treeUri =
+            treeUri() ?: run {
+                TydlLog.w(LogTag.VAULT, "createFromTemplate: vault folder unavailable")
+                return false
+            }
+        val treeDocId =
+            treeDocumentId() ?: run {
+                TydlLog.w(LogTag.VAULT, "createFromTemplate: vault folder unavailable")
+                return false
+            }
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
-        val created = try {
-            DocumentsContract.createDocument(resolver, parentUri, "text/markdown", name)
-        } catch (e: Exception) {
-            TydlLog.w(LogTag.VAULT, "createFromTemplate: SAF refused to create $name", e)
-            null
-        } ?: run {
-            TydlLog.w(LogTag.VAULT, "createFromTemplate: SAF refused to create $name")
-            return false
-        }
+        val created =
+            try {
+                DocumentsContract.createDocument(resolver, parentUri, "text/markdown", name)
+            } catch (e: Exception) {
+                TydlLog.w(LogTag.VAULT, "createFromTemplate: SAF refused to create $name", e)
+                null
+            } ?: run {
+                TydlLog.w(LogTag.VAULT, "createFromTemplate: SAF refused to create $name")
+                return false
+            }
         if (!isExpectedChild(treeDocId, created, name)) {
             TydlLog.w(LogTag.VAULT, "createFromTemplate: SAF renamed $name, deleting stray")
             runCatching { DocumentsContract.deleteDocument(resolver, created) }
@@ -97,7 +105,10 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         return readDocument(templateUri)
     }
 
-    private fun writeDocument(uri: Uri, content: String): Boolean {
+    private fun writeDocument(
+        uri: Uri,
+        content: String,
+    ): Boolean {
         return try {
             resolver.openOutputStream(uri, "wt")?.use { stream ->
                 stream.write(content.toByteArray(Charsets.UTF_8))
@@ -111,8 +122,8 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
         }
     }
 
-    private fun readDocument(uri: Uri): String? {
-        return try {
+    private fun readDocument(uri: Uri): String? =
+        try {
             resolver.openInputStream(uri)?.use { stream ->
                 String(stream.readBytes(), Charsets.UTF_8)
             }
@@ -122,7 +133,6 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
             TydlLog.w(LogTag.VAULT, "readDocument failed: ${e.message}")
             null
         }
-    }
 
     /** The user-configured daily-note filename pattern, e.g. DD-MM-YYYY. */
     override fun filenameFormat(): String = settings.filenameFormat
@@ -137,13 +147,15 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     /** The content of the most recent daily note strictly before [beforeName], by date. */
     fun latestNoteBefore(beforeName: String): String? {
         val children = queryChildren()
-        val latestName = DailyNoteNames.latestEarlierDailyNote(
-            children.map { it.first },
-            beforeName,
-            settings.filenameFormat,
-        ) ?: return null
-        val uri = children.firstOrNull { it.first == latestName }?.second
-            ?: documentUri(latestName)
+        val latestName =
+            DailyNoteNames.latestEarlierDailyNote(
+                children.map { it.first },
+                beforeName,
+                settings.filenameFormat,
+            ) ?: return null
+        val uri =
+            children.firstOrNull { it.first == latestName }?.second
+                ?: documentUri(latestName)
         return uri?.let { readDocument(it) }
     }
 
@@ -160,7 +172,10 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     }
 
     /** Writes or removes the inline reminder token on a pending task line in today's note. */
-    fun setTaskReminder(taskText: String, reminder: LocalDateTime?): Boolean {
+    fun setTaskReminder(
+        taskText: String,
+        reminder: LocalDateTime?,
+    ): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
         val updated = NoteMutations.withTaskReminder(content, taskText, reminder)
@@ -192,7 +207,10 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
     }
 
     /** Nests an extension bullet under its session header in today's REFLECTION slot. */
-    fun appendExtension(header: String, bullet: String): Boolean {
+    fun appendExtension(
+        header: String,
+        bullet: String,
+    ): Boolean {
         if (!isConfigured()) return false
         val content = readToday() ?: return false
         return writeToday(ReflectionNotes.withExtension(content, header, bullet))
@@ -252,53 +270,62 @@ class ObsidianVault(private val context: Context) : DailyNoteVault {
 
     private fun todayDocumentUri(): Uri? = documentUri(todayFileName())
 
-    private fun documentExists(uri: Uri): Boolean {
-        return try {
-            resolver.query(
-                uri,
-                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
-                null,
-                null,
-                null,
-            )?.use { it.moveToFirst() } ?: false
+    private fun documentExists(uri: Uri): Boolean =
+        try {
+            resolver
+                .query(
+                    uri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
+                    null,
+                    null,
+                    null,
+                )?.use { it.moveToFirst() } ?: false
         } catch (e: Exception) {
             false
         }
-    }
 
     /** Direct children of the vault tree as (display name, document URI), files only. */
     private fun queryChildren(): List<Pair<String, Uri>> {
         val treeUri = treeUri() ?: return emptyList()
         val treeDocId = treeDocumentId() ?: return emptyList()
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
-        val projection = arrayOf(
-            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE,
-        )
+        val projection =
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            )
         return try {
-            resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                val results = mutableListOf<Pair<String, Uri>>()
-                while (cursor.moveToNext()) {
-                    val id = cursor.getString(idCol) ?: continue
-                    val name = cursor.getString(nameCol) ?: continue
-                    if (cursor.getString(mimeCol) == DocumentsContract.Document.MIME_TYPE_DIR) continue
-                    results += name to DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
-                }
-                results
-            }.orEmpty()
+            resolver
+                .query(childrenUri, projection, null, null, null)
+                ?.use { cursor ->
+                    val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    val results = mutableListOf<Pair<String, Uri>>()
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getString(idCol) ?: continue
+                        val name = cursor.getString(nameCol) ?: continue
+                        if (cursor.getString(mimeCol) == DocumentsContract.Document.MIME_TYPE_DIR) continue
+                        results += name to DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                    }
+                    results
+                }.orEmpty()
         } catch (e: Exception) {
             emptyList()
         }
     }
 
-    private fun childDocumentId(parentDocumentId: String, name: String): String =
-        if (parentDocumentId.endsWith("/")) parentDocumentId + name else "$parentDocumentId/$name"
+    private fun childDocumentId(
+        parentDocumentId: String,
+        name: String,
+    ): String = if (parentDocumentId.endsWith("/")) parentDocumentId + name else "$parentDocumentId/$name"
 
-    private fun isExpectedChild(treeDocId: String, createdUri: Uri, name: String): Boolean =
+    private fun isExpectedChild(
+        treeDocId: String,
+        createdUri: Uri,
+        name: String,
+    ): Boolean =
         runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull() ==
             childDocumentId(treeDocId, name)
 }

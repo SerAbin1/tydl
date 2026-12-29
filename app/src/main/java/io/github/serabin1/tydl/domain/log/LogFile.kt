@@ -8,7 +8,10 @@ package io.github.serabin1.tydl.domain.log
 object LogFile {
     const val MAX_BYTES = 256 * 1024
 
-    fun trimToNewest(content: String, maxBytes: Int = MAX_BYTES): String {
+    fun trimToNewest(
+        content: String,
+        maxBytes: Int = MAX_BYTES,
+    ): String {
         require(maxBytes > 0) { "maxBytes must be positive" }
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size <= maxBytes) return content

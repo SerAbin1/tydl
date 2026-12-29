@@ -56,11 +56,12 @@ fun LockInScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 28.dp, vertical = 24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 28.dp, vertical = 24.dp),
     ) {
         Text(
             text = timer.clock,
@@ -73,10 +74,11 @@ fun LockInScreen(
         OutlinedButton(
             onClick = onEndEarly,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .alpha(0.65f),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .alpha(0.65f),
         ) {
             Text(
                 text = "End session early",

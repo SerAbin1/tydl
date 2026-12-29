@@ -8,8 +8,9 @@ import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.SleepTracker
 
 /** SharedPreferences persistence. The codecs are pure, so only Android I/O remains here. */
-class GuardStore(context: Context) {
-
+class GuardStore(
+    context: Context,
+) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun load(): GuardState = GuardCodec.decode(prefs.getString(KEY_STATE, null))
@@ -28,8 +29,7 @@ class GuardStore(context: Context) {
         prefs.edit { putLong(KEY_LAST_UNLOCK, at) }
     }
 
-    fun loadSleepState(): SleepTracker.State =
-        GuardCodec.decodeSleep(prefs.getString(KEY_SLEEP_STATE, null))
+    fun loadSleepState(): SleepTracker.State = GuardCodec.decodeSleep(prefs.getString(KEY_SLEEP_STATE, null))
 
     // commit(), not apply(): a screen-off candidate must survive the process dying overnight.
     // Skipped when unchanged: screen events that leave the state alone would otherwise fsync

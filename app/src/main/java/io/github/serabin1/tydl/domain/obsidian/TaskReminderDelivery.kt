@@ -1,7 +1,7 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-import java.time.LocalDateTime
 import kotlinx.coroutines.sync.Mutex
+import java.time.LocalDateTime
 
 /**
  * Resolves a firing reminder against the current `TydlDay` note.
@@ -11,14 +11,15 @@ import kotlinx.coroutines.sync.Mutex
  * rollover write cannot land inside another note write's truncate window.
  */
 object TaskReminderDelivery {
-
     sealed interface Resolution {
         data class Decided(
             val noteName: String,
             val decision: TaskReminders.Decision,
         ) : Resolution
 
-        data class MissingNote(val result: RolloverResult) : Resolution
+        data class MissingNote(
+            val result: RolloverResult,
+        ) : Resolution
     }
 
     suspend fun resolve(
@@ -29,8 +30,9 @@ object TaskReminderDelivery {
         lock: Mutex = NoteGate.mutex,
     ): Resolution {
         val snapshot = DailyNoteRollover(vault, lock).ensureTodaySnapshot(now)
-        val content = snapshot.content
-            ?: return Resolution.MissingNote(snapshot.result)
+        val content =
+            snapshot.content
+                ?: return Resolution.MissingNote(snapshot.result)
         val noteName = snapshot.fileName ?: vault.noteNameFor(now)
         val note = ObsidianNotes.parse(content, noteName)
         val tasks = note.routineTasks + note.carryOverTasks

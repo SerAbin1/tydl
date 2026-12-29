@@ -1,12 +1,12 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDateTime
 
 /** Today's note as read for the unlock prompt, kept with its name so the shell can log it. */
 data class TodayTasksSnapshot(

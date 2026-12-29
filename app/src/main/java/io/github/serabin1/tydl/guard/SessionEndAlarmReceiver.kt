@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import io.github.serabin1.tydl.data.TydlSettingsStore
-import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.log.TydlLog
 
 /**
  * Fires at the exact session-expiry instant (set via [AlarmManager.setExactAndAllowWhileIdle]
@@ -18,8 +18,10 @@ import io.github.serabin1.tydl.domain.log.LogTag
  * registered in the manifest so it works while the service is not running.
  */
 class SessionEndAlarmReceiver : BroadcastReceiver() {
-
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         if (intent.action != ACTION_SESSION_END_ALARM) return
 
         val now = System.currentTimeMillis()
@@ -43,6 +45,7 @@ class SessionEndAlarmReceiver : BroadcastReceiver() {
         wakeLock.acquire(PLAYBACK_TIMEOUT_MS)
 
         var finished = false
+
         fun finish() {
             if (finished) return
             finished = true

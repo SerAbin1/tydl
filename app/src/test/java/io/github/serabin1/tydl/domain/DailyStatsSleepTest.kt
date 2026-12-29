@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DailyStatsSleepTest {
-
     @Test
     fun `sleepDurationMs returns null when no sleep`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))

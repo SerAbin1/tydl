@@ -20,7 +20,6 @@ class DailyStatsStore(
     context: Context,
     private val rolloverHour: () -> Int,
 ) {
-
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** In-memory pending stats that get coalesced into a single save at flush time. */
@@ -49,15 +48,19 @@ class DailyStatsStore(
     ) {
         val date = TydlDay.key(sessionStartedAt, rolloverHour())
         val stats = pendingStats ?: load(date)
-        pendingStats = if (leisure) {
-            stats.withLeisureSessionEnded(actualMinutes)
-        } else {
-            stats.withSessionStarted(actualMinutes, leisureRatePercent)
-        }
+        pendingStats =
+            if (leisure) {
+                stats.withLeisureSessionEnded(actualMinutes)
+            } else {
+                stats.withSessionStarted(actualMinutes, leisureRatePercent)
+            }
     }
 
     /** Records that an extension was applied today. */
-    fun recordExtension(minutes: Int, now: Long = System.currentTimeMillis()) {
+    fun recordExtension(
+        minutes: Int,
+        now: Long = System.currentTimeMillis(),
+    ) {
         val stats = pendingStats ?: loadToday(now)
         pendingStats = stats.withExtensionAdded(minutes)
     }
@@ -104,7 +107,10 @@ class DailyStatsStore(
     }
 
     /** Records sleep on the Tydl day it woke up in, even when detected after rollover. */
-    fun recordSleep(sleepStart: Long, wakeTime: Long) {
+    fun recordSleep(
+        sleepStart: Long,
+        wakeTime: Long,
+    ) {
         val stats = pendingStats ?: load(dateKey(wakeTime))
         pendingStats = stats.withSleep(sleepStart, wakeTime)
     }
@@ -148,9 +154,7 @@ class DailyStatsStore(
      * using a later setting. The carry update, folded-date cutoff, and removals happen in one
      * SharedPreferences transaction, making a retry safe: dates already folded are skipped.
      */
-    fun clearDates(
-        dates: List<DayKey>,
-    ) {
+    fun clearDates(dates: List<DayKey>) {
         if (dates.isEmpty()) return
         val foldedThrough = loadLeisureFoldedThrough()
         var leisureCarried = loadLeisureCarried()
@@ -168,12 +172,11 @@ class DailyStatsStore(
     }
 
     /** Returns every date that has stats stored. */
-    fun dates(): List<DayKey> {
-        return prefs.all.keys
+    fun dates(): List<DayKey> =
+        prefs.all.keys
             .filter { it.startsWith(PREFIX) }
             .mapNotNull { runCatching { DayKey.parse(it.removePrefix(PREFIX)) }.getOrNull() }
             .sorted()
-    }
 
     /**
      * The signed leisure-time balance carried into [today], folding every Tydl day before [today].
@@ -197,7 +200,10 @@ class DailyStatsStore(
     }
 
     /** Returns [days] ending at the Tydl day containing [now], oldest-first, filling gaps. */
-    fun loadRecent(days: Int, now: Long = System.currentTimeMillis()): List<DailyStats> {
+    fun loadRecent(
+        days: Int,
+        now: Long = System.currentTimeMillis(),
+    ): List<DailyStats> {
         val today = TydlDay.of(now, rolloverHour())
         return io.github.serabin1.tydl.domain.StatsHistory.window(
             dates = dates(),
@@ -212,17 +218,16 @@ class DailyStatsStore(
     private fun loadLeisureCarried(): Int = prefs.getInt(KEY_LEISURE_CARRIED, 0)
 
     private fun loadLeisureFoldedThrough(): DayKey? =
-        prefs.getString(KEY_LEISURE_FOLDED_THROUGH, null)
+        prefs
+            .getString(KEY_LEISURE_FOLDED_THROUGH, null)
             ?.let { runCatching { DayKey.parse(it) }.getOrNull() }
 
-    private fun leisureSpent(stats: DailyStats): Int =
-        stats.leisureSessionMinutes.coerceAtLeast(0)
+    private fun leisureSpent(stats: DailyStats): Int = stats.leisureSessionMinutes.coerceAtLeast(0)
 
-    private fun leisureNet(stats: DailyStats): Int =
-        stats.leisureEarnedMinutes - leisureSpent(stats)
+    private fun leisureNet(stats: DailyStats): Int = stats.leisureEarnedMinutes - leisureSpent(stats)
 
-    private fun encode(stats: DailyStats): String {
-        return listOf(
+    private fun encode(stats: DailyStats): String =
+        listOf(
             stats.checkedTasks.toString(),
             stats.allSessions.toString(),
             stats.focusMinutes.toString(),
@@ -232,14 +237,17 @@ class DailyStatsStore(
             stats.sleepStart?.toString() ?: "-",
             stats.wakeTime?.toString() ?: "-",
             "-", // taskless slot removed; placeholder keeps pipe indices stable
-            stats.taskCheckOffsBySessionHour.entries.sortedBy { it.key }
+            stats.taskCheckOffsBySessionHour.entries
+                .sortedBy { it.key }
                 .joinToString(";") { "${it.key}=${it.value}" },
             stats.leisureSessionMinutes.toString(),
             stats.leisureEarnedPoints.toString(),
         ).joinToString("|")
-    }
 
-    private fun decode(raw: String?, date: DayKey): DailyStats? {
+    private fun decode(
+        raw: String?,
+        date: DayKey,
+    ): DailyStats? {
         if (raw.isNullOrBlank()) return null
         val parts = raw.split("|")
         return try {
@@ -266,18 +274,22 @@ class DailyStatsStore(
     /** Task check-offs per wall-clock hour, as `hour=count` pairs; empty when nothing was recorded. */
     private fun decodeTaskCheckOffsBySessionHour(raw: String?): Map<Int, Int> {
         if (raw.isNullOrBlank()) return emptyMap()
-        return raw.split(";").mapNotNull { pair ->
-            val separator = pair.indexOf('=')
-            if (separator < 0) return@mapNotNull null
-            val hour = pair.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
-            hour to pair.substringAfter('=').toInt()
-        }.toMap()
+        return raw
+            .split(";")
+            .mapNotNull { pair ->
+                val separator = pair.indexOf('=')
+                if (separator < 0) return@mapNotNull null
+                val hour = pair.substringBefore('=').toIntOrNull() ?: return@mapNotNull null
+                hour to pair.substringAfter('=').toInt()
+            }.toMap()
     }
 
     /** The wall-clock hour of an instant, used as the task check-off hour key. */
     private fun nowToHour(now: Long): Int =
-        java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
-
+        java.time.Instant
+            .ofEpochMilli(now)
+            .atZone(java.time.ZoneId.systemDefault())
+            .hour
 
     private fun dateKey(at: Long): DayKey = TydlDay.key(at, rolloverHour())
 

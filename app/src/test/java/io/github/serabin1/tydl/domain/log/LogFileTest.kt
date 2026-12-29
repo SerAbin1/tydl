@@ -8,7 +8,6 @@ import org.junit.Ignore
 import org.junit.Test
 
 class LogFileTest {
-
     @Test
     fun `trims to a whole line and keeps the newest`() {
         val content = (1..50).joinToString("\n") { "line $it" }
@@ -47,7 +46,9 @@ class LogFileTest {
         assertTrue(result.all { it == 'a' })
     }
 
-    @Ignore("BUG confirmed: the single-huge-line fallback cuts at a raw byte offset and can split a multi-byte UTF-8 character, producing U+FFFD. Awaiting approval to fix LogFile.")
+    @Ignore(
+        "BUG confirmed: the single-huge-line fallback cuts at a raw byte offset and can split a multi-byte UTF-8 character, producing U+FFFD. Awaiting approval to fix LogFile.",
+    )
     @Test
     fun `BUG trimming never splits a multi-byte character`() {
         // "aa" + 200 two-byte chars = 402 bytes; with an odd cap the kept

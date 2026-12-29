@@ -7,8 +7,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StatsFormattersTest {
-
-    private fun summary(delta: Double, trend: Trend) = MetricSummary(
+    private fun summary(
+        delta: Double,
+        trend: Trend,
+    ) = MetricSummary(
         values = emptyList(),
         total = 0.0,
         average = 0.0,

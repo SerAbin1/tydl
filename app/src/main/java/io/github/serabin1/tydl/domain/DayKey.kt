@@ -8,7 +8,9 @@ import java.time.format.DateTimeFormatter
  * filename-formatted date (e.g. `DD-MM-YYYY`) from being used where a stats key is expected.
  */
 @JvmInline
-value class DayKey(val value: String) : Comparable<DayKey> {
+value class DayKey(
+    val value: String,
+) : Comparable<DayKey> {
     init {
         require(ISO.matches(value)) { "DayKey must be ISO yyyy-MM-dd, got: $value" }
     }

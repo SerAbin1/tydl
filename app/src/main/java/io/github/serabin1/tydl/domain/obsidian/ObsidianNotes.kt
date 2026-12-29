@@ -41,8 +41,10 @@ data class ObsidianNote(
  * object decides what the notes mean and how Tydl mutates them.
  */
 object ObsidianNotes {
-
-    fun parse(content: String, filename: String = ""): ObsidianNote {
+    fun parse(
+        content: String,
+        filename: String = "",
+    ): ObsidianNote {
         val routineTasks = mutableListOf<Task>()
         val carryOverTasks = mutableListOf<Task>()
         val reflectionLines = mutableListOf<String>()
@@ -51,11 +53,12 @@ object ObsidianNotes {
         content.lineSequence().forEach { raw ->
             val line = raw.trimEnd()
             if (line.trim() == "---") {
-                section = when (section) {
-                    ObsidianSection.ROUTINE -> ObsidianSection.BACKLOG
-                    ObsidianSection.BACKLOG -> ObsidianSection.REFLECTION
-                    else -> ObsidianSection.REFLECTION
-                }
+                section =
+                    when (section) {
+                        ObsidianSection.ROUTINE -> ObsidianSection.BACKLOG
+                        ObsidianSection.BACKLOG -> ObsidianSection.REFLECTION
+                        else -> ObsidianSection.REFLECTION
+                    }
                 return@forEach
             }
             val task = line.toTask()
@@ -66,10 +69,11 @@ object ObsidianNotes {
             }
         }
 
-        val reflectionText = reflectionLines
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && it != "-" && !it.startsWith(">") }
-            .joinToString("\n")
+        val reflectionText =
+            reflectionLines
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it != "-" && !it.startsWith(">") }
+                .joinToString("\n")
         return ObsidianNote(
             filename = filename,
             routineTasks = routineTasks,
@@ -79,8 +83,7 @@ object ObsidianNotes {
     }
 
     /** Unchecked backlog tasks waiting in the carry-over slot. */
-    fun carryOverTasks(content: String): List<Task> =
-        parse(content).carryOverTasks.filter { !it.checked }
+    fun carryOverTasks(content: String): List<Task> = parse(content).carryOverTasks.filter { !it.checked }
 
     /** Count of checked tasks (`- [x]`) across routine and backlog sections. */
     fun checkedTaskCount(content: String): Int {

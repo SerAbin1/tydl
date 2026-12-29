@@ -33,8 +33,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.serabin1.tydl.domain.DurationFormat
-import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.ReasonTimeDraft
+import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Mist
 
@@ -88,47 +88,51 @@ internal fun ReasonTimePopup(
     var lockIn by remember(open) { mutableStateOf(false) }
     if (!open) return
 
-    val draft = ReasonTimeDraft(
-        reasonText = reasonText,
-        minutesText = minutesText,
-        preFilledReason = initialReason.isNotBlank(),
-        minReasonWords = minReasonWords,
-        maxMinutes = maxMinutes,
-        leisureRemainingMinutes = leisureBalance,
-    )
+    val draft =
+        ReasonTimeDraft(
+            reasonText = reasonText,
+            minutesText = minutesText,
+            preFilledReason = initialReason.isNotBlank(),
+            minReasonWords = minReasonWords,
+            maxMinutes = maxMinutes,
+            leisureRemainingMinutes = leisureBalance,
+        )
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Card(
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 if (leisureBalance != null) {
                     val remaining = leisureBalance.coerceAtLeast(0)
                     Text(
-                        text = if (leisureBalance < 0) {
-                            "${DurationFormat.minutes(-leisureBalance.toLong())} in debt"
-                        } else {
-                            "${DurationFormat.minutes(remaining.toLong())} left"
-                        },
+                        text =
+                            if (leisureBalance < 0) {
+                                "${DurationFormat.minutes(-leisureBalance.toLong())} in debt"
+                            } else {
+                                "${DurationFormat.minutes(remaining.toLong())} left"
+                            },
                         style = MaterialTheme.typography.bodyLarge,
                         color = Mist,
                     )
@@ -143,11 +147,12 @@ internal fun ReasonTimePopup(
                 if (draft.exceedsLeisure) {
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = if ((leisureBalance ?: 0) < 0) {
-                            "${DurationFormat.minutes(-(leisureBalance ?: 0).toLong())} in debt — do a task to earn more"
-                        } else {
-                            "Only ${DurationFormat.minutes((draft.remainingMinutes ?: 0).toLong())} earned — do a task to earn more"
-                        },
+                        text =
+                            if ((leisureBalance ?: 0) < 0) {
+                                "${DurationFormat.minutes(-(leisureBalance ?: 0).toLong())} in debt — do a task to earn more"
+                            } else {
+                                "Only ${DurationFormat.minutes((draft.remainingMinutes ?: 0).toLong())} earned — do a task to earn more"
+                            },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

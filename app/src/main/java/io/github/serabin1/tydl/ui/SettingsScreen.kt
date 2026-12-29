@@ -2,8 +2,6 @@ package io.github.serabin1.tydl.ui
 
 import android.os.Build
 import android.provider.Settings
-import io.github.serabin1.tydl.R
-import io.github.serabin1.tydl.data.TydlSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -19,25 +17,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.R
+import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.SessionEndSound
 import io.github.serabin1.tydl.domain.Streak
@@ -75,14 +75,14 @@ fun SettingsScreen(
     onTestUnlock: () -> Unit,
     onOpenQuotes: () -> Unit,
 ) {
-
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(24.dp))
         Text("SETTINGS", style = MaterialTheme.typography.labelLarge, letterSpacing = 4.sp, color = Tide)
@@ -345,7 +345,11 @@ private fun ProductivitySection(
                 if (ratio != null) onSettingsChange(settings.copy(leisureTimeRatioPercent = ratio))
             },
             label = { Text("Leisure earn rate (%)") },
-            supportingText = { Text("Percent of productive session minutes earned as leisure time (0-200, default 27). Applies to sessions started after a change.") },
+            supportingText = {
+                Text(
+                    "Percent of productive session minutes earned as leisure time (0-200, default 27). Applies to sessions started after a change.",
+                )
+            },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -482,8 +486,9 @@ private fun DiagnosticsSection(
     if (!batteryExempt) {
         SetupCard(
             title = "Battery optimization",
-            body = "Your phone is allowed to freeze Tydl to save power. Exempting it keeps the " +
-                "unlock guard alive.",
+            body =
+                "Your phone is allowed to freeze Tydl to save power. Exempting it keeps the " +
+                    "unlock guard alive.",
             action = "Allow",
             onClick = onAllowBattery,
         )

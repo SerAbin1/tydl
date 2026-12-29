@@ -36,18 +36,18 @@ data class SleepDisplaySummary(
  * Pure helpers for shaping and summarizing daily stats history. No clock, no storage.
  */
 object StatsHistory {
-
     private const val TREND_EPSILON = 0.0001
 
     /**
      * Direction of a signed delta, used for the arrow and colour shown next to it.
      * A missing or negligible delta is flat so the indicator never contradicts the number.
      */
-    private fun trendFromDelta(delta: Double?): Trend = when {
-        delta == null || abs(delta) <= TREND_EPSILON -> Trend.FLAT
-        delta > 0 -> Trend.UP
-        else -> Trend.DOWN
-    }
+    private fun trendFromDelta(delta: Double?): Trend =
+        when {
+            delta == null || abs(delta) <= TREND_EPSILON -> Trend.FLAT
+            delta > 0 -> Trend.UP
+            else -> Trend.DOWN
+        }
 
     /** Returns [days] ending at [today], oldest-first, filling missing days with empty stats. */
     fun window(
@@ -64,7 +64,10 @@ object StatsHistory {
         }
     }
 
-    fun trend(values: List<Double>, epsilon: Double = TREND_EPSILON): Trend {
+    fun trend(
+        values: List<Double>,
+        epsilon: Double = TREND_EPSILON,
+    ): Trend {
         if (values.size < 2) return Trend.FLAT
         val first = values.first()
         val last = values.last()
@@ -84,7 +87,10 @@ object StatsHistory {
         return if (delta > 0) Trend.UP else Trend.DOWN
     }
 
-    fun metricSummary(days: List<DailyStats>, value: (DailyStats) -> Double): MetricSummary {
+    fun metricSummary(
+        days: List<DailyStats>,
+        value: (DailyStats) -> Double,
+    ): MetricSummary {
         val values = days.map(value)
         val latest = values.lastOrNull() ?: 0.0
         val previous = if (values.size >= 2) values[values.size - 2] else null
@@ -100,7 +106,10 @@ object StatsHistory {
         )
     }
 
-    fun metricSummaryNullable(days: List<DailyStats>, value: (DailyStats) -> Double?): NullableMetricSummary {
+    fun metricSummaryNullable(
+        days: List<DailyStats>,
+        value: (DailyStats) -> Double?,
+    ): NullableMetricSummary {
         val values = days.map(value)
         val present = values.filterNotNull()
         val latest = values.lastOrNull()

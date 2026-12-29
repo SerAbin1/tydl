@@ -1,16 +1,17 @@
 package io.github.serabin1.tydl.domain.log
 
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 class LogFormatTest {
-
-    private val at = LocalDateTime.of(2026, 11, 24, 11, 18, 49, 368_000_000)
-        .toInstant(ZoneOffset.UTC)
-        .toEpochMilli()
+    private val at =
+        LocalDateTime
+            .of(2026, 11, 24, 11, 18, 49, 368_000_000)
+            .toInstant(ZoneOffset.UTC)
+            .toEpochMilli()
 
     private val entry = LogEntry(at, LogTag.ROLLOVER, "carried 27 from 23-11-2026.md")
 

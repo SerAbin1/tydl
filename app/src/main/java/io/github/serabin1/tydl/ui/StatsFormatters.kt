@@ -10,8 +10,7 @@ import io.github.serabin1.tydl.ui.theme.Tide
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-internal fun formatCount(v: Double): String =
-    if (v % 1.0 == 0.0) "%.0f".format(v) else "%.1f".format(v)
+internal fun formatCount(v: Double): String = if (v % 1.0 == 0.0) "%.0f".format(v) else "%.1f".format(v)
 
 internal fun trendLabel(summary: MetricSummary): String {
     val delta = summary.delta ?: return arrow(summary.trend)
@@ -28,14 +27,16 @@ internal fun sleepTrendLabel(summary: SleepDisplaySummary): String {
     return "${arrow(summary.trend)} ${DurationFormat.hours(abs(delta))}"
 }
 
-internal fun arrow(trend: Trend): String = when (trend) {
-    Trend.UP -> "↑"
-    Trend.DOWN -> "↓"
-    Trend.FLAT -> "→"
-}
+internal fun arrow(trend: Trend): String =
+    when (trend) {
+        Trend.UP -> "↑"
+        Trend.DOWN -> "↓"
+        Trend.FLAT -> "→"
+    }
 
-internal fun trendColor(trend: Trend): Color = when (trend) {
-    Trend.UP -> Tide
-    Trend.DOWN -> Color(0xFFF2B8A2)
-    Trend.FLAT -> Mist
-}
+internal fun trendColor(trend: Trend): Color =
+    when (trend) {
+        Trend.UP -> Tide
+        Trend.DOWN -> Color(0xFFF2B8A2)
+        Trend.FLAT -> Mist
+    }

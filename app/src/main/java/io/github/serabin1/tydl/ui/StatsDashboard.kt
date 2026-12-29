@@ -22,8 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,15 +57,16 @@ internal fun StatsDashboard(
     val allSessions = StatsHistory.metricSummary(history) { it.allSessions.toDouble() }
     val unlocks = StatsHistory.metricSummary(history) { it.unlocks.toDouble() }
     val extensions = StatsHistory.metricSummary(history) { it.extensionsCount.toDouble() }
-    val leisureTime = if (leisureTimeEnabled) {
-        LeisureTime.leisureTime(
-            carriedOverMinutes = leisureCarriedOverMinutes,
-            earnedMinutes = today.leisureEarnedMinutes,
-            leisureSessionMinutes = today.leisureSessionMinutes,
-        )
-    } else {
-        0
-    }
+    val leisureTime =
+        if (leisureTimeEnabled) {
+            LeisureTime.leisureTime(
+                carriedOverMinutes = leisureCarriedOverMinutes,
+                earnedMinutes = today.leisureEarnedMinutes,
+                leisureSessionMinutes = today.leisureSessionMinutes,
+            )
+        } else {
+            0
+        }
 
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
@@ -76,12 +77,18 @@ internal fun StatsDashboard(
             sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
             sleepTrendLabel(sleepDisplay),
             trendColor(sleepDisplay.trend),
-            Modifier.weight(1f)
+            Modifier.weight(1f),
         )
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard("Focus time", DurationFormat.minutes(today.focusMinutes.toLong()), minutesTrendLabel(minutes), trendColor(minutes.trend), Modifier.weight(1f))
+        StatCard(
+            "Focus time",
+            DurationFormat.minutes(today.focusMinutes.toLong()),
+            minutesTrendLabel(minutes),
+            trendColor(minutes.trend),
+            Modifier.weight(1f),
+        )
         StatCard("Sessions", today.allSessions.toString(), trendLabel(allSessions), trendColor(allSessions.trend), Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
@@ -101,7 +108,7 @@ internal fun StatsDashboard(
     }
 
     Spacer(Modifier.height(20.dp))
-    Text("${daysWindow}-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Text("$daysWindow-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     DaysWindowToggle(selected = daysWindow, onSelect = onDaysWindowChange)
     Spacer(Modifier.height(12.dp))
@@ -112,7 +119,12 @@ internal fun StatsDashboard(
     Spacer(Modifier.height(10.dp))
     ChartCard("Sleep", history.map { it.date.value }, sleep.values.map { it ?: 0.0 }, Color(0xFF8AB4F8)) { DurationFormat.hours(it) }
     Spacer(Modifier.height(10.dp))
-    ChartCard("Focus minutes", history.map { it.date.value }, minutes.values, Color(0xFFF2B8A2)) { DurationFormat.minutes(it.roundToLong()) }
+    ChartCard(
+        "Focus minutes",
+        history.map { it.date.value },
+        minutes.values,
+        Color(0xFFF2B8A2),
+    ) { DurationFormat.minutes(it.roundToLong()) }
     if (leisureTimeEnabled) {
         Spacer(Modifier.height(10.dp))
         ChartCard(
@@ -174,10 +186,16 @@ private fun TrendSummaryCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("${daysWindow}-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
+            Text("$daysWindow-day average", style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(8.dp))
             Text(
-                "${daysWindow}d avg: ${"%.1f".format(tasks.average)} tasks • ${sleep.average?.let { DurationFormat.hours(it) + " sleep" } ?: "sleep n/a"} • ${DurationFormat.minutes(minutes.average.roundToLong())} focus",
+                "${daysWindow}d avg: ${"%.1f".format(
+                    tasks.average,
+                )} tasks • ${sleep.average?.let {
+                    DurationFormat.hours(
+                        it,
+                    ) + " sleep"
+                } ?: "sleep n/a"} • ${DurationFormat.minutes(minutes.average.roundToLong())} focus",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Mist,
             )
@@ -186,7 +204,13 @@ private fun TrendSummaryCard(
 }
 
 @Composable
-private fun ChartCard(title: String, labels: List<String>, values: List<Double>, barColor: Color, display: (Double) -> String) {
+private fun ChartCard(
+    title: String,
+    labels: List<String>,
+    values: List<Double>,
+    barColor: Color,
+    display: (Double) -> String,
+) {
     var touchedIndex by remember { mutableStateOf<Int?>(null) }
     val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
     Surface(
@@ -222,8 +246,12 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
             touchedIndex?.let { i ->
                 val v = values.getOrNull(i) ?: 0.0
                 if (v > 0) {
-                    Text("${labels.getOrNull(i)?.takeLast(2) ?: i}: ${display(v)}",
-                        style = MaterialTheme.typography.bodySmall, color = Foam, fontWeight = FontWeight.Medium)
+                    Text(
+                        "${labels.getOrNull(i)?.takeLast(2) ?: i}: ${display(v)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Foam,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -233,7 +261,10 @@ private fun ChartCard(title: String, labels: List<String>, values: List<Double>,
 }
 
 @Composable
-private fun DayRow(day: DailyStats, leisureTimeEnabled: Boolean) {
+private fun DayRow(
+    day: DailyStats,
+    leisureTimeEnabled: Boolean,
+) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -252,7 +283,11 @@ private fun DayRow(day: DailyStats, leisureTimeEnabled: Boolean) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(day.sleepDurationHours()?.let { DurationFormat.hours(it) } ?: "no sleep", style = MaterialTheme.typography.bodySmall, color = Tide)
+                Text(
+                    day.sleepDurationHours()?.let { DurationFormat.hours(it) } ?: "no sleep",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tide,
+                )
                 Text("${day.unlocks} unlocks", style = MaterialTheme.typography.labelSmall, color = Mist)
             }
         }

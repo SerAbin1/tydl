@@ -6,7 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TydlSettingsStoreTest {
-
     private fun prefs(ctx: FakeContext) = ctx.getPrefs("tydl_obsidian")
 
     @Test
@@ -26,27 +25,28 @@ class TydlSettingsStoreTest {
     fun `every field round-trips through save and load`() {
         val ctx = FakeContext()
         val store = TydlSettingsStore(ctx)
-        val settings = TydlSettings(
-            vaultUri = "content://vault",
-            filenameFormat = "YYYY-MM-DD",
-            templateUri = "content://template",
-            rolloverHour = 2,
-            awayModeEnabled = true,
-            homeLatitude = 12.34,
-            homeLongitude = -56.78,
-            radiusMeters = 750,
-            dailyStatsEnabled = false,
-            sleepTrackingEnabled = false,
-            dailyStatsRetentionDays = 14,
-            endOfDaySummaryEnabled = false,
-            streakEnabled = false,
-            habitGraphEnabled = false,
-            quotesEnabled = false,
-            leisureTimeEnabled = false,
-            leisureTimeRatioPercent = 50,
-            sessionEndSoundEnabled = false,
-            sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
-        )
+        val settings =
+            TydlSettings(
+                vaultUri = "content://vault",
+                filenameFormat = "YYYY-MM-DD",
+                templateUri = "content://template",
+                rolloverHour = 2,
+                awayModeEnabled = true,
+                homeLatitude = 12.34,
+                homeLongitude = -56.78,
+                radiusMeters = 750,
+                dailyStatsEnabled = false,
+                sleepTrackingEnabled = false,
+                dailyStatsRetentionDays = 14,
+                endOfDaySummaryEnabled = false,
+                streakEnabled = false,
+                habitGraphEnabled = false,
+                quotesEnabled = false,
+                leisureTimeEnabled = false,
+                leisureTimeRatioPercent = 50,
+                sessionEndSoundEnabled = false,
+                sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
+            )
 
         store.save(settings)
 
@@ -66,7 +66,8 @@ class TydlSettingsStoreTest {
     @Test
     fun `unparseable stored coordinates load as null`() {
         val ctx = FakeContext()
-        prefs(ctx).edit()
+        prefs(ctx)
+            .edit()
             .putString("home_lat", "abc")
             .putString("home_lon", "1.2.3")
             .apply()
@@ -90,7 +91,8 @@ class TydlSettingsStoreTest {
     @Test
     fun `a stored retention value wins over the legacy key`() {
         val ctx = FakeContext()
-        prefs(ctx).edit()
+        prefs(ctx)
+            .edit()
             .putString("auto_delete_weekend_day", "true")
             .putInt("daily_stats_retention_days", 14)
             .apply()
@@ -102,7 +104,8 @@ class TydlSettingsStoreTest {
     @Test
     fun `a stored retention of zero means off even with the legacy key present`() {
         val ctx = FakeContext()
-        prefs(ctx).edit()
+        prefs(ctx)
+            .edit()
             .putString("auto_delete_weekend_day", "true")
             .putInt("daily_stats_retention_days", 0)
             .apply()

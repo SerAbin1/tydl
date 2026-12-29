@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReasonsTest {
-
     @Test
     fun `a typed reason is returned trimmed when it has at least four words`() {
         assertEquals("finish the code review", Reasons.typed("  finish the code review "))

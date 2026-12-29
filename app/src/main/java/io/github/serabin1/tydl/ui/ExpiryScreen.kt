@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -61,135 +61,150 @@ fun ExpiryScreen(
     var showExtend by remember { mutableStateOf(false) }
 
     when (mode) {
-        ExpiryMode.Done -> DoneScreen(
-            session = session,
-            task = task,
-            onTaskFinished = onTaskFinished,
-            onDone = onDone,
-            onStartAnother = onStartAnother,
-            doneTextRequired = doneTextRequired,
-        )
+        ExpiryMode.Done -> {
+            DoneScreen(
+                session = session,
+                task = task,
+                onTaskFinished = onTaskFinished,
+                onDone = onDone,
+                onStartAnother = onStartAnother,
+                doneTextRequired = doneTextRequired,
+            )
+        }
 
-        ExpiryMode.Choice -> Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp),
+        ExpiryMode.Choice -> {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .imePadding(),
             ) {
-                Spacer(Modifier.height(56.dp))
-                Text(
-                    text = "Time's up",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Tide,
-                )
-                Spacer(Modifier.height(20.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 160.dp)
-                        .verticalScroll(rememberScrollState()),
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 28.dp),
                 ) {
+                    Spacer(Modifier.height(56.dp))
                     Text(
-                        text = "\u201C${session.reason}\u201D",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Foam,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "You asked for ${DurationFormat.minutes(session.requestedMinutes.toLong())}. " +
-                        "It's been ${DurationFormat.minutes(session.elapsedMinutes(now).toLong())}.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Mist,
-                )
-                if (notice != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = notice,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Time's up",
+                        style = MaterialTheme.typography.labelLarge,
                         color = Tide,
                     )
-                }
-                if (session.extensionsUsed > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Extended ${session.extensionsUsed} of " +
-                            "$maxExtensions times.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Mist,
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                Button(
-                    onClick = { mode = ExpiryMode.Done },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Tide,
-                        contentColor = Ink,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-                ) {
-                    Text(
-                        text = "I'm done",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                val canExtend = session.canExtend(maxExtensions)
-                if (canExtend && leisureExtensionAvailableMinutes == 0) {
-                    Text(
-                        text = "No leisure time left to extend.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Mist,
-                    )
-                } else if (canExtend) {
-                    val left = maxExtensions - session.extensionsUsed
-                    OutlinedButton(
-                        onClick = { showExtend = true },
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
+                    Spacer(Modifier.height(20.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 160.dp)
+                                .verticalScroll(rememberScrollState()),
                     ) {
                         Text(
-                            text = if (leisureExtensionAvailableMinutes != null) {
-                                "Extend ($left left · ${DurationFormat.minutes(leisureExtensionAvailableMinutes.toLong())} leisure left)"
-                            } else {
-                                "Extend ($left left)"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
+                            text = "\u201C${session.reason}\u201D",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Foam,
                         )
                     }
-                } else {
+                    Spacer(Modifier.height(14.dp))
                     Text(
-                        text = "No extensions left.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text =
+                            "You asked for ${DurationFormat.minutes(session.requestedMinutes.toLong())}. " +
+                                "It's been ${DurationFormat.minutes(session.elapsedMinutes(now).toLong())}.",
+                        style = MaterialTheme.typography.bodyLarge,
                         color = Mist,
                     )
+                    if (notice != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = notice,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Tide,
+                        )
+                    }
+                    if (session.extensionsUsed > 0) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text =
+                                "Extended ${session.extensionsUsed} of " +
+                                    "$maxExtensions times.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Mist,
+                        )
+                    }
+
+                    Spacer(Modifier.height(24.dp))
+
+                    Button(
+                        onClick = { mode = ExpiryMode.Done },
+                        shape = RoundedCornerShape(18.dp),
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = Tide,
+                                contentColor = Ink,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(58.dp),
+                    ) {
+                        Text(
+                            text = "I'm done",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val canExtend = session.canExtend(maxExtensions)
+                    if (canExtend && leisureExtensionAvailableMinutes == 0) {
+                        Text(
+                            text = "No leisure time left to extend.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Mist,
+                        )
+                    } else if (canExtend) {
+                        val left = maxExtensions - session.extensionsUsed
+                        OutlinedButton(
+                            onClick = { showExtend = true },
+                            shape = RoundedCornerShape(18.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp),
+                        ) {
+                            Text(
+                                text =
+                                    if (leisureExtensionAvailableMinutes != null) {
+                                        "Extend ($left left · ${DurationFormat.minutes(
+                                            leisureExtensionAvailableMinutes.toLong(),
+                                        )} leisure left)"
+                                    } else {
+                                        "Extend ($left left)"
+                                    },
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "No extensions left.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Mist,
+                        )
+                    }
+                    Spacer(Modifier.height(40.dp))
                 }
-                Spacer(Modifier.height(40.dp))
+                ExtensionEntry(
+                    open = showExtend,
+                    maxMinutes = maxMinutes,
+                    minReasonWords = minReasonWords,
+                    leisureExtensionAvailableMinutes = leisureExtensionAvailableMinutes,
+                    onDismiss = { showExtend = false },
+                    onExtend = onExtend,
+                )
             }
-            ExtensionEntry(
-                open = showExtend,
-                maxMinutes = maxMinutes,
-                minReasonWords = minReasonWords,
-                leisureExtensionAvailableMinutes = leisureExtensionAvailableMinutes,
-                onDismiss = { showExtend = false },
-                onExtend = onExtend,
-            )
         }
     }
 }

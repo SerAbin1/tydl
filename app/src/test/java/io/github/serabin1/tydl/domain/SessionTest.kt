@@ -8,7 +8,6 @@ import org.junit.Test
 import java.util.Locale
 
 class SessionTest {
-
     private val t0 = 1_000_000L
     private val minute = 60_000L
 
@@ -26,12 +25,13 @@ class SessionTest {
 
     @Test
     fun `start captures the leisure rate the session started with`() {
-        val session = Session.start(
-            reason = "Email",
-            minutes = 5,
-            now = t0,
-            leisureRatePercent = 50,
-        )
+        val session =
+            Session.start(
+                reason = "Email",
+                minutes = 5,
+                now = t0,
+                leisureRatePercent = 50,
+            )
 
         assertEquals(50, session.leisureRatePercent)
     }
@@ -87,9 +87,11 @@ class SessionTest {
 
     @Test
     fun `a session allows two extensions`() {
-        val twice = Session.start(reason = "Email", minutes = 5, now = t0)
-            .extend(t0, 5)
-            .extend(t0, 5)
+        val twice =
+            Session
+                .start(reason = "Email", minutes = 5, now = t0)
+                .extend(t0, 5)
+                .extend(t0, 5)
 
         assertFalse(twice.canExtend())
         assertEquals(2, twice.extensionsUsed)

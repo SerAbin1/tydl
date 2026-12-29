@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardDescriptionsTest {
-
     @Test
     fun `describes every event`() {
         assertEquals("Unlocked", GuardEvent.Unlocked(0).describe())

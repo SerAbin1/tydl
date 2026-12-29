@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoteMutationsTest {
-
     @Test
     fun `flipping a task checks it off in place`() {
         val updated = NoteMutations.withTaskChecked(noteContent, "Write the design doc")
@@ -36,7 +35,8 @@ class NoteMutationsTest {
 
     @Test
     fun `insert into carry over puts tasks between first and second separator`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -62,7 +62,8 @@ class NoteMutationsTest {
 
     @Test
     fun `rollover plan moves unchecked carry over from previous to today`() {
-        val today = """
+        val today =
+            """
             Today, 23-11-2026
 
             - [ ] Routine
@@ -76,7 +77,8 @@ class NoteMutationsTest {
             -
             > [!quote] Q
             """.trimIndent()
-        val previous = """
+        val previous =
+            """
             Today, 22-11-2026
 
             - [ ] Routine
@@ -113,7 +115,8 @@ class NoteMutationsTest {
 
     @Test
     fun `adding a task below last checked when checked tasks exist`() {
-        val content = """
+        val content =
+            """
             
             - [ ] Pending task
 
@@ -125,7 +128,7 @@ class NoteMutationsTest {
             ---
 
             -
-        """.trimIndent()
+            """.trimIndent()
         val updated = NoteMutations.withTaskAdded(content, "New task")
         val note = ObsidianNotes.parse(updated, "x.md")
         assertEquals(listOf("Done first", "New task", "Pending backlog"), note.carryOverTasks.map { it.text })
@@ -133,7 +136,8 @@ class NoteMutationsTest {
 
     @Test
     fun `adding a task below last checked when non-consecutive checked tasks exist`() {
-        val content = """
+        val content =
+            """
             
             - [ ] Pending task
 
@@ -146,7 +150,7 @@ class NoteMutationsTest {
             ---
 
             -
-        """.trimIndent()
+            """.trimIndent()
         val updated = NoteMutations.withTaskAdded(content, "New task")
         val note = ObsidianNotes.parse(updated, "x.md")
         assertEquals(listOf("Done first", "Pending backlog", "another done", "New task"), note.carryOverTasks.map { it.text })
@@ -154,7 +158,8 @@ class NoteMutationsTest {
 
     @Test
     fun `adding a task at top when no checked tasks`() {
-        val content = """
+        val content =
+            """
             
             - [ ] Pending task
 
@@ -165,7 +170,7 @@ class NoteMutationsTest {
             ---
 
             -
-        """.trimIndent()
+            """.trimIndent()
         val updated = NoteMutations.withTaskAdded(content, "New task")
         val note = ObsidianNotes.parse(updated, "x.md")
         assertEquals(listOf("New task", "Pending backlog"), note.carryOverTasks.map { it.text })
@@ -257,7 +262,8 @@ class NoteMutationsTest {
 
     @Test
     fun `rollover plan is null when today carry over is not empty`() {
-        val today = """
+        val today =
+            """
             Today
 
             - [ ] Routine
@@ -269,8 +275,9 @@ class NoteMutationsTest {
             ---
 
             -
-        """.trimIndent()
-        val previous = """
+            """.trimIndent()
+        val previous =
+            """
             Yesterday
 
             - [ ] R
@@ -282,7 +289,7 @@ class NoteMutationsTest {
             ---
 
             -
-        """.trimIndent()
+            """.trimIndent()
         assertNull(NoteMutations.planRollover(today, previous))
     }
 

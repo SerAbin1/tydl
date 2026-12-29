@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SessionEndSoundTest {
-
     @Test
     fun `every sound round-trips through its storage key`() {
         for (sound in SessionEndSound.entries) {

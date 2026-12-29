@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ObsidianNotesTest {
-
     @Test
     fun `routine tasks are parsed from the first block`() {
         val note = ObsidianNotes.parse(template, "22-11-2026.md")
@@ -19,7 +18,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `carry over tasks are parsed from the second block`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -41,7 +41,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `reflection is the text after the second anchor, ignoring the placeholder and the quote`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -68,7 +69,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `pending tasks are all unchecked routine then backlog tasks in note order`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Routine one
@@ -96,7 +98,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `pending tasks is empty when everything is checked`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [x] Routine done
@@ -115,7 +118,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `carry over tasks are the unchecked backlog tasks`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -151,7 +155,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `checked task count includes checked routine and backlog tasks`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -173,7 +178,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `checked task count is zero when nothing is checked`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [ ] Write the design doc
@@ -193,7 +199,8 @@ class ObsidianNotesTest {
 
     @Test
     fun `checked task count ignores unchecked tasks and counts only boxes`() {
-        val content = """
+        val content =
+            """
             Today, 22-11-2026
 
             - [x] Done routine

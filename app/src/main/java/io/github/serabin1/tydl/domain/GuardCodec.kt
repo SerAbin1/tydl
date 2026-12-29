@@ -8,7 +8,6 @@ import java.net.URLEncoder
  * URL-encoded so any text survives.
  */
 object GuardCodec {
-
     private const val VERSION = "v12"
     private const val NONE = "-"
     private const val SEPARATOR = "|"
@@ -48,11 +47,12 @@ object GuardCodec {
                 session = decodeSession(parts, 1, 17),
                 completedSession = decodeSession(parts, 8, 18),
                 pausedUntil = parts[7].toLong(),
-                selectedTask = run {
-                    val raw = parts[14].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
-                    val display = parts[15].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
-                    if (raw == null) null else PickedTask(raw = raw, display = display ?: raw)
-                },
+                selectedTask =
+                    run {
+                        val raw = parts[14].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
+                        val display = parts[15].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
+                        if (raw == null) null else PickedTask(raw = raw, display = display ?: raw)
+                    },
                 promptOnPauseEnd = parts[16].toBoolean(),
             )
         } catch (e: Exception) {
@@ -60,10 +60,11 @@ object GuardCodec {
         }
     }
 
-    fun encodeSleep(state: SleepTracker.State): String = listOf(
-        state.screenOffAt?.toString() ?: NONE,
-        state.lastSleepWakeDay ?: NONE,
-    ).joinToString(SEPARATOR)
+    fun encodeSleep(state: SleepTracker.State): String =
+        listOf(
+            state.screenOffAt?.toString() ?: NONE,
+            state.lastSleepWakeDay ?: NONE,
+        ).joinToString(SEPARATOR)
 
     fun decodeSleep(raw: String?): SleepTracker.State {
         if (raw.isNullOrBlank()) return SleepTracker.State()
@@ -79,7 +80,11 @@ object GuardCodec {
         }
     }
 
-    private fun decodeSession(parts: List<String>, reasonIndex: Int, rateIndex: Int): Session? {
+    private fun decodeSession(
+        parts: List<String>,
+        reasonIndex: Int,
+        rateIndex: Int,
+    ): Session? {
         val reason = parts[reasonIndex]
         if (reason.isEmpty()) return null
         return Session(
@@ -89,10 +94,12 @@ object GuardCodec {
             requestedMinutes = parts[reasonIndex + 3].toInt(),
             extensionsUsed = parts[reasonIndex + 4].toInt(),
             lockIn = parts[reasonIndex + 5].toBoolean(),
-            leisureRatePercent = parts.getOrNull(rateIndex)
-                ?.takeIf { it != NONE }
-                ?.toIntOrNull()
-                ?: LeisureTime.DEFAULT_RATIO_PERCENT,
+            leisureRatePercent =
+                parts
+                    .getOrNull(rateIndex)
+                    ?.takeIf { it != NONE }
+                    ?.toIntOrNull()
+                    ?: LeisureTime.DEFAULT_RATIO_PERCENT,
         )
     }
 }

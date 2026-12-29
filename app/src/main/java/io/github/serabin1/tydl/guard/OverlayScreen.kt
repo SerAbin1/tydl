@@ -11,7 +11,6 @@ import io.github.serabin1.tydl.domain.Session
  * one already-attached window instead of tearing a window down and building another.
  */
 sealed interface OverlayScreen {
-
     data class Tasks(
         val actions: List<PromptAction>,
         /** Signed leisure balance including carry-over: positive = credit, negative = debt. */
@@ -22,7 +21,9 @@ sealed interface OverlayScreen {
         val minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     ) : OverlayScreen
 
-    data class LockIn(val session: Session) : OverlayScreen
+    data class LockIn(
+        val session: Session,
+    ) : OverlayScreen
 
     data class Expiry(
         val session: Session,
@@ -38,5 +39,8 @@ sealed interface OverlayScreen {
         val maxExtensions: Int = Session.MAX_EXTENSIONS,
     ) : OverlayScreen
 
-    data class Done(val session: Session, val task: String?) : OverlayScreen
+    data class Done(
+        val session: Session,
+        val task: String?,
+    ) : OverlayScreen
 }

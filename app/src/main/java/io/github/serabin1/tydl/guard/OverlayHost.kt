@@ -74,8 +74,9 @@ class OverlayHost(
         private val wm: WindowManager,
         private val screen: State<OverlayScreen?>,
         content: @Composable (OverlayScreen) -> Unit,
-    ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-
+    ) : LifecycleOwner,
+        ViewModelStoreOwner,
+        SavedStateRegistryOwner {
         private val lifecycleRegistry = LifecycleRegistry(this)
         private val store = ViewModelStore()
         private val savedStateController = SavedStateRegistryController.create(this)
@@ -99,16 +100,18 @@ class OverlayHost(
         }
 
         fun show() {
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT,
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            }
+            val params =
+                WindowManager
+                    .LayoutParams(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT,
+                    ).apply {
+                        gravity = Gravity.TOP or Gravity.START
+                        softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    }
             wm.addView(view, params)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)

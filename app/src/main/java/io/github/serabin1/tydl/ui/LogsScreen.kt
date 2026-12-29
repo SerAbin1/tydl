@@ -58,11 +58,12 @@ fun LogsScreen(
     var confirmClear by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 20.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(24.dp))
         Row(
@@ -110,8 +111,9 @@ fun LogsScreen(
             if (entries.isEmpty()) {
                 item {
                     Text(
-                        text = "No logs yet. Unlock the phone or start a session; every decision " +
-                            "will appear here.",
+                        text =
+                            "No logs yet. Unlock the phone or start a session; every decision " +
+                                "will appear here.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Mist,
                     )
@@ -146,7 +148,10 @@ fun LogsScreen(
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
+private fun SummaryRow(
+    label: String,
+    value: String,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -174,29 +179,31 @@ private fun LogRow(entry: LogEntry) {
         Spacer(Modifier.height(2.dp))
         Text(
             text = entry.message,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-            ),
+            style =
+                MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                ),
             color = Foam,
         )
     }
 }
 
-private fun tagColor(tag: LogTag): Color = when (tag) {
-    LogTag.ERROR -> Alarm
-    LogTag.ROLLOVER -> Tide
-    LogTag.SESSION -> Tide
-    LogTag.REASON_TIME -> Tide
-    LogTag.TASKS -> Tide
-    LogTag.SLEEP -> Mist
-    LogTag.REFLECTION -> Mist
-    LogTag.VAULT -> Mist
-    LogTag.SETTINGS -> Mist
-    LogTag.UNLOCK -> Mist
-    LogTag.SERVICE -> Mist
-    LogTag.APP -> Mist
-    LogTag.GOOD_CALL -> Tide
-    LogTag.SUMMARY -> Mist
-}
+private fun tagColor(tag: LogTag): Color =
+    when (tag) {
+        LogTag.ERROR -> Alarm
+        LogTag.ROLLOVER -> Tide
+        LogTag.SESSION -> Tide
+        LogTag.REASON_TIME -> Tide
+        LogTag.TASKS -> Tide
+        LogTag.SLEEP -> Mist
+        LogTag.REFLECTION -> Mist
+        LogTag.VAULT -> Mist
+        LogTag.SETTINGS -> Mist
+        LogTag.UNLOCK -> Mist
+        LogTag.SERVICE -> Mist
+        LogTag.APP -> Mist
+        LogTag.GOOD_CALL -> Tide
+        LogTag.SUMMARY -> Mist
+    }

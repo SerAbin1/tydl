@@ -32,19 +32,22 @@ data class DailyStats(
     ) = copy(
         allSessions = allSessions + 1,
         focusMinutes = focusMinutes + minutes,
-        leisureEarnedPoints = leisureEarnedPoints +
-            (leisureRatePercent?.let { LeisureTime.earnedPoints(minutes, it) } ?: 0),
+        leisureEarnedPoints =
+            leisureEarnedPoints +
+                (leisureRatePercent?.let { LeisureTime.earnedPoints(minutes, it) } ?: 0),
     )
 
-    fun withLeisureSessionEnded(minutes: Int) = copy(
-        allSessions = allSessions + 1,
-        leisureSessionMinutes = leisureSessionMinutes + minutes,
-    )
+    fun withLeisureSessionEnded(minutes: Int) =
+        copy(
+            allSessions = allSessions + 1,
+            leisureSessionMinutes = leisureSessionMinutes + minutes,
+        )
 
-    fun withExtensionAdded(minutes: Int) = copy(
-        extensionsCount = extensionsCount + 1,
-        extensionsMinutes = extensionsMinutes + minutes,
-    )
+    fun withExtensionAdded(minutes: Int) =
+        copy(
+            extensionsCount = extensionsCount + 1,
+            extensionsMinutes = extensionsMinutes + minutes,
+        )
 
     fun withTaskDone() = copy(checkedTasks = checkedTasks + 1)
 
@@ -58,15 +61,19 @@ data class DailyStats(
 
     fun withUnlock() = copy(unlocks = unlocks + 1)
 
-    fun withSleep(sleepStart: Long, wakeTime: Long) = copy(
+    fun withSleep(
+        sleepStart: Long,
+        wakeTime: Long,
+    ) = copy(
         sleepStart = sleepStart,
         wakeTime = wakeTime,
     )
 
-    fun withSleepCleared() = copy(
-        sleepStart = null,
-        wakeTime = null,
-    )
+    fun withSleepCleared() =
+        copy(
+            sleepStart = null,
+            wakeTime = null,
+        )
 
     fun sleepDurationMs(): Long? {
         val start = sleepStart ?: return null

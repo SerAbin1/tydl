@@ -84,47 +84,51 @@ data class TydlSettings(
 }
 
 /** Persists the Obsidian integration settings. The defaults live in [TydlSettings]. */
-class TydlSettingsStore(context: Context) {
-
+class TydlSettingsStore(
+    context: Context,
+) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun load(): TydlSettings = TydlSettings(
-        vaultUri = prefs.getString(KEY_VAULT_URI, null),
-        filenameFormat = prefs.getString(KEY_FILENAME_FORMAT, TydlSettings.DEFAULT_FILENAME_FORMAT)
-            ?: TydlSettings.DEFAULT_FILENAME_FORMAT,
-        templateUri = prefs.getString(KEY_TEMPLATE_URI, null),
-        rolloverHour = prefs.getInt(KEY_ROLLOVER_HOUR, TydlSettings.DEFAULT_ROLLOVER_HOUR),
-        awayModeEnabled = prefs.getBoolean(KEY_AWAY_MODE, TydlSettings.DEFAULT_AWAY_MODE),
-        homeLatitude = prefs.getString(KEY_HOME_LAT, null)?.toDoubleOrNull(),
-        homeLongitude = prefs.getString(KEY_HOME_LON, null)?.toDoubleOrNull(),
-        radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
-        dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
-        sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
-        // A legacy weekend-wipe opt-in becomes a 7-day rolling window. Off stays the default, so
-        // upgrading never silently deletes existing history.
-        dailyStatsRetentionDays = if (prefs.contains(KEY_RETENTION_DAYS)) {
-            prefs.getInt(KEY_RETENTION_DAYS, 0).takeIf { it > 0 }
-        } else if (prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null) != null) {
-            7
-        } else {
-            null
-        },
-        endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
-        streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
-        habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
-        quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
-        leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
-        leisureTimeRatioPercent = prefs.getInt(KEY_LEISURE_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LEISURE_TIME_RATIO_PERCENT),
-        maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
-        minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
-        doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
-        maxExtensions = prefs.getInt(KEY_MAX_EXTENSIONS, TydlSettings.DEFAULT_MAX_EXTENSIONS),
-        quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
-        minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
-        pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
-        sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
-        sessionEndSound = SessionEndSound.fromKey(prefs.getString(KEY_SESSION_END_SOUND_CHOICE, null)),
-    )
+    fun load(): TydlSettings =
+        TydlSettings(
+            vaultUri = prefs.getString(KEY_VAULT_URI, null),
+            filenameFormat =
+                prefs.getString(KEY_FILENAME_FORMAT, TydlSettings.DEFAULT_FILENAME_FORMAT)
+                    ?: TydlSettings.DEFAULT_FILENAME_FORMAT,
+            templateUri = prefs.getString(KEY_TEMPLATE_URI, null),
+            rolloverHour = prefs.getInt(KEY_ROLLOVER_HOUR, TydlSettings.DEFAULT_ROLLOVER_HOUR),
+            awayModeEnabled = prefs.getBoolean(KEY_AWAY_MODE, TydlSettings.DEFAULT_AWAY_MODE),
+            homeLatitude = prefs.getString(KEY_HOME_LAT, null)?.toDoubleOrNull(),
+            homeLongitude = prefs.getString(KEY_HOME_LON, null)?.toDoubleOrNull(),
+            radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
+            dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
+            sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
+            // A legacy weekend-wipe opt-in becomes a 7-day rolling window. Off stays the default, so
+            // upgrading never silently deletes existing history.
+            dailyStatsRetentionDays =
+                if (prefs.contains(KEY_RETENTION_DAYS)) {
+                    prefs.getInt(KEY_RETENTION_DAYS, 0).takeIf { it > 0 }
+                } else if (prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null) != null) {
+                    7
+                } else {
+                    null
+                },
+            endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
+            streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
+            habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
+            quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
+            leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
+            leisureTimeRatioPercent = prefs.getInt(KEY_LEISURE_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LEISURE_TIME_RATIO_PERCENT),
+            maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
+            minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
+            doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
+            maxExtensions = prefs.getInt(KEY_MAX_EXTENSIONS, TydlSettings.DEFAULT_MAX_EXTENSIONS),
+            quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
+            minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
+            pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
+            sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
+            sessionEndSound = SessionEndSound.fromKey(prefs.getString(KEY_SESSION_END_SOUND_CHOICE, null)),
+        )
 
     fun save(settings: TydlSettings) {
         prefs.edit {

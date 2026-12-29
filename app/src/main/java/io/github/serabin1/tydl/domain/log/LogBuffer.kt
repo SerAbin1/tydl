@@ -4,8 +4,9 @@ package io.github.serabin1.tydl.domain.log
  * The bounded in-memory tail the log screen observes. The file has its own byte cap; this keeps
  * the UI cheap no matter how long the process lives.
  */
-class LogBuffer(private val capacity: Int = DEFAULT_CAPACITY) {
-
+class LogBuffer(
+    private val capacity: Int = DEFAULT_CAPACITY,
+) {
     init {
         require(capacity > 0) { "capacity must be positive" }
     }

@@ -13,20 +13,21 @@ val Mist = Color(0xFF8FA9A3)
 val Alarm = Color(0xFFFF8A6B)
 val Edge = Color(0xFF2A403B)
 
-private val TydlColors = darkColorScheme(
-    primary = Tide,
-    onPrimary = Ink,
-    secondary = Tide,
-    onSecondary = Ink,
-    background = Ink,
-    onBackground = Foam,
-    surface = DeepTide,
-    onSurface = Foam,
-    surfaceVariant = DeepTide,
-    onSurfaceVariant = Mist,
-    outline = Edge,
-    error = Alarm,
-)
+private val TydlColors =
+    darkColorScheme(
+        primary = Tide,
+        onPrimary = Ink,
+        secondary = Tide,
+        onSecondary = Ink,
+        background = Ink,
+        onBackground = Foam,
+        surface = DeepTide,
+        onSurface = Foam,
+        surfaceVariant = DeepTide,
+        onSurfaceVariant = Mist,
+        outline = Edge,
+        error = Alarm,
+    )
 
 @Composable
 fun TydlTheme(content: @Composable () -> Unit) {

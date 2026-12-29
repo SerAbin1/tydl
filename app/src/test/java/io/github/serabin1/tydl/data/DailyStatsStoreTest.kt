@@ -2,12 +2,12 @@ package io.github.serabin1.tydl.data
 
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
-import java.time.LocalDateTime
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Value-level tests for [DailyStatsStore]: what is stored, under which date,
@@ -17,22 +17,35 @@ import org.junit.Test
  * in any timezone the suite runs under.
  */
 class DailyStatsStoreTest {
-
-    private fun at(day: Int, hour: Int, minute: Int = 0): Long =
-        LocalDateTime.of(2026, 11, day, hour, minute).atZone(ZoneId.systemDefault())
-            .toInstant().toEpochMilli()
+    private fun at(
+        day: Int,
+        hour: Int,
+        minute: Int = 0,
+    ): Long =
+        LocalDateTime
+            .of(2026, 11, day, hour, minute)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
 
     private fun day(date: String) = DayKey.parse(date)
 
-    private fun leisureDay(date: String, earnedPoints: Int, spent: Int = 0) =
-        DailyStats.forDate(day(date)).copy(
-            leisureEarnedPoints = earnedPoints,
-            leisureSessionMinutes = spent,
-        )
+    private fun leisureDay(
+        date: String,
+        earnedPoints: Int,
+        spent: Int = 0,
+    ) = DailyStats.forDate(day(date)).copy(
+        leisureEarnedPoints = earnedPoints,
+        leisureSessionMinutes = spent,
+    )
 
     private fun prefs(ctx: FakeContext) = ctx.getPrefs("tydl_daily_stats")
 
-    private fun raw(ctx: FakeContext, date: String, value: String) {
+    private fun raw(
+        ctx: FakeContext,
+        date: String,
+        value: String,
+    ) {
         prefs(ctx).edit().putString("stats_$date", value).apply()
     }
 
@@ -40,18 +53,19 @@ class DailyStatsStoreTest {
     fun `a fully populated record round-trips through save and load`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        val stats = DailyStats(
-            date = day("2026-11-25"),
-            checkedTasks = 3,
-            allSessions = 2,
-            focusMinutes = 45,
-            extensionsCount = 1,
-            extensionsMinutes = 5,
-            unlocks = 7,
-            taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
-            sleepStart = 1_000_000L,
-            wakeTime = 1_000_000L + 8 * 60 * 60 * 1000L,
-        )
+        val stats =
+            DailyStats(
+                date = day("2026-11-25"),
+                checkedTasks = 3,
+                allSessions = 2,
+                focusMinutes = 45,
+                extensionsCount = 1,
+                extensionsMinutes = 5,
+                unlocks = 7,
+                taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
+                sleepStart = 1_000_000L,
+                wakeTime = 1_000_000L + 8 * 60 * 60 * 1000L,
+            )
 
         store.save(stats)
 
@@ -93,18 +107,19 @@ class DailyStatsStoreTest {
     fun `a record with leisureSessionMinutes round-trips through save and load`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        val stats = DailyStats(
-            date = day("2026-11-25"),
-            checkedTasks = 1,
-            allSessions = 2,
-            focusMinutes = 45,
-            extensionsCount = 1,
-            extensionsMinutes = 5,
-            unlocks = 7,
-            taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
-            leisureSessionMinutes = 12,
-            leisureEarnedPoints = 1215,
-        )
+        val stats =
+            DailyStats(
+                date = day("2026-11-25"),
+                checkedTasks = 1,
+                allSessions = 2,
+                focusMinutes = 45,
+                extensionsCount = 1,
+                extensionsMinutes = 5,
+                unlocks = 7,
+                taskCheckOffsBySessionHour = mapOf(14 to 2, 9 to 1),
+                leisureSessionMinutes = 12,
+                leisureEarnedPoints = 1215,
+            )
 
         store.save(stats)
 
@@ -115,18 +130,19 @@ class DailyStatsStoreTest {
     fun `encode writes taskCheckOffsBySessionHour at pipe index 9, leisureSessionMinutes at 10, and leisureEarnedPoints at 11`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
-        val stats = DailyStats(
-            date = day("2026-11-25"),
-            checkedTasks = 3,
-            allSessions = 2,
-            focusMinutes = 45,
-            extensionsCount = 1,
-            extensionsMinutes = 5,
-            unlocks = 7,
-            taskCheckOffsBySessionHour = mapOf(14 to 1),
-            leisureSessionMinutes = 9,
-            leisureEarnedPoints = 1215,
-        )
+        val stats =
+            DailyStats(
+                date = day("2026-11-25"),
+                checkedTasks = 3,
+                allSessions = 2,
+                focusMinutes = 45,
+                extensionsCount = 1,
+                extensionsMinutes = 5,
+                unlocks = 7,
+                taskCheckOffsBySessionHour = mapOf(14 to 1),
+                leisureSessionMinutes = 9,
+                leisureEarnedPoints = 1215,
+            )
 
         store.save(stats)
 
@@ -165,7 +181,8 @@ class DailyStatsStoreTest {
         val store = DailyStatsStore(ctx) { 4 }
         store.save(DailyStats.forDate(day("2026-11-25")))
         store.save(DailyStats.forDate(day("2026-11-23")))
-        prefs(ctx).edit()
+        prefs(ctx)
+            .edit()
             .putString("stats_garbage", "x") // not a DayKey: filtered out
             .putString("unrelated_pref", "x") // different prefix: filtered out
             .apply()
@@ -337,9 +354,11 @@ class DailyStatsStoreTest {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
         val date = day("2026-11-25")
-        val existing = DailyStats.forDate(date)
-            .withUnlock()
-            .withSleep(1_000_000L, 1_000_000L + 8 * 60 * 60 * 1000L)
+        val existing =
+            DailyStats
+                .forDate(date)
+                .withUnlock()
+                .withSleep(1_000_000L, 1_000_000L + 8 * 60 * 60 * 1000L)
         store.save(existing)
 
         store.replaceObsidianStats(
@@ -583,7 +602,9 @@ class DailyStatsStoreTest {
 
     // --- Suspected bugs (confirmed failing 2026-11 run; awaiting prod fix approval) ---
 
-    @Ignore("BUG confirmed: record* reuses pendingStats regardless of date, so an unlock on the 26th merges into the 25th's pending record. Awaiting approval to fix DailyStatsStore.")
+    @Ignore(
+        "BUG confirmed: record* reuses pendingStats regardless of date, so an unlock on the 26th merges into the 25th's pending record. Awaiting approval to fix DailyStatsStore.",
+    )
     @Test
     fun `BUG pending batch must not merge records across Tydl days`() {
         val ctx = FakeContext()
@@ -600,7 +621,9 @@ class DailyStatsStoreTest {
         assertEquals(1, store.load(day("2026-11-25")).allSessions)
     }
 
-    @Ignore("BUG confirmed: one bad hour=count pair throws in decode and the whole day record is silently reset to empty. Awaiting approval to fix DailyStatsStore.")
+    @Ignore(
+        "BUG confirmed: one bad hour=count pair throws in decode and the whole day record is silently reset to empty. Awaiting approval to fix DailyStatsStore.",
+    )
     @Test
     fun `BUG one corrupt hour pair must not wipe the whole record`() {
         val ctx = FakeContext()

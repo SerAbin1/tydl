@@ -8,20 +8,28 @@ import org.junit.Ignore
 import org.junit.Test
 
 class GuardEngineTest {
-
     private val t0 = 1_000_000L
     private val minute = 60_000L
 
-    private fun unlocked(state: GuardState, now: Long) =
-        GuardEngine.reduce(state, GuardEvent.Unlocked(now))
+    private fun unlocked(
+        state: GuardState,
+        now: Long,
+    ) = GuardEngine.reduce(state, GuardEvent.Unlocked(now))
 
-    private fun deadline(state: GuardState, now: Long) =
-        GuardEngine.reduce(state, GuardEvent.DeadlineReached(now))
+    private fun deadline(
+        state: GuardState,
+        now: Long,
+    ) = GuardEngine.reduce(state, GuardEvent.DeadlineReached(now))
 
-    private fun wake(state: GuardState, now: Long) = GuardEngine.nextWakeAt(state, now)
+    private fun wake(
+        state: GuardState,
+        now: Long,
+    ) = GuardEngine.nextWakeAt(state, now)
 
-    private fun started(minutes: Int = 5, lockIn: Boolean = false) =
-        GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", minutes, t0, lockIn = lockIn)).state
+    private fun started(
+        minutes: Int = 5,
+        lockIn: Boolean = false,
+    ) = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", minutes, t0, lockIn = lockIn)).state
 
     @Test
     fun `unlocking with no session asks for a reason`() {
@@ -79,10 +87,11 @@ class GuardEngineTest {
 
     @Test
     fun `starting a session snapshots the earn rate passed by the shell`() {
-        val step = GuardEngine.reduce(
-            GuardState(),
-            GuardEvent.Start("Email", 5, t0, leisureRatePercent = 50),
-        )
+        val step =
+            GuardEngine.reduce(
+                GuardState(),
+                GuardEvent.Start("Email", 5, t0, leisureRatePercent = 50),
+            )
 
         assertEquals(50, step.state.session!!.leisureRatePercent)
     }
@@ -166,9 +175,10 @@ class GuardEngineTest {
 
     @Test
     fun `extending beyond the cap changes nothing`() {
-        val maxed = GuardState(
-            session = Session.start(reason = "Email", minutes = 5, now = t0).extend(t0, 5).extend(t0, 5),
-        )
+        val maxed =
+            GuardState(
+                session = Session.start(reason = "Email", minutes = 5, now = t0).extend(t0, 5).extend(t0, 5),
+            )
 
         val step = GuardEngine.reduce(maxed, GuardEvent.Extend(t0 + 5 * minute, minutes = 5, reason = "more time right now"))
 
@@ -178,9 +188,10 @@ class GuardEngineTest {
 
     @Test
     fun `pausing silences both prompts and nags until it expires`() {
-        val paused = GuardEngine
-            .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
-            .state
+        val paused =
+            GuardEngine
+                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .state
 
         assertEquals(GuardEffect.None, unlocked(paused, t0 + minute).effect)
         assertEquals(GuardEffect.None, deadline(paused, t0 + 1 * minute).effect)
@@ -189,9 +200,10 @@ class GuardEngineTest {
 
     @Test
     fun `resuming after a pause restores normal behavior`() {
-        val paused = GuardEngine
-            .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
-            .state
+        val paused =
+            GuardEngine
+                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .state
         val resumed = GuardEngine.reduce(paused, GuardEvent.Resume).state
 
         assertEquals(GuardEffect.ShowReasonTime, unlocked(resumed, t0 + 1 * minute).effect)
@@ -351,9 +363,10 @@ class GuardEngineTest {
 
     @Test
     fun `a paused session does not prompt on unlock`() {
-        val paused = GuardEngine
-            .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
-            .state
+        val paused =
+            GuardEngine
+                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .state
 
         assertEquals(GuardEffect.None, unlocked(paused, t0 + 1 * minute).effect)
     }

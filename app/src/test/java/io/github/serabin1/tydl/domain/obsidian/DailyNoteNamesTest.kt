@@ -6,7 +6,6 @@ import org.junit.Ignore
 import org.junit.Test
 
 class DailyNoteNamesTest {
-
     @Test
     fun `daily note filename uses month not minute and appends md`() {
         val date = java.time.LocalDate.of(2026, 11, 23)
@@ -54,7 +53,9 @@ class DailyNoteNamesTest {
         assertNull(DailyNoteNames.parseDailyNoteDate("23-11-2026.backup.md", "DD-MM-YYYY"))
     }
 
-    @Ignore("BUG confirmed: DateTimeFormatter SMART resolution rolls 30-02-2026 to 2026-02-28 instead of rejecting it, so bogus filenames acquire a real date in latestEarlierDailyNote/reconciliation. Awaiting approval to use ResolverStyle.STRICT in DailyNoteNames.")
+    @Ignore(
+        "BUG confirmed: DateTimeFormatter SMART resolution rolls 30-02-2026 to 2026-02-28 instead of rejecting it, so bogus filenames acquire a real date in latestEarlierDailyNote/reconciliation. Awaiting approval to use ResolverStyle.STRICT in DailyNoteNames.",
+    )
     @Test
     fun `BUG a February 30 filename does not parse as February 28`() {
         assertNull(DailyNoteNames.parseDailyNoteDate("30-02-2026.md", "DD-MM-YYYY"))

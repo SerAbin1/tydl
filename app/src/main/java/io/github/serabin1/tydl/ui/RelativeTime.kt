@@ -4,8 +4,10 @@ import io.github.serabin1.tydl.domain.DurationFormat
 
 /** Tiny human-readable age used by the "last unlock seen" diagnostic line. */
 object RelativeTime {
-
-    fun describe(now: Long, then: Long): String {
+    fun describe(
+        now: Long,
+        then: Long,
+    ): String {
         if (then <= 0L) return "never"
         val delta = now - then
         return when {

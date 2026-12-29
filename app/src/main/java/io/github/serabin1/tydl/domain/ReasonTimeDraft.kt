@@ -18,11 +18,12 @@ data class ReasonTimeDraft(
     val remainingMinutes: Int? get() = leisureRemainingMinutes?.coerceAtLeast(0)
 
     val reason: String?
-        get() = Reasons.accepted(
-            reasonText,
-            preFilled = preFilledReason,
-            minWords = minReasonWords,
-        )
+        get() =
+            Reasons.accepted(
+                reasonText,
+                preFilled = preFilledReason,
+                minWords = minReasonWords,
+            )
 
     val minutes: Int? get() = Session.promptMinutes(minutesText, maxMinutes)
 

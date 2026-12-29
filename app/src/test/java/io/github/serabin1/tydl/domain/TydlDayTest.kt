@@ -1,17 +1,24 @@
 package io.github.serabin1.tydl.domain
 
 import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
-import java.time.LocalDateTime
-import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class TydlDayTest {
-
     private val utc = ZoneId.of("UTC")
 
-    private fun at(hour: Int, minute: Int = 0, day: Int = 27): Long =
-        LocalDateTime.of(2026, 11, day, hour, minute).atZone(utc).toInstant().toEpochMilli()
+    private fun at(
+        hour: Int,
+        minute: Int = 0,
+        day: Int = 27,
+    ): Long =
+        LocalDateTime
+            .of(2026, 11, day, hour, minute)
+            .atZone(utc)
+            .toInstant()
+            .toEpochMilli()
 
     @Test
     fun `date key is previous calendar day before rollover hour`() {
@@ -49,8 +56,12 @@ class TydlDayTest {
     @Test
     fun `hour comparison uses the supplied zone`() {
         val kolkata = ZoneId.of("Asia/Kolkata")
-        val at0430Kolkata = LocalDateTime.of(2026, 11, 27, 4, 30)
-            .atZone(kolkata).toInstant().toEpochMilli()
+        val at0430Kolkata =
+            LocalDateTime
+                .of(2026, 11, 27, 4, 30)
+                .atZone(kolkata)
+                .toInstant()
+                .toEpochMilli()
 
         assertEquals(DayKey.parse("2026-11-27"), TydlDay.key(at0430Kolkata, rolloverHour = 4, zone = kolkata))
         assertEquals(DayKey.parse("2026-11-26"), TydlDay.key(at0430Kolkata, rolloverHour = 4, zone = utc))
@@ -81,7 +92,12 @@ class TydlDayTest {
 
     @Test
     fun `previous key crosses a month boundary`() {
-        val nov1Noon = LocalDateTime.of(2026, 11, 1, 12, 0).atZone(utc).toInstant().toEpochMilli()
+        val nov1Noon =
+            LocalDateTime
+                .of(2026, 11, 1, 12, 0)
+                .atZone(utc)
+                .toInstant()
+                .toEpochMilli()
 
         assertEquals(DayKey.parse("2026-10-31"), TydlDay.previousKey(nov1Noon, rolloverHour = 4, zone = utc))
     }
@@ -91,9 +107,15 @@ class TydlDayTest {
         val newYork = ZoneId.of("America/New_York")
         // 2026-03-08: clocks jump 02:00 EST -> 03:00 EDT.
         // 06:30Z = 01:30 EST (before the jump) -> still the previous Tydl day.
-        val beforeJump = java.time.Instant.parse("2026-03-08T06:30:00Z").toEpochMilli()
+        val beforeJump =
+            java.time.Instant
+                .parse("2026-03-08T06:30:00Z")
+                .toEpochMilli()
         // 08:30Z = 04:30 EDT (after the jump) -> the new Tydl day.
-        val afterJump = java.time.Instant.parse("2026-03-08T08:30:00Z").toEpochMilli()
+        val afterJump =
+            java.time.Instant
+                .parse("2026-03-08T08:30:00Z")
+                .toEpochMilli()
 
         assertEquals(DayKey.parse("2026-03-07"), TydlDay.key(beforeJump, rolloverHour = 4, zone = newYork))
         assertEquals(DayKey.parse("2026-03-08"), TydlDay.key(afterJump, rolloverHour = 4, zone = newYork))

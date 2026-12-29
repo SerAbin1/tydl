@@ -1,11 +1,10 @@
 package io.github.serabin1.tydl.domain
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class StatsRetentionTest {
-
     private val today = LocalDate.of(2026, 11, 23) // Monday
     private val saturday = LocalDate.of(2026, 11, 21)
 
@@ -59,13 +58,14 @@ class StatsRetentionTest {
 
     @Test
     fun `mixed unordered gapped dates are deleted in input order`() {
-        val dates = listOf(
-            "2026-11-01", // old: delete
-            "2026-11-22", // within window: keep
-            "2026-11-15", // old: delete
-            "2026-11-24", // future: keep
-            "2026-11-10", // old: delete
-        ).map(DayKey::parse)
+        val dates =
+            listOf(
+                "2026-11-01", // old: delete
+                "2026-11-22", // within window: keep
+                "2026-11-15", // old: delete
+                "2026-11-24", // future: keep
+                "2026-11-10", // old: delete
+            ).map(DayKey::parse)
 
         assertEquals(
             listOf("2026-11-01", "2026-11-15", "2026-11-10").map(DayKey::parse),

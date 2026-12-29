@@ -18,7 +18,9 @@ data class GuardState(
 
 sealed interface GuardEvent {
     /** The device was unlocked. */
-    data class Unlocked(val now: Long) : GuardEvent
+    data class Unlocked(
+        val now: Long,
+    ) : GuardEvent
 
     /**
      * A moment the guard itself scheduled via [GuardEngine.nextWakeAt] has arrived.
@@ -28,7 +30,9 @@ sealed interface GuardEvent {
      * or stale (queued before an extend), so the reducer re-checks the clock instead of trusting
      * the caller.
      */
-    data class DeadlineReached(val now: Long) : GuardEvent
+    data class DeadlineReached(
+        val now: Long,
+    ) : GuardEvent
 
     data class Start(
         val reason: String,
@@ -57,24 +61,36 @@ sealed interface GuardEvent {
     ) : GuardEvent
 
     /** Manual pause/resume leaves [promptOnPauseEnd] false; the quick 1-minute pause sets it. */
-    data class Paused(val until: Long, val promptOnPauseEnd: Boolean = false) : GuardEvent
+    data class Paused(
+        val until: Long,
+        val promptOnPauseEnd: Boolean = false,
+    ) : GuardEvent
 
     /** Resumes the guard after a manual pause. Replaces the old `Paused(until = 0)` sentinel. */
     data object Resume : GuardEvent
 
-    data class ScreenOff(val now: Long) : GuardEvent
+    data class ScreenOff(
+        val now: Long,
+    ) : GuardEvent
 }
 
 sealed interface GuardEffect {
     data object None : GuardEffect
+
     data object ShowReasonTime : GuardEffect
+
     data object ShowExpiry : GuardEffect
+
     data object ShowDone : GuardEffect
+
     /** A lock-in session started or was extended: the shell shows its timer overlay. */
     data object ShowLockInTimer : GuardEffect
 }
 
-data class GuardStep(val state: GuardState, val effect: GuardEffect)
+data class GuardStep(
+    val state: GuardState,
+    val effect: GuardEffect,
+)
 
 /**
  * The whole v0.1 policy, as a pure function of state + event.
@@ -92,7 +108,6 @@ data class GuardStep(val state: GuardState, val effect: GuardEffect)
  * a single timer for that instant and sends [GuardEvent.DeadlineReached].
  */
 object GuardEngine {
-
     /**
      * The next instant the guard needs to look at the clock, or null when nothing is pending.
      *
@@ -100,93 +115,122 @@ object GuardEngine {
      * [Session.endsAt], and a pause ends at [GuardState.pausedUntil]. An overrun session schedules
      * nothing: it was already surfaced when its deadline fired, and every unlock surfaces it again.
      */
-    fun nextWakeAt(state: GuardState, now: Long): Long? {
+    fun nextWakeAt(
+        state: GuardState,
+        now: Long,
+    ): Long? {
         if (state.isPaused(now)) return state.pausedUntil
         val session = state.session ?: return null
         return if (session.isOverrun(now)) null else session.endsAt
     }
 
-    fun reduce(state: GuardState, event: GuardEvent, minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS, maxExtensions: Int = Session.MAX_EXTENSIONS): GuardStep = when (event) {
-        is GuardEvent.Unlocked -> onUnlocked(state, event.now)
-        is GuardEvent.DeadlineReached -> onDeadlineReached(state, event.now)
-        is GuardEvent.Start -> GuardStep(
-            state.copy(
-                session = Session.start(
-                    reason = event.reason,
-                    minutes = event.minutes,
-                    now = event.now,
-                    lockIn = event.lockIn,
-                    leisureRatePercent = event.leisureRatePercent,
-                ),
-                selectedTask = event.task,
-                promptOnPauseEnd = false,
-                completedSession = null,
-            ),
-            if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
-        )
-
-        GuardEvent.EndEarly -> {
-            val session = state.session
-            if (session == null) {
-                GuardStep(state, GuardEffect.None)
-            } else {
-                // The session closed on the user's terms; the how-it-went flow takes over.
-                GuardStep(
-                    state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
-                    GuardEffect.ShowDone,
-                )
+    fun reduce(
+        state: GuardState,
+        event: GuardEvent,
+        minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+        maxExtensions: Int = Session.MAX_EXTENSIONS,
+    ): GuardStep =
+        when (event) {
+            is GuardEvent.Unlocked -> {
+                onUnlocked(state, event.now)
             }
-        }
 
-        GuardEvent.End -> GuardStep(
-            state.copy(
-                session = null,
-                completedSession = null,
-                selectedTask = null,
-                promptOnPauseEnd = false,
-            ),
-            GuardEffect.None,
-        )
+            is GuardEvent.DeadlineReached -> {
+                onDeadlineReached(state, event.now)
+            }
 
-        // An overrun session stays in state: the overlay cannot show over the keyguard, so the
-        // expiry is rebuilt from this session on the next unlock ([onUnlocked]).
-        is GuardEvent.ScreenOff -> GuardStep(state, GuardEffect.None)
-
-        is GuardEvent.Extend -> {
-            val session = state.session
-            if (session != null && session.canExtend(maxExtensions) && Reasons.typed(event.reason, minReasonWords) != null) {
-                val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+            is GuardEvent.Start -> {
                 GuardStep(
                     state.copy(
-                        session = session.extend(event.now, safeMinutes),
+                        session =
+                            Session.start(
+                                reason = event.reason,
+                                minutes = event.minutes,
+                                now = event.now,
+                                lockIn = event.lockIn,
+                                leisureRatePercent = event.leisureRatePercent,
+                            ),
+                        selectedTask = event.task,
+                        promptOnPauseEnd = false,
+                        completedSession = null,
                     ),
-                    // A lock-in session's interface is its timer overlay (dismissed when the
-                    // expiry showed), so extending one brings the timer back to the new end.
-                    if (session.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
+                    if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
                 )
-            } else {
+            }
+
+            GuardEvent.EndEarly -> {
+                val session = state.session
+                if (session == null) {
+                    GuardStep(state, GuardEffect.None)
+                } else {
+                    // The session closed on the user's terms; the how-it-went flow takes over.
+                    GuardStep(
+                        state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
+                        GuardEffect.ShowDone,
+                    )
+                }
+            }
+
+            GuardEvent.End -> {
+                GuardStep(
+                    state.copy(
+                        session = null,
+                        completedSession = null,
+                        selectedTask = null,
+                        promptOnPauseEnd = false,
+                    ),
+                    GuardEffect.None,
+                )
+            }
+
+            // An overrun session stays in state: the overlay cannot show over the keyguard, so the
+            // expiry is rebuilt from this session on the next unlock ([onUnlocked]).
+            is GuardEvent.ScreenOff -> {
                 GuardStep(state, GuardEffect.None)
+            }
+
+            is GuardEvent.Extend -> {
+                val session = state.session
+                if (session != null && session.canExtend(maxExtensions) && Reasons.typed(event.reason, minReasonWords) != null) {
+                    val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+                    GuardStep(
+                        state.copy(
+                            session = session.extend(event.now, safeMinutes),
+                        ),
+                        // A lock-in session's interface is its timer overlay (dismissed when the
+                        // expiry showed), so extending one brings the timer back to the new end.
+                        if (session.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
+                    )
+                } else {
+                    GuardStep(state, GuardEffect.None)
+                }
+            }
+
+            is GuardEvent.Paused -> {
+                GuardStep(
+                    state.copy(
+                        pausedUntil = event.until,
+                        promptOnPauseEnd = event.promptOnPauseEnd,
+                    ),
+                    GuardEffect.None,
+                )
+            }
+
+            GuardEvent.Resume -> {
+                GuardStep(
+                    state.copy(
+                        pausedUntil = 0L,
+                        promptOnPauseEnd = false,
+                    ),
+                    GuardEffect.None,
+                )
             }
         }
 
-        is GuardEvent.Paused -> GuardStep(
-            state.copy(
-                pausedUntil = event.until,
-                promptOnPauseEnd = event.promptOnPauseEnd,
-            ),
-            GuardEffect.None,
-        )
-
-        GuardEvent.Resume -> GuardStep(
-            state.copy(
-                pausedUntil = 0L,
-                promptOnPauseEnd = false,
-            ),
-            GuardEffect.None,
-        )
-    }
-
-    private fun onUnlocked(state: GuardState, now: Long): GuardStep {
+    private fun onUnlocked(
+        state: GuardState,
+        now: Long,
+    ): GuardStep {
         if (state.isPaused(now)) return GuardStep(state, GuardEffect.None)
         if (state.promptOnPauseEnd && state.session == null) {
             return GuardStep(state.copy(promptOnPauseEnd = false), GuardEffect.ShowReasonTime)
@@ -202,7 +246,10 @@ object GuardEngine {
         }
     }
 
-    private fun onDeadlineReached(state: GuardState, now: Long): GuardStep {
+    private fun onDeadlineReached(
+        state: GuardState,
+        now: Long,
+    ): GuardStep {
         if (state.isPaused(now)) return GuardStep(state, GuardEffect.None)
         if (state.promptOnPauseEnd) {
             val cleared = state.copy(promptOnPauseEnd = false)

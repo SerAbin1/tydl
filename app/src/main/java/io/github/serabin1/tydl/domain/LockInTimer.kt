@@ -9,7 +9,10 @@ data class LockInTimer(
     val finished: Boolean,
 ) {
     companion object {
-        fun of(session: Session, now: Long): LockInTimer {
+        fun of(
+            session: Session,
+            now: Long,
+        ): LockInTimer {
             val seconds = session.remainingSeconds(now)
             return LockInTimer(
                 clock = Session.formatClock(seconds),

@@ -62,7 +62,10 @@ internal class FakeDailyNoteVault(
         return files[name]
     }
 
-    override fun writeNote(name: String, content: String): Boolean {
+    override fun writeNote(
+        name: String,
+        content: String,
+    ): Boolean {
         if (name in unwritable) return false
         writes += name
         writtenNotes += name to content

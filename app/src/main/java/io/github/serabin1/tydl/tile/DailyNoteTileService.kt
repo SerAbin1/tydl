@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
  * a missing note should fail visibly rather than be invented by a tile tap.
  */
 class DailyNoteTileService : TileService() {
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val vault by lazy { ObsidianVault(this) }
 
@@ -56,16 +55,18 @@ class DailyNoteTileService : TileService() {
     @Suppress("DEPRECATION")
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openInObsidian(uri: String) {
-        val intent = Intent(Intent.ACTION_VIEW, uri.toUri())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent =
+            Intent(Intent.ACTION_VIEW, uri.toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             // The Intent overload throws on API 34+; the system requires a PendingIntent there.
-            val pending = PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val pending =
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
             startActivityAndCollapse(pending)
         } else {
             startActivityAndCollapse(intent)

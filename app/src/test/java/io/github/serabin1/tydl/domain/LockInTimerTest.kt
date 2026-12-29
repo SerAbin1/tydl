@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LockInTimerTest {
-
     private val t0 = 1_000_000L
     private val minute = 60_000L
 

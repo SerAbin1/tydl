@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DailyStatsTest {
-
     @Test
     fun `fresh stats are empty`() {
         val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
@@ -26,9 +25,11 @@ class DailyStatsTest {
 
     @Test
     fun `withSessionStarted increments sessions and total minutes`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(5)
-            .withSessionStarted(10)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSessionStarted(5)
+                .withSessionStarted(10)
 
         assertEquals(2, stats.allSessions)
         assertEquals(15, stats.focusMinutes)
@@ -37,9 +38,11 @@ class DailyStatsTest {
 
     @Test
     fun `withSessionStarted with a rate also credits leisure points`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(45, leisureRatePercent = 27)
-            .withSessionStarted(10, leisureRatePercent = 50)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSessionStarted(45, leisureRatePercent = 27)
+                .withSessionStarted(10, leisureRatePercent = 50)
 
         assertEquals(2, stats.allSessions)
         assertEquals(55, stats.focusMinutes)
@@ -49,9 +52,11 @@ class DailyStatsTest {
 
     @Test
     fun `withExtensionAdded increments extensions`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withExtensionAdded(5)
-            .withExtensionAdded(10)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withExtensionAdded(5)
+                .withExtensionAdded(10)
 
         assertEquals(2, stats.extensionsCount)
         assertEquals(15, stats.extensionsMinutes)
@@ -59,27 +64,33 @@ class DailyStatsTest {
 
     @Test
     fun `withTaskDone increments tasks done`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withTaskDone()
-            .withTaskDone()
-            .withTaskDone()
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withTaskDone()
+                .withTaskDone()
+                .withTaskDone()
 
         assertEquals(3, stats.checkedTasks)
     }
 
     @Test
     fun `withUnlock increments unlocks`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withUnlock()
-            .withUnlock()
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withUnlock()
+                .withUnlock()
 
         assertEquals(2, stats.unlocks)
     }
 
     @Test
     fun `withSleep sets sleep start and wake time`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSleep(sleepStart = 1_000_000L, wakeTime = 1_000_000L + 8 * Session.MINUTE_MS * 60)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSleep(sleepStart = 1_000_000L, wakeTime = 1_000_000L + 8 * Session.MINUTE_MS * 60)
 
         assertEquals(1_000_000L, stats.sleepStart)
         assertEquals(1_000_000L + 8 * Session.MINUTE_MS * 60, stats.wakeTime)
@@ -87,9 +98,11 @@ class DailyStatsTest {
 
     @Test
     fun `withSleepCleared removes sleep`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSleep(sleepStart = 1_000_000L, wakeTime = 2_000_000L)
-            .withSleepCleared()
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSleep(sleepStart = 1_000_000L, wakeTime = 2_000_000L)
+                .withSleepCleared()
 
         assertNull(stats.sleepStart)
         assertNull(stats.wakeTime)
@@ -99,10 +112,12 @@ class DailyStatsTest {
 
     @Test
     fun `task done at hour increments the hour count`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withTaskDoneAtHour(14)
-            .withTaskDoneAtHour(14)
-            .withTaskDoneAtHour(15)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withTaskDoneAtHour(14)
+                .withTaskDoneAtHour(14)
+                .withTaskDoneAtHour(15)
 
         assertEquals(2, stats.taskDoneCountAtHour(14))
         assertEquals(1, stats.taskDoneCountAtHour(15))
@@ -129,9 +144,11 @@ class DailyStatsTest {
     fun `out-of-range check-off hours are stored as given`() {
         // Current behaviour: the hour is not validated here. The store only
         // ever passes wall-clock hours (0..23), so this is unreachable there.
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withTaskDoneAtHour(24)
-            .withTaskDoneAtHour(-1)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withTaskDoneAtHour(24)
+                .withTaskDoneAtHour(-1)
 
         assertEquals(1, stats.taskDoneCountAtHour(24))
         assertEquals(1, stats.taskDoneCountAtHour(-1))

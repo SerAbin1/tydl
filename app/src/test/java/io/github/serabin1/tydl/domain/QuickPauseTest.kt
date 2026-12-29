@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class QuickPauseTest {
-
     private val t0 = 1_000_000L
 
     @Test
@@ -14,10 +13,12 @@ class QuickPauseTest {
 
     @Test
     fun `the guard wakes when the quick pause ends`() {
-        val paused = GuardEngine.reduce(
-            GuardState(),
-            GuardEvent.Paused(QuickPause.until(t0), promptOnPauseEnd = true),
-        ).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(QuickPause.until(t0), promptOnPauseEnd = true),
+                ).state
 
         assertEquals(QuickPause.until(t0), GuardEngine.nextWakeAt(paused, t0))
     }

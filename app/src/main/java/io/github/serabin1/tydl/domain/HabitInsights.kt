@@ -1,13 +1,25 @@
 package io.github.serabin1.tydl.domain
 
 /** One day's cell in a ranked hour row. [shade] is `count / maxCellCount` across the window. */
-data class HabitCell(val date: DayKey, val count: Int, val shade: Float)
+data class HabitCell(
+    val date: DayKey,
+    val count: Int,
+    val shade: Float,
+)
 
 /** One hour in the ranked habit table, with its per-day cells and window total. */
-data class HabitHourRow(val hour: Int, val label: String, val cells: List<HabitCell>, val total: Int)
+data class HabitHourRow(
+    val hour: Int,
+    val label: String,
+    val cells: List<HabitCell>,
+    val total: Int,
+)
 
 /** The ranked habit table: the window's days oldest-first and only hours with check-offs. */
-data class HabitRanking(val columns: List<DayKey>, val rows: List<HabitHourRow>)
+data class HabitRanking(
+    val columns: List<DayKey>,
+    val rows: List<HabitHourRow>,
+)
 
 /**
  * Habit analysis over a window of [DailyStats] days: how task check-offs are distributed across
@@ -17,7 +29,6 @@ data class HabitRanking(val columns: List<DayKey>, val rows: List<HabitHourRow>)
  * nothing here reads a clock or storage. The window is always oldest-first, ending with today.
  */
 object HabitInsights {
-
     /** Task check-offs per wall-clock hour, aggregated over the window's days. */
     fun taskCheckOffsByHour(days: List<DailyStats>): Map<Int, Int> {
         val totals = HashMap<Int, Int>()
@@ -44,27 +55,28 @@ object HabitInsights {
             }
         }
         val maxCellCount = countsByHour.values.flatMap { it.toList() }.maxOrNull() ?: 0
-        val rows = countsByHour.entries
-            .filter { (_, counts) -> counts.sum() > 0 }
-            .sortedWith(
-                compareByDescending<Map.Entry<Int, IntArray>> { it.value.sum() }
-                    .thenBy { it.key },
-            )
-            .map { (hour, counts) ->
-                HabitHourRow(
-                    hour = hour,
-                    label = hour.toString().padStart(2, '0') + ":00",
-                    cells = days.mapIndexed { index, day ->
-                        val count = counts[index]
-                        HabitCell(
-                            date = day.date,
-                            count = count,
-                            shade = if (maxCellCount == 0) 0f else count.toFloat() / maxCellCount,
-                        )
-                    },
-                    total = counts.sum(),
-                )
-            }
+        val rows =
+            countsByHour.entries
+                .filter { (_, counts) -> counts.sum() > 0 }
+                .sortedWith(
+                    compareByDescending<Map.Entry<Int, IntArray>> { it.value.sum() }
+                        .thenBy { it.key },
+                ).map { (hour, counts) ->
+                    HabitHourRow(
+                        hour = hour,
+                        label = hour.toString().padStart(2, '0') + ":00",
+                        cells =
+                            days.mapIndexed { index, day ->
+                                val count = counts[index]
+                                HabitCell(
+                                    date = day.date,
+                                    count = count,
+                                    shade = if (maxCellCount == 0) 0f else count.toFloat() / maxCellCount,
+                                )
+                            },
+                        total = counts.sum(),
+                    )
+                }
         return HabitRanking(columns = columns, rows = rows)
     }
 }

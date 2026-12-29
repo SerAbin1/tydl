@@ -10,21 +10,26 @@ import io.github.serabin1.tydl.log.TydlLog
 
 /** Enables "I'm done" to lock the screen. The user must activate this in system settings. */
 class LockAdminReceiver : DeviceAdminReceiver() {
-
-    override fun onEnabled(context: Context, intent: Intent) {
+    override fun onEnabled(
+        context: Context,
+        intent: Intent,
+    ) {
         TydlLog.i(LogTag.SERVICE, "device admin enabled")
     }
 
-    override fun onDisabled(context: Context, intent: Intent) {
+    override fun onDisabled(
+        context: Context,
+        intent: Intent,
+    ) {
         TydlLog.i(LogTag.SERVICE, "device admin disabled")
     }
 
     companion object {
-        fun componentName(context: Context): ComponentName =
-            ComponentName(context, LockAdminReceiver::class.java)
+        fun componentName(context: Context): ComponentName = ComponentName(context, LockAdminReceiver::class.java)
 
         fun isActive(context: Context): Boolean =
-            context.getSystemService(DevicePolicyManager::class.java)
+            context
+                .getSystemService(DevicePolicyManager::class.java)
                 .isAdminActive(componentName(context))
 
         fun lockScreen(context: Context): Boolean {

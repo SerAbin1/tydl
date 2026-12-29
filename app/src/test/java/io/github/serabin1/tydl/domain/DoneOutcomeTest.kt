@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DoneOutcomeTest {
-
     @Test
     fun `a successful lock needs no warning`() {
         assertNull(DoneOutcome.warning(lockSucceeded = true))

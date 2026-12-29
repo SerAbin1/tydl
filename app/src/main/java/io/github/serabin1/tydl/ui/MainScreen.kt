@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,28 +35,27 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import kotlin.math.min
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.HabitInsights
-import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.Reasons
+import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
+import kotlinx.coroutines.delay
 import java.util.Date
+import kotlin.math.min
 
 @Composable
 fun MainScreen(
@@ -126,12 +126,13 @@ fun MainScreen(
     val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(32.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -207,10 +208,11 @@ fun MainScreen(
         ) {
             Column(Modifier.padding(20.dp)) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 100.dp)
-                        .verticalScroll(rememberScrollState()),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 100.dp)
+                            .verticalScroll(rememberScrollState()),
                 ) {
                     Text(
                         text = sessionTitle,
@@ -261,7 +263,9 @@ fun MainScreen(
             if (!overlayGranted) {
                 SetupCard(
                     title = "Display over other apps",
-                    body = "Without this, Tydl can only nag you with a notification instead of showing the prompt on top of whatever you opened.",
+                    body =
+                        "Without this, Tydl can only nag you with a notification instead of showing " +
+                            "the prompt on top of whatever you opened.",
                     action = "Allow",
                     onClick = onAllowOverlay,
                 )
@@ -279,7 +283,9 @@ fun MainScreen(
             if (!deviceAdminGranted) {
                 SetupCard(
                     title = "Device admin",
-                    body = "Required for \"I'm done\" to lock your screen. Without it, Tydl can end the session but cannot turn the screen off.",
+                    body =
+                        "Required for \"I'm done\" to lock your screen. Without it, Tydl can end " +
+                            "the session but cannot turn the screen off.",
                     action = "Allow",
                     onClick = onAllowDeviceAdmin,
                 )
@@ -308,59 +314,59 @@ private fun PausePanel(
     onPause: (Int, String) -> Unit,
     onResume: () -> Unit,
 ) {
-        var pauseMinutesText by remember { mutableStateOf("") }
-        var pauseReason by remember { mutableStateOf("") }
-        var pausePanelOpen by remember { mutableStateOf(false) }
-        val pauseMinutes = pauseMinutesText.toIntOrNull()
-        val pauseReasonAccepted = Reasons.typed(pauseReason, minReasonWords)
-        val pauseValid = pauseMinutes != null && pauseMinutes in 1..pauseMaxMinutes && pauseReasonAccepted != null
-        if (isPaused) {
-            OutlinedButton(
-                onClick = onResume,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Resume the guard") }
-        } else if (pausePanelOpen) {
-            OutlinedTextField(
-                value = pauseMinutesText,
-                onValueChange = { pauseMinutesText = it.filter(Char::isDigit).take(3) },
-                label = { Text("Minutes") },
-                placeholder = { Text("Up to $pauseMaxMinutes min") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = pauseReason,
-                onValueChange = { pauseReason = it },
-                label = { Text("Reason (required)") },
-                placeholder = { Text(if (minReasonWords <= 0) "Optional: why you're pausing." else "At least $minReasonWords words...") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = {
-                    val m = pauseMinutes ?: return@OutlinedButton
-                    val r = pauseReasonAccepted ?: return@OutlinedButton
-                    onPause(m, r)
-                    pauseMinutesText = ""
-                    pauseReason = ""
-                    pausePanelOpen = false
-                },
-                enabled = pauseValid,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Pause the guard") }
-        } else {
-            OutlinedButton(
-                onClick = { pausePanelOpen = true },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Pause the guard for $quickPauseMinutes min") }
-        }
+    var pauseMinutesText by remember { mutableStateOf("") }
+    var pauseReason by remember { mutableStateOf("") }
+    var pausePanelOpen by remember { mutableStateOf(false) }
+    val pauseMinutes = pauseMinutesText.toIntOrNull()
+    val pauseReasonAccepted = Reasons.typed(pauseReason, minReasonWords)
+    val pauseValid = pauseMinutes != null && pauseMinutes in 1..pauseMaxMinutes && pauseReasonAccepted != null
+    if (isPaused) {
+        OutlinedButton(
+            onClick = onResume,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Resume the guard") }
+    } else if (pausePanelOpen) {
+        OutlinedTextField(
+            value = pauseMinutesText,
+            onValueChange = { pauseMinutesText = it.filter(Char::isDigit).take(3) },
+            label = { Text("Minutes") },
+            placeholder = { Text("Up to $pauseMaxMinutes min") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = pauseReason,
+            onValueChange = { pauseReason = it },
+            label = { Text("Reason (required)") },
+            placeholder = { Text(if (minReasonWords <= 0) "Optional: why you're pausing." else "At least $minReasonWords words...") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                val m = pauseMinutes ?: return@OutlinedButton
+                val r = pauseReasonAccepted ?: return@OutlinedButton
+                onPause(m, r)
+                pauseMinutesText = ""
+                pauseReason = ""
+                pausePanelOpen = false
+            },
+            enabled = pauseValid,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Pause the guard") }
+    } else {
+        OutlinedButton(
+            onClick = { pausePanelOpen = true },
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Pause the guard for $quickPauseMinutes min") }
+    }
 }

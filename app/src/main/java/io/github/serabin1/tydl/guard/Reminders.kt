@@ -45,11 +45,12 @@ class Reminders(
     fun pruneDailyStats() {
         val settings = settingsLoader()
         if (!settings.dailyStatsEnabled || settings.dailyStatsRetentionDays == null) return
-        val toDelete = StatsRetention.datesToDelete(
-            dates = dailyStatsStore.dates(),
-            today = getTydlDay(at = now(), rolloverHour = settings.rolloverHour),
-            retentionDays = settings.dailyStatsRetentionDays,
-        )
+        val toDelete =
+            StatsRetention.datesToDelete(
+                dates = dailyStatsStore.dates(),
+                today = getTydlDay(at = now(), rolloverHour = settings.rolloverHour),
+                retentionDays = settings.dailyStatsRetentionDays,
+            )
         if (toDelete.isEmpty()) return
         dailyStatsStore.clearDates(toDelete)
         TydlLog.i(

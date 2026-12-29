@@ -15,33 +15,33 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import io.github.serabin1.tydl.data.GuardStore
 import io.github.serabin1.tydl.data.DailyStatsStore
+import io.github.serabin1.tydl.data.GuardStore
+import io.github.serabin1.tydl.data.ObsidianVault
+import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
-import io.github.serabin1.tydl.data.QuoteStore
-import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.domain.DurationFormat
-import io.github.serabin1.tydl.domain.LeisureTime
-import io.github.serabin1.tydl.domain.PickedTask
-import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.domain.GuardState
+import io.github.serabin1.tydl.domain.LeisureTime
+import io.github.serabin1.tydl.domain.PickedTask
+import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.domain.SleepTracker
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
+import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.domain.obsidian.DailyNoteRollover
 import io.github.serabin1.tydl.domain.obsidian.NoteMutations
-import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
-import io.github.serabin1.tydl.domain.obsidian.Task
-import io.github.serabin1.tydl.domain.obsidian.TodayTasks
-import io.github.serabin1.tydl.domain.obsidian.TodayTasksSnapshot
 import io.github.serabin1.tydl.domain.obsidian.RolloverResult
 import io.github.serabin1.tydl.domain.obsidian.RolloverSnapshot
-import io.github.serabin1.tydl.domain.log.LogTag
+import io.github.serabin1.tydl.domain.obsidian.Task
+import io.github.serabin1.tydl.domain.obsidian.TaskDisplay
+import io.github.serabin1.tydl.domain.obsidian.TodayTasks
+import io.github.serabin1.tydl.domain.obsidian.TodayTasksSnapshot
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.ui.DoneScreen
 import io.github.serabin1.tydl.ui.ExpiryScreen
@@ -50,7 +50,6 @@ import io.github.serabin1.tydl.ui.MainActivity
 import io.github.serabin1.tydl.ui.TasksScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -58,6 +57,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
@@ -76,7 +76,6 @@ private const val SESSION_END_ALARM_REQUEST_CODE = 42
  * this class is the imperative shell: broadcasts in, overlays out.
  */
 class GuardService : Service() {
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var store: GuardStore
     private lateinit var dailyStatsStore: DailyStatsStore
@@ -115,45 +114,50 @@ class GuardService : Service() {
     /** Interrupts the deadline loop when something other than the clock changes what to wait for. */
     private val wakeSignal = Channel<Unit>(Channel.CONFLATED)
 
-    private val unlockReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_USER_PRESENT -> {
-                    TydlLog.i(LogTag.UNLOCK, "USER_PRESENT (keyguardLocked=${keyguard.isKeyguardLocked})")
-                    onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
-                    cancelKeyguardPoll("user present")
-                    onUnlock()
-                }
-
-                Intent.ACTION_SCREEN_ON -> {
-                    val locked = keyguard.isKeyguardLocked
-                    TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
-                    onScreenEvent(if (locked) SleepTracker.ScreenState.LOCKED_ON else SleepTracker.ScreenState.UNLOCKED_ON)
-                    if (!locked) {
-                        cancelKeyguardPoll("screen on unlocked")
+    private val unlockReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                when (intent.action) {
+                    Intent.ACTION_USER_PRESENT -> {
+                        TydlLog.i(LogTag.UNLOCK, "USER_PRESENT (keyguardLocked=${keyguard.isKeyguardLocked})")
+                        onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
+                        cancelKeyguardPoll("user present")
                         onUnlock()
-                    } else {
-                        startKeyguardPoll()
                     }
-                    wakeSignal.trySend(Unit)
-                }
 
-                Intent.ACTION_SCREEN_OFF -> {
-                    TydlLog.i(LogTag.UNLOCK, "SCREEN_OFF (keyguardLocked=${keyguard.isKeyguardLocked})")
-                    onScreenEvent(SleepTracker.ScreenState.OFF)
-                    cancelKeyguardPoll("screen off")
-                    handle(GuardEvent.ScreenOff(now()))
-                    wakeSignal.trySend(Unit)
-                }
+                    Intent.ACTION_SCREEN_ON -> {
+                        val locked = keyguard.isKeyguardLocked
+                        TydlLog.i(LogTag.UNLOCK, "SCREEN_ON (keyguardLocked=$locked)")
+                        onScreenEvent(if (locked) SleepTracker.ScreenState.LOCKED_ON else SleepTracker.ScreenState.UNLOCKED_ON)
+                        if (!locked) {
+                            cancelKeyguardPoll("screen on unlocked")
+                            onUnlock()
+                        } else {
+                            startKeyguardPoll()
+                        }
+                        wakeSignal.trySend(Unit)
+                    }
 
-                Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_TIMEZONE_CHANGED -> {
-                    TydlLog.i(LogTag.SERVICE, "${intent.action}: clock changed")
-                    wakeSignal.trySend(Unit)
+                    Intent.ACTION_SCREEN_OFF -> {
+                        TydlLog.i(LogTag.UNLOCK, "SCREEN_OFF (keyguardLocked=${keyguard.isKeyguardLocked})")
+                        onScreenEvent(SleepTracker.ScreenState.OFF)
+                        cancelKeyguardPoll("screen off")
+                        handle(GuardEvent.ScreenOff(now()))
+                        wakeSignal.trySend(Unit)
+                    }
+
+                    Intent.ACTION_TIME_CHANGED,
+                    Intent.ACTION_TIMEZONE_CHANGED,
+                    -> {
+                        TydlLog.i(LogTag.SERVICE, "${intent.action}: clock changed")
+                        wakeSignal.trySend(Unit)
+                    }
                 }
             }
         }
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -226,7 +230,11 @@ class GuardService : Service() {
         return if (canShow) GuardEngine.nextWakeAt(state, now()) else null
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         // A plain start (app open, boot, sticky restart) is also a rollover trigger.
         val command = intent ?: return START_STICKY
         when (command.action) {
@@ -245,15 +253,16 @@ class GuardService : Service() {
                 val todayKey = TydlDay.key(at, settings.rolloverHour)
                 val carried = dailyStatsStore.leisureCarryInto(todayKey)
                 val today = dailyStatsStore.loadToday()
-                val check = checkLeisureStart(
-                    taskText = taskText,
-                    requestedMinutes = requestedMinutes,
-                    settings = settings,
-                    carriedOverMinutes = carried,
-                    earnedMinutes = today.leisureEarnedMinutes,
-                    leisureSessionMinutes = today.leisureSessionMinutes,
-                    leisureExempt = leisureExempt,
-                )
+                val check =
+                    checkLeisureStart(
+                        taskText = taskText,
+                        requestedMinutes = requestedMinutes,
+                        settings = settings,
+                        carriedOverMinutes = carried,
+                        earnedMinutes = today.leisureEarnedMinutes,
+                        leisureSessionMinutes = today.leisureSessionMinutes,
+                        leisureExempt = leisureExempt,
+                    )
                 val remainingMinutes = check.remainingMinutes
                 if (!check.allowed) {
                     TydlLog.i(
@@ -266,8 +275,10 @@ class GuardService : Service() {
                         TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused leisure prompt")
                     }
                 } else {
-                    val sessionReason = NoteMutations.sessionReason(taskText, enteredReason)
-                        .ifBlank { "Break: Unspecified" }
+                    val sessionReason =
+                        NoteMutations
+                            .sessionReason(taskText, enteredReason)
+                            .ifBlank { "Break: Unspecified" }
                     handle(
                         GuardEvent.Start(
                             reason = sessionReason,
@@ -284,25 +295,46 @@ class GuardService : Service() {
                 }
             }
 
-            GuardActions.ACTION_END -> handle(GuardEvent.End)
-            GuardActions.ACTION_EXTEND -> extendSession(
-                reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty(),
-                minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5),
-            )
-            GuardActions.ACTION_PAUSE -> handle(
-                GuardEvent.Paused(
-                    until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
-                    promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false),
-                ),
-            )
-            GuardActions.ACTION_RESUME -> handle(GuardEvent.Resume)
+            GuardActions.ACTION_END -> {
+                handle(GuardEvent.End)
+            }
+
+            GuardActions.ACTION_EXTEND -> {
+                extendSession(
+                    reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty(),
+                    minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5),
+                )
+            }
+
+            GuardActions.ACTION_PAUSE -> {
+                handle(
+                    GuardEvent.Paused(
+                        until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
+                        promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false),
+                    ),
+                )
+            }
+
+            GuardActions.ACTION_RESUME -> {
+                handle(GuardEvent.Resume)
+            }
+
             GuardActions.ACTION_UNLOCK -> {
                 TydlLog.i(LogTag.UNLOCK, "manual unlock requested")
                 onUnlock()
             }
-            GuardActions.ACTION_COMPLETE_TASK -> completeTask()
-            GuardActions.ACTION_APPEND_REFLECTION -> appendReflection(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
-            GuardActions.ACTION_APPEND_SESSION_DONE -> appendSessionDone(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
+
+            GuardActions.ACTION_COMPLETE_TASK -> {
+                completeTask()
+            }
+
+            GuardActions.ACTION_APPEND_REFLECTION -> {
+                appendReflection(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
+            }
+
+            GuardActions.ACTION_APPEND_SESSION_DONE -> {
+                appendSessionDone(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
+            }
         }
         return START_STICKY
     }
@@ -362,12 +394,13 @@ class GuardService : Service() {
         val settings = settingsStore.load()
         if (!settings.dailyStatsEnabled || !settings.sleepTrackingEnabled) return
         val at = now()
-        val step = SleepTracker.reduce(
-            sleepState,
-            SleepTracker.ScreenEvent(at, state),
-            TydlDay.key(at, settings.rolloverHour).value,
-            settings.minSleepGapHours,
-        )
+        val step =
+            SleepTracker.reduce(
+                sleepState,
+                SleepTracker.ScreenEvent(at, state),
+                TydlDay.key(at, settings.rolloverHour).value,
+                settings.minSleepGapHours,
+            )
         sleepState = step.state
         store.saveSleepState(sleepState)
         step.sleep?.let { sleep ->
@@ -383,26 +416,27 @@ class GuardService : Service() {
     /** Polls the keyguard after a locked SCREEN_ON until it unlocks or times out. */
     private fun startKeyguardPoll() {
         cancelKeyguardPoll("restart")
-        keyguardPollJob = scope.launch {
-            TydlLog.i(LogTag.UNLOCK, "keyguard poll started")
-            val deadline = now() + KEYGUARD_POLL_TIMEOUT_MS
-            while (isActive && now() < deadline) {
-                delay(KEYGUARD_POLL_INTERVAL_MS)
-                if (!keyguard.isKeyguardLocked) {
-                    TydlLog.i(LogTag.UNLOCK, "keyguard poll success")
-                    // The keyguard came down while the screen was already lit; no SCREEN_ON or
-                    // USER_PRESENT may follow, so this is the wake event for sleep tracking.
-                    onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
-                    onUnlock()
-                    return@launch
+        keyguardPollJob =
+            scope.launch {
+                TydlLog.i(LogTag.UNLOCK, "keyguard poll started")
+                val deadline = now() + KEYGUARD_POLL_TIMEOUT_MS
+                while (isActive && now() < deadline) {
+                    delay(KEYGUARD_POLL_INTERVAL_MS)
+                    if (!keyguard.isKeyguardLocked) {
+                        TydlLog.i(LogTag.UNLOCK, "keyguard poll success")
+                        // The keyguard came down while the screen was already lit; no SCREEN_ON or
+                        // USER_PRESENT may follow, so this is the wake event for sleep tracking.
+                        onScreenEvent(SleepTracker.ScreenState.UNLOCKED_ON)
+                        onUnlock()
+                        return@launch
+                    }
+                    if (!power.isInteractive) {
+                        TydlLog.i(LogTag.UNLOCK, "keyguard poll stopped: screen off")
+                        return@launch
+                    }
                 }
-                if (!power.isInteractive) {
-                    TydlLog.i(LogTag.UNLOCK, "keyguard poll stopped: screen off")
-                    return@launch
-                }
+                TydlLog.i(LogTag.UNLOCK, "keyguard poll timeout")
             }
-            TydlLog.i(LogTag.UNLOCK, "keyguard poll timeout")
-        }
     }
 
     private fun cancelKeyguardPoll(reason: String) {
@@ -428,12 +462,18 @@ class GuardService : Service() {
         // Schedule / reschedule the exact alarm when a session starts or is extended.
         if (settings.sessionEndSoundEnabled) {
             when (event) {
-                is GuardEvent.Start -> state.session?.let { scheduleSessionEndAlarm(it) }
+                is GuardEvent.Start -> {
+                    state.session?.let { scheduleSessionEndAlarm(it) }
+                }
+
                 is GuardEvent.Extend -> {
                     cancelSessionEndAlarm()
                     state.session?.let { scheduleSessionEndAlarm(it) }
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
         }
         // Cancel the alarm when the session is closed (manually or to done).
@@ -455,18 +495,28 @@ class GuardService : Service() {
             "event=${event.describe()} effect=${step.effect.describe()} state=${stateLabel()}",
         )
         when (step.effect) {
-            GuardEffect.ShowReasonTime -> showReasonTime()
+            GuardEffect.ShowReasonTime -> {
+                showReasonTime()
+            }
+
             GuardEffect.ShowExpiry -> {
                 dismissLockIn()
                 maybePlaySessionEndSound(settings)
                 showExpiry()
             }
+
             GuardEffect.ShowDone -> {
                 dismissLockIn()
                 showDone()
             }
-            GuardEffect.ShowLockInTimer -> showLockInTimer()
-            GuardEffect.None -> Unit
+
+            GuardEffect.ShowLockInTimer -> {
+                showLockInTimer()
+            }
+
+            GuardEffect.None -> {
+                Unit
+            }
         }
         val now = now()
         // The expiry cannot show over the keyguard: clear it on screen-off so the next unlock
@@ -506,7 +556,12 @@ class GuardService : Service() {
      * User confirmed the reason/time form (from the Reason+Time popup in TasksScreen):
      * starts the session for [task] with the given [reason], [minutes], and [lockIn].
      */
-    private fun pickTask(task: Task, reason: String, minutes: Int, lockIn: Boolean) {
+    private fun pickTask(
+        task: Task,
+        reason: String,
+        minutes: Int,
+        lockIn: Boolean,
+    ) {
         overlays.dismissIf { it is OverlayScreen.Tasks }
         GuardActions.startSession(
             this@GuardService,
@@ -544,7 +599,10 @@ class GuardService : Service() {
     }
 
     /** Writes/removes a reminder, then redraws the prompt so bells and alarms resync. */
-    private fun setTaskReminderFromPrompt(task: Task, at: LocalDateTime?) {
+    private fun setTaskReminderFromPrompt(
+        task: Task,
+        at: LocalDateTime?,
+    ) {
         scope.launch(Dispatchers.IO) {
             val saved = noteWriter.setTaskReminder(task.text, at)
             TydlLog.i(LogTag.TASKS, "task reminder ${if (at != null) "set" else "removed"} saved=$saved")
@@ -565,11 +623,12 @@ class GuardService : Service() {
         // reminders are re-set as exact alarms. No file watcher or periodic checks.
         reminderAlarms.sync(snapshot.tasks)
         val settings = settingsStore.load()
-        val actions = PromptActions.build(
-            tasks = snapshot.tasks,
-            leisureEnabled = settings.leisureTimeEnabled,
-            seed = kotlin.random.Random.nextLong(),
-        )
+        val actions =
+            PromptActions.build(
+                tasks = snapshot.tasks,
+                leisureEnabled = settings.leisureTimeEnabled,
+                seed = kotlin.random.Random.nextLong(),
+            )
         val leisureTime = if (settings.leisureTimeEnabled) currentLeisureTime() else 0
         overlays.show(
             OverlayScreen.Tasks(
@@ -577,7 +636,7 @@ class GuardService : Service() {
                 leisureTime = leisureTime,
                 maxMinutes = settings.maxSessionMinutes,
                 minReasonWords = settings.minReasonWords,
-            )
+            ),
         )
     }
 
@@ -598,77 +657,85 @@ class GuardService : Service() {
     private fun OverlayContent(screen: OverlayScreen) {
         val settings = settingsStore.load()
         when (screen) {
-            is OverlayScreen.Tasks -> TasksScreen(
-                actions = screen.actions,
-                leisureTime = screen.leisureTime,
-                maxMinutes = screen.maxMinutes,
-                minReasonWords = screen.minReasonWords,
-                onTask = ::pickTask,
-                onAddTask = ::addTaskFromPrompt,
-                onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
-                onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
-                onLeisure = { minutes, reason ->
-                    overlays.dismissIf { it is OverlayScreen.Tasks }
-                    GuardActions.startSession(
-                        this@GuardService,
-                        reason,
-                        minutes,
-                        taskText = null,
-                        leisureExempt = false,
-                    )
-                },
-                onJustAMinute = ::justAMinute,
-                onTurnOffPhone = { GuardActions.turnOffPhone(this@GuardService) },
-            )
+            is OverlayScreen.Tasks -> {
+                TasksScreen(
+                    actions = screen.actions,
+                    leisureTime = screen.leisureTime,
+                    maxMinutes = screen.maxMinutes,
+                    minReasonWords = screen.minReasonWords,
+                    onTask = ::pickTask,
+                    onAddTask = ::addTaskFromPrompt,
+                    onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
+                    onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
+                    onLeisure = { minutes, reason ->
+                        overlays.dismissIf { it is OverlayScreen.Tasks }
+                        GuardActions.startSession(
+                            this@GuardService,
+                            reason,
+                            minutes,
+                            taskText = null,
+                            leisureExempt = false,
+                        )
+                    },
+                    onJustAMinute = ::justAMinute,
+                    onTurnOffPhone = { GuardActions.turnOffPhone(this@GuardService) },
+                )
+            }
 
-            is OverlayScreen.LockIn -> LockInScreen(
-                session = screen.session,
-                onEndEarly = { handle(GuardEvent.EndEarly) },
-            )
+            is OverlayScreen.LockIn -> {
+                LockInScreen(
+                    session = screen.session,
+                    onEndEarly = { handle(GuardEvent.EndEarly) },
+                )
+            }
 
-            is OverlayScreen.Expiry -> ExpiryScreen(
-                session = screen.session,
-                now = screen.now,
-                task = screen.task,
-                leisureExtensionAvailableMinutes = screen.leisureExtensionAvailableMinutes,
-                notice = screen.notice,
-                onTaskFinished = { completeTask() },
-                onDone = { reflection ->
-                    appendSessionDone(reflection)
-                    GuardActions.endAndLock(this@GuardService)
-                    overlays.dismissIf { it is OverlayScreen.Expiry }
-                },
-                onStartAnother = { reflection ->
-                    appendSessionDone(reflection)
-                    GuardActions.end(this@GuardService)
-                    GuardActions.simulateUnlock(this@GuardService)
-                    overlays.dismissIf { it is OverlayScreen.Expiry }
-                },
-                // No dismiss here: handle(Extend) dismisses expiry only once the session is
-                // no longer overrun, so a refused extension leaves the prompt up instead of
-                // looking like a successful one (see extendSession).
-                onExtend = { reason, minutes ->
-                    GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
-                },
-                maxMinutes = screen.maxMinutes,
-                maxExtensions = screen.maxExtensions,
-                minReasonWords = settings.minReasonWords,
-                doneTextRequired = settings.doneTextRequired,
-            )
+            is OverlayScreen.Expiry -> {
+                ExpiryScreen(
+                    session = screen.session,
+                    now = screen.now,
+                    task = screen.task,
+                    leisureExtensionAvailableMinutes = screen.leisureExtensionAvailableMinutes,
+                    notice = screen.notice,
+                    onTaskFinished = { completeTask() },
+                    onDone = { reflection ->
+                        appendSessionDone(reflection)
+                        GuardActions.endAndLock(this@GuardService)
+                        overlays.dismissIf { it is OverlayScreen.Expiry }
+                    },
+                    onStartAnother = { reflection ->
+                        appendSessionDone(reflection)
+                        GuardActions.end(this@GuardService)
+                        GuardActions.simulateUnlock(this@GuardService)
+                        overlays.dismissIf { it is OverlayScreen.Expiry }
+                    },
+                    // No dismiss here: handle(Extend) dismisses expiry only once the session is
+                    // no longer overrun, so a refused extension leaves the prompt up instead of
+                    // looking like a successful one (see extendSession).
+                    onExtend = { reason, minutes ->
+                        GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
+                    },
+                    maxMinutes = screen.maxMinutes,
+                    maxExtensions = screen.maxExtensions,
+                    minReasonWords = settings.minReasonWords,
+                    doneTextRequired = settings.doneTextRequired,
+                )
+            }
 
-            is OverlayScreen.Done -> DoneScreen(
-                session = screen.session,
-                task = screen.task,
-                onTaskFinished = { completeTask() },
-                onDone = { reflection ->
-                    appendSessionDone(reflection)
-                    GuardActions.end(this@GuardService)
-                    GuardActions.simulateUnlock(this@GuardService)
-                    overlays.dismissIf { it is OverlayScreen.Done }
-                },
-                showStartAnother = false,
-                doneTextRequired = settings.doneTextRequired,
-            )
+            is OverlayScreen.Done -> {
+                DoneScreen(
+                    session = screen.session,
+                    task = screen.task,
+                    onTaskFinished = { completeTask() },
+                    onDone = { reflection ->
+                        appendSessionDone(reflection)
+                        GuardActions.end(this@GuardService)
+                        GuardActions.simulateUnlock(this@GuardService)
+                        overlays.dismissIf { it is OverlayScreen.Done }
+                    },
+                    showStartAnother = false,
+                    doneTextRequired = settings.doneTextRequired,
+                )
+            }
         }
     }
 
@@ -683,8 +750,10 @@ class GuardService : Service() {
     fun appendReflection(reflection: String) = noteWriter.appendReflection(reflection)
 
     /** Appends the session start header `- HH:MM → reason` to today's note. */
-    private fun appendSessionStarted(startedAt: Long, reason: String) =
-        noteWriter.appendSessionStarted(startedAt, reason)
+    private fun appendSessionStarted(
+        startedAt: Long,
+        reason: String,
+    ) = noteWriter.appendSessionStarted(startedAt, reason)
 
     /**
      * Appends the end-of-session reflection. Snapshots the live (or completed) session
@@ -698,7 +767,10 @@ class GuardService : Service() {
      * Extends a live session and, when the engine accepted it, appends the extension's reason to
      * today's REFLECTION slot, naming the starting reason so the bullet stands on its own.
      */
-    private fun extendSession(reason: String, minutes: Int) {
+    private fun extendSession(
+        reason: String,
+        minutes: Int,
+    ) {
         val live = state.session
         val settings = settingsStore.load()
         // Leisure (Break) extensions are gated against the day's remaining leisure time, reserving
@@ -726,7 +798,7 @@ class GuardService : Service() {
                         expiryScreen(
                             live,
                             notice = "Not enough leisure time: ${DurationFormat.minutes(extensionAvailable.toLong())} left.",
-                        )
+                        ),
                     )
                 }
                 return
@@ -744,16 +816,18 @@ class GuardService : Service() {
     /** Schedules an exact alarm to clang at the session's expiry instant, even if the phone is off. */
     private fun scheduleSessionEndAlarm(session: Session) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, SessionEndAlarmReceiver::class.java).apply {
-            action = SessionEndAlarmReceiver.ACTION_SESSION_END_ALARM
-            putExtra(SessionEndAlarmReceiver.EXTRA_ENDS_AT, session.endsAt)
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            this,
-            SESSION_END_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val intent =
+            Intent(this, SessionEndAlarmReceiver::class.java).apply {
+                action = SessionEndAlarmReceiver.ACTION_SESSION_END_ALARM
+                putExtra(SessionEndAlarmReceiver.EXTRA_ENDS_AT, session.endsAt)
+            }
+        val pendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                SESSION_END_ALARM_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         if (!alarmManager.canScheduleExactAlarms()) {
             TydlLog.w(LogTag.SESSION, "exact-alarm permission revoked; session-end alarm NOT scheduled")
             return
@@ -769,15 +843,17 @@ class GuardService : Service() {
     /** Cancels any pending session-end alarm (session closed or extended). */
     private fun cancelSessionEndAlarm() {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(this, SessionEndAlarmReceiver::class.java).apply {
-            action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            this,
-            SESSION_END_ALARM_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val intent =
+            Intent(this, SessionEndAlarmReceiver::class.java).apply {
+                action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+            }
+        val pendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                SESSION_END_ALARM_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )
         pendingIntent?.let {
             alarmManager.cancel(it)
             TydlLog.i(LogTag.SESSION, "session-end alarm cancelled")
@@ -792,42 +868,47 @@ class GuardService : Service() {
         }
     }
 
-    private fun showExpiry() = whenUnlocked("expiry") {
-        val session = state.session ?: return@whenUnlocked
-        // An unlock and a deadline can both ask for the expiry; don't rebuild it while it shows.
-        if (overlays.isShowing { it is OverlayScreen.Expiry }) {
-            TydlLog.i(LogTag.SESSION, "expiry overlay already showing")
-            return@whenUnlocked
+    private fun showExpiry() =
+        whenUnlocked("expiry") {
+            val session = state.session ?: return@whenUnlocked
+            // An unlock and a deadline can both ask for the expiry; don't rebuild it while it shows.
+            if (overlays.isShowing { it is OverlayScreen.Expiry }) {
+                TydlLog.i(LogTag.SESSION, "expiry overlay already showing")
+                return@whenUnlocked
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                TydlLog.i(LogTag.SESSION, "expiry: no overlay permission, using notification")
+                notifyAlert(
+                    title = "Time's up",
+                    text = "\"${session.reason}\" is past its minutes.",
+                    extra = GuardActions.EXTRA_SHOW_EXPIRY,
+                )
+            } else {
+                overlays.show(expiryScreen(session))
+                TydlLog.i(LogTag.SESSION, "expiry overlay shown")
+            }
         }
-        if (!Settings.canDrawOverlays(this)) {
-            TydlLog.i(LogTag.SESSION, "expiry: no overlay permission, using notification")
-            notifyAlert(
-                title = "Time's up",
-                text = "\"${session.reason}\" is past its minutes.",
-                extra = GuardActions.EXTRA_SHOW_EXPIRY,
-            )
-        } else {
-            overlays.show(expiryScreen(session))
-            TydlLog.i(LogTag.SESSION, "expiry overlay shown")
-        }
-    }
 
     /**
      * Snapshots everything the expiry screen shows, including how many leisure minutes a Break
      * session may still extend by (null when ungated: productive session, or leisure/stats off).
      * The snapshot goes stale as elapsed grows; the extend gate re-checks authoritatively.
      */
-    private fun expiryScreen(session: Session, notice: String? = null): OverlayScreen.Expiry {
+    private fun expiryScreen(
+        session: Session,
+        notice: String? = null,
+    ): OverlayScreen.Expiry {
         val settings = settingsStore.load()
-        val leisureAvailable = if (
-            session.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled
-        ) {
-            val elapsedMinutes = session.elapsedMinutes(now())
-            val leisureTime = currentLeisureTime()
-            (leisureTime - elapsedMinutes).coerceAtLeast(0)
-        } else {
-            null
-        }
+        val leisureAvailable =
+            if (
+                session.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled
+            ) {
+                val elapsedMinutes = session.elapsedMinutes(now())
+                val leisureTime = currentLeisureTime()
+                (leisureTime - elapsedMinutes).coerceAtLeast(0)
+            } else {
+                null
+            }
         return OverlayScreen.Expiry(
             session = session,
             now = now(),
@@ -839,31 +920,36 @@ class GuardService : Service() {
         )
     }
 
-    private fun showDone() = whenUnlocked("done") {
-        val session = state.completedSession ?: return@whenUnlocked
-        // Unlocks while a done screen is showing (the done screen cannot be dismissed) must not
-        // rebuild it and wipe what the user typed into the reflection.
-        if (overlays.isShowing { it is OverlayScreen.Done }) {
-            TydlLog.i(LogTag.SESSION, "done overlay already showing")
-            return@whenUnlocked
+    private fun showDone() =
+        whenUnlocked("done") {
+            val session = state.completedSession ?: return@whenUnlocked
+            // Unlocks while a done screen is showing (the done screen cannot be dismissed) must not
+            // rebuild it and wipe what the user typed into the reflection.
+            if (overlays.isShowing { it is OverlayScreen.Done }) {
+                TydlLog.i(LogTag.SESSION, "done overlay already showing")
+                return@whenUnlocked
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                notifyAlert(
+                    title = "Session ended",
+                    text = "Tap to record how it went.",
+                    extra = GuardActions.EXTRA_SHOW_EXPIRY,
+                )
+            } else {
+                overlays.show(OverlayScreen.Done(session = session, task = state.selectedTask?.raw))
+                TydlLog.i(LogTag.SESSION, "done overlay shown")
+            }
         }
-        if (!Settings.canDrawOverlays(this)) {
-            notifyAlert(
-                title = "Session ended",
-                text = "Tap to record how it went.",
-                extra = GuardActions.EXTRA_SHOW_EXPIRY,
-            )
-        } else {
-            overlays.show(OverlayScreen.Done(session = session, task = state.selectedTask?.raw))
-            TydlLog.i(LogTag.SESSION, "done overlay shown")
-        }
-    }
 
     /**
      * On biometric unlock the keyguard flag can lag behind USER_PRESENT, so retry briefly
      * instead of silently dropping the prompt.
      */
-    private fun whenUnlocked(label: String, attempt: Int = 0, block: () -> Unit) {
+    private fun whenUnlocked(
+        label: String,
+        attempt: Int = 0,
+        block: () -> Unit,
+    ) {
         if (!keyguard.isKeyguardLocked) {
             block()
             return
@@ -899,7 +985,11 @@ class GuardService : Service() {
             .notify(GuardNotifications.ID_GUARD, GuardNotifications.guard(this, state))
     }
 
-    private fun notifyAlert(title: String, text: String, extra: String) {
+    private fun notifyAlert(
+        title: String,
+        text: String,
+        extra: String,
+    ) {
         // Lock-in sessions mute notifications: the timer overlay is the interface, so no alert
         // (expiry prompt, nag) interrupts the countdown.
         if (state.session?.lockIn == true) return
@@ -924,20 +1014,22 @@ class GuardService : Service() {
     }
 
     /** Never includes the reason or task text: the log is for decisions, not user prose. */
-    private fun stateLabel(): String = when {
-        state.isPaused(now()) -> "paused"
-        state.session != null -> "active"
-        else -> "none"
-    }
+    private fun stateLabel(): String =
+        when {
+            state.isPaused(now()) -> "paused"
+            state.session != null -> "active"
+            else -> "none"
+        }
 
     private suspend fun ensureRollover(reason: String): RolloverSnapshot {
         val started = System.currentTimeMillis()
-        val snapshot = try {
-            rollover.ensureTodaySnapshot()
-        } catch (e: Exception) {
-            TydlLog.w(LogTag.ROLLOVER, "rollover ($reason) threw", e)
-            RolloverSnapshot(RolloverResult.Failed(e.message ?: "exception"), null, null)
-        }
+        val snapshot =
+            try {
+                rollover.ensureTodaySnapshot()
+            } catch (e: Exception) {
+                TydlLog.w(LogTag.ROLLOVER, "rollover ($reason) threw", e)
+                RolloverSnapshot(RolloverResult.Failed(e.message ?: "exception"), null, null)
+            }
         TydlLog.i(
             LogTag.ROLLOVER,
             "rollover ($reason): ${snapshot.result.describe()} " +

@@ -13,8 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
@@ -31,7 +31,6 @@ internal fun DaysWindowToggle(
     }
 }
 
-
 @Composable
 internal fun RowScope.ToggleSegment(
     label: String,
@@ -40,12 +39,13 @@ internal fun RowScope.ToggleSegment(
 ) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .weight(1f)
-            .height(40.dp)
-            .background(if (selected) Ink else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-            .border(if (selected) BorderStroke(1.dp, Foam) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .weight(1f)
+                .height(40.dp)
+                .background(if (selected) Ink else MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .border(if (selected) BorderStroke(1.dp, Foam) else BorderStroke(1.dp, Edge), RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick),
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) Foam else Mist)
     }

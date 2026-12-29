@@ -1,13 +1,12 @@
 package io.github.serabin1.tydl.domain
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Ignore
 import org.junit.Test
+import java.time.LocalDate
 
 class DayKeyTest {
-
     @Test
     fun `parse and toString round-trip an ISO date`() {
         val key = DayKey.parse("2026-11-25")
@@ -47,7 +46,9 @@ class DayKeyTest {
         }
     }
 
-    @Ignore("BUG confirmed: the shape regex accepts impossible calendar dates (2026-13-40, 2026-02-30); init passes and toLocalDate() later throws, and DailyStatsStore.dates() keeps such keys. Awaiting approval to validate via LocalDate.parse in DayKey.init.")
+    @Ignore(
+        "BUG confirmed: the shape regex accepts impossible calendar dates (2026-13-40, 2026-02-30); init passes and toLocalDate() later throws, and DailyStatsStore.dates() keeps such keys. Awaiting approval to validate via LocalDate.parse in DayKey.init.",
+    )
     @Test
     fun `BUG impossible calendar dates are rejected`() {
         for (bad in listOf("2026-13-40", "2026-02-30", "2026-02-29")) {

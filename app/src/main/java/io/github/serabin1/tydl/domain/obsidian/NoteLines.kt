@@ -15,13 +15,18 @@ internal fun reflectionBounds(lines: List<String>): IntArray? {
 
 /** Rebuilds the reflection region from its raw lines (indentation preserved), dropping the
  * lone `-` placeholder and blank lines, then appending [newBullets]. */
-internal fun withReflectionBullets(content: String, newBullets: List<String>): String {
+internal fun withReflectionBullets(
+    content: String,
+    newBullets: List<String>,
+): String {
     val lines = content.split("\n").toMutableList()
     val bounds = reflectionBounds(lines) ?: return content
     val start = bounds[0]
     val end = bounds[1]
-    val existing = lines.subList(start, end)
-        .filter { it.trim().isNotEmpty() && it.trim() != "-" }
+    val existing =
+        lines
+            .subList(start, end)
+            .filter { it.trim().isNotEmpty() && it.trim() != "-" }
     val updated = existing + newBullets
     return (lines.subList(0, start) + updated + lines.subList(end, lines.size))
         .joinToString("\n")
@@ -38,7 +43,10 @@ internal fun String.toTask(): Task? =
         )
     }
 
-internal fun separatorIndex(lines: List<String>, ordinal: Int): Int {
+internal fun separatorIndex(
+    lines: List<String>,
+    ordinal: Int,
+): Int {
     var seen = 0
     for (index in lines.indices) {
         if (lines[index].trim() == "---") {

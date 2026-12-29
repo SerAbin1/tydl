@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LeisureTimeTest {
-
     @Test
     fun `earnedPoints multiplies productive minutes by the session's rate`() {
         assertEquals(2700, LeisureTime.earnedPoints(100, 27))
@@ -67,9 +66,11 @@ class LeisureTimeTest {
 
     @Test
     fun `leisureTime uses stored daily earned minutes rather than recomputing from focus and rate`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(100, leisureRatePercent = 27)
-            .withLeisureSessionEnded(10)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSessionStarted(100, leisureRatePercent = 27)
+                .withLeisureSessionEnded(10)
 
         assertEquals(2700, stats.leisureEarnedPoints)
         assertEquals(27, stats.leisureEarnedMinutes)
@@ -79,10 +80,12 @@ class LeisureTimeTest {
 
     @Test
     fun `different session rates accumulate as points before the daily floor`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(3, leisureRatePercent = 27) // 81 points
-            .withSessionStarted(7, leisureRatePercent = 27) // 189 points => 2m total
-            .withSessionStarted(4, leisureRatePercent = 50) // 200 points => 4m total
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSessionStarted(3, leisureRatePercent = 27) // 81 points
+                .withSessionStarted(7, leisureRatePercent = 27) // 189 points => 2m total
+                .withSessionStarted(4, leisureRatePercent = 50) // 200 points => 4m total
 
         assertEquals(470, stats.leisureEarnedPoints)
         assertEquals(4, stats.leisureEarnedMinutes)
@@ -90,9 +93,11 @@ class LeisureTimeTest {
 
     @Test
     fun `leisureTime signed goes negative in debt`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withSessionStarted(69, leisureRatePercent = 27)
-            .withLeisureSessionEnded(66)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withSessionStarted(69, leisureRatePercent = 27)
+                .withLeisureSessionEnded(66)
 
         assertEquals(18, stats.leisureEarnedMinutes)
         assertEquals(66, stats.leisureSessionMinutes)
@@ -158,9 +163,11 @@ class LeisureTimeTest {
 
     @Test
     fun `withLeisureSessionEnded increments sessions and leisure minutes only`() {
-        val stats = DailyStats.forDate(DayKey.parse("2026-11-25"))
-            .withLeisureSessionEnded(5)
-            .withLeisureSessionEnded(10)
+        val stats =
+            DailyStats
+                .forDate(DayKey.parse("2026-11-25"))
+                .withLeisureSessionEnded(5)
+                .withLeisureSessionEnded(10)
 
         assertEquals(2, stats.allSessions)
         assertEquals(15, stats.leisureSessionMinutes)

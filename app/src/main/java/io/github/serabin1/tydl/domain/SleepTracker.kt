@@ -21,7 +21,6 @@ import java.time.ZoneId
  * it appears as "last night" on that day's screens.
  */
 object SleepTracker {
-
     /** Default minimum screen-off gap to count as sleep: 3 hours. */
     const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
 
@@ -33,10 +32,16 @@ object SleepTracker {
     }
 
     /** One observed screen state change. */
-    data class ScreenEvent(val at: Long, val state: ScreenState)
+    data class ScreenEvent(
+        val at: Long,
+        val state: ScreenState,
+    )
 
     /** The detected sleep period, if any. */
-    data class SleepPeriod(val sleepStart: Long, val wakeTime: Long)
+    data class SleepPeriod(
+        val sleepStart: Long,
+        val wakeTime: Long,
+    )
 
     /**
      * Streaming sleep-tracking state: the variables the guard holds between screen events.
@@ -49,7 +54,10 @@ object SleepTracker {
     )
 
     /** Outcome of one [reduce]: the next [State] and the sleep this event completed, if any. */
-    data class Step(val state: State, val sleep: SleepPeriod? = null)
+    data class Step(
+        val state: State,
+        val sleep: SleepPeriod? = null,
+    )
 
     /**
      * One screen/keyguard event against [state]. [wakeDay] is the caller's Tydl day for the
@@ -60,26 +68,40 @@ object SleepTracker {
      * screen-off opens the candidate gap even without a prior unlock event, because a recreated
      * service may start while the screen is already unlocked.
      */
-    fun reduce(state: State, event: ScreenEvent, wakeDay: String, minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS): Step = when (event.state) {
-        ScreenState.OFF -> Step(
-            state.copy(screenOffAt = state.screenOffAt ?: event.at),
-        )
-        ScreenState.LOCKED_ON -> Step(state) // Alarm glow; ignore.
-        ScreenState.UNLOCKED_ON -> {
-            val off = state.screenOffAt
-            val cleared = state.copy(screenOffAt = null)
-            val sleep = if (off != null && wakeDay != state.lastSleepWakeDay) {
-                computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event), minSleepGapHours)
-            } else {
-                null
+    fun reduce(
+        state: State,
+        event: ScreenEvent,
+        wakeDay: String,
+        minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS,
+    ): Step =
+        when (event.state) {
+            ScreenState.OFF -> {
+                Step(
+                    state.copy(screenOffAt = state.screenOffAt ?: event.at),
+                )
             }
-            if (sleep != null) {
-                Step(cleared.copy(lastSleepWakeDay = wakeDay), sleep)
-            } else {
-                Step(cleared)
+
+            ScreenState.LOCKED_ON -> {
+                Step(state)
+            }
+
+            // Alarm glow; ignore.
+            ScreenState.UNLOCKED_ON -> {
+                val off = state.screenOffAt
+                val cleared = state.copy(screenOffAt = null)
+                val sleep =
+                    if (off != null && wakeDay != state.lastSleepWakeDay) {
+                        computeSleep(listOf(ScreenEvent(off, ScreenState.OFF), event), minSleepGapHours)
+                    } else {
+                        null
+                    }
+                if (sleep != null) {
+                    Step(cleared.copy(lastSleepWakeDay = wakeDay), sleep)
+                } else {
+                    Step(cleared)
+                }
             }
         }
-    }
 
     /**
      * Finds the longest qualifying screen-off gap among [events].
@@ -88,7 +110,10 @@ object SleepTracker {
      * further screen-offs leave it open; the first unlocked screen-on or USER_PRESENT closes it.
      * Gaps shorter than [minSleepGapHours], or starting outside 20:00–08:00, are discarded.
      */
-    fun computeSleep(events: List<ScreenEvent>, minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS): SleepPeriod? {
+    fun computeSleep(
+        events: List<ScreenEvent>,
+        minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS,
+    ): SleepPeriod? {
         val zone = ZoneId.systemDefault()
         val minSleepGapMs = minSleepGapHours.toLong() * 60 * 60 * 1000
         val gaps = mutableListOf<SleepPeriod>()
@@ -96,8 +121,15 @@ object SleepTracker {
 
         for (event in events.sortedBy { it.at }) {
             when (event.state) {
-                ScreenState.OFF -> if (offAt == null) offAt = event.at
-                ScreenState.LOCKED_ON -> Unit // Alarm glow; the user has not woken up.
+                ScreenState.OFF -> {
+                    if (offAt == null) offAt = event.at
+                }
+
+                ScreenState.LOCKED_ON -> {
+                    Unit
+                }
+
+                // Alarm glow; the user has not woken up.
                 ScreenState.UNLOCKED_ON -> {
                     offAt?.let { start ->
                         val gapMs = event.at - start

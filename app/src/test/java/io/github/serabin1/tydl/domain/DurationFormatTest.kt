@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DurationFormatTest {
-
     @Test
     fun `sub-hour durations stay in minutes`() {
         assertEquals("0m", DurationFormat.minutes(0))

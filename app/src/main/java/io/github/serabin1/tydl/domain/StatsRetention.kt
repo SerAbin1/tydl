@@ -11,7 +11,6 @@ import java.time.LocalDate
  * The caller supplies the stored date keys and "today", so the rule is testable without a clock.
  */
 object StatsRetention {
-
     /** The stored date keys that should be removed, in input order. */
     fun datesToDelete(
         dates: List<DayKey>,

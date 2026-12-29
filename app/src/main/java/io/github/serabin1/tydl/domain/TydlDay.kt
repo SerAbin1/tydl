@@ -15,25 +15,36 @@ import java.time.format.DateTimeFormatter
  * makes the hour rule testable without an Android device.
  */
 object TydlDay {
-
     /** The Tydl date containing a wall-clock time in the device's zone. */
-    fun of(at: LocalDateTime, rolloverHour: Int): LocalDate {
+    fun of(
+        at: LocalDateTime,
+        rolloverHour: Int,
+    ): LocalDate {
         val hour = rolloverHour.coerceIn(0, 23)
         val date = at.toLocalDate()
         return if (at.hour < hour) date.minusDays(1) else date
     }
 
     /** The Tydl date containing an instant, resolved in [zone] before applying the hour rule. */
-    fun of(at: Long, rolloverHour: Int, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
-        of(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime(), rolloverHour)
+    fun of(
+        at: Long,
+        rolloverHour: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): LocalDate = of(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime(), rolloverHour)
 
     /** ISO `yyyy-MM-dd` key for the Tydl day containing [at], suitable for a store key. */
-    fun key(at: Long, rolloverHour: Int, zone: ZoneId = ZoneId.systemDefault()): DayKey =
-        DayKey.of(of(at, rolloverHour, zone))
+    fun key(
+        at: Long,
+        rolloverHour: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): DayKey = DayKey.of(of(at, rolloverHour, zone))
 
     /** ISO key for the Tydl day immediately before the one containing [at]. */
-    fun previousKey(at: Long, rolloverHour: Int, zone: ZoneId = ZoneId.systemDefault()): DayKey =
-        DayKey.of(of(at, rolloverHour, zone).minusDays(1))
+    fun previousKey(
+        at: Long,
+        rolloverHour: Int,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): DayKey = DayKey.of(of(at, rolloverHour, zone).minusDays(1))
 }
 
 /**
