@@ -1,12 +1,5 @@
 # Tydl
 
-## Development
-
-Run `make hooks` once to install the repo's git hooks:
-
-- pre-commit runs `ktlintCheck`, `detekt`, `lintDebug`. Tests are intentionally not run here so a failing TDD test can be committed before its fix.
-- pre-push runs the full `make verify` gate: `ktlintCheck`, `detekt`, `lintDebug`, `testDebugUnitTest`.
-
 Tydl (pronounced tidal) lets you be intentional about your phone usage and helps accomplish your tasks and record your day in your own words.
 
 It works by simply asking you for a Reason & Time when you open your app.
@@ -36,3 +29,7 @@ It's simple and doesn't make you do stuff, but rather works by reminding of your
 2. Open the file to install it. If your device asks for it, allow installation from unknown sources.
 
 The F-Droid repository and the GitHub releases use the same signing key. You can switch between them without uninstalling the app.
+
+## Contributing
+
+Want to contribute or build the project yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).
