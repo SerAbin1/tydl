@@ -25,5 +25,8 @@ jobs:
           # instead of the proprietary gradle-actions-caching component.
           cache-provider: basic
 
+      - name: Static analysis
+        run: ./gradlew :app:ktlintCheck :app:detekt :app:lintDebug
+
       - name: Test
         run: ./gradlew :app:testDebugUnitTest

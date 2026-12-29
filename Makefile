@@ -2,7 +2,7 @@ APP_ID := io.github.serabin1.tydl
 GRADLE := ./gradlew
 ADB := $(shell command -v adb 2>/dev/null || echo $(HOME)/Android/Sdk/platform-tools/adb)
 
-.PHONY: help test build install run release logs clean
+.PHONY: help test build install run release logs hooks clean
 
 help:
 	@echo "make test     run the JVM unit tests (no phone needed)"
@@ -11,6 +11,7 @@ help:
 	@echo "make run      install and launch Tydl"
 	@echo "make logs     follow only Tydl's log output"
 	@echo "make release  build the release APK (debug-signed locally; CI uses the release key)"
+	@echo "make hooks    install the repo's git hooks (lint pre-commit)"
 	@echo "make clean    delete build outputs"
 
 test:
@@ -32,6 +33,9 @@ logs:
 release:
 	$(GRADLE) :app:assembleRelease
 	@echo "APK: app/build/outputs/apk/release/app-release.apk (debug-signed locally)"
+
+hooks:
+	git config core.hooksPath .githooks
 
 clean:
 	$(GRADLE) clean

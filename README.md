@@ -1,5 +1,9 @@
 # Tydl
 
+## Development
+
+Run `make hooks` once to install the git pre-commit hook (`ktlintCheck`, `detekt`, `lintDebug`). Tests are run separately with `make test` so a failing TDD test can be committed before its fix.
+
 Tydl (pronounced tidal) lets you be intentional about your phone usage and helps accomplish your tasks and record your day in your own words.
 
 It works by simply asking you for a Reason & Time when you open your app.
