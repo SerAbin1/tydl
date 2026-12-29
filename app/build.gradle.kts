@@ -81,6 +81,12 @@ android {
 // Test logging configuration
 tasks.withType<Test>().configureEach {
     outputs.upToDateWhen { false }
+    systemProperty(
+        "tydl.mainSourceDir",
+        layout.projectDirectory
+            .dir("src/main/java")
+            .asFile.absolutePath,
+    )
     val failedTests = mutableListOf<Pair<String, Throwable?>>()
     addTestListener(
         object : org.gradle.api.tasks.testing.TestListener {
