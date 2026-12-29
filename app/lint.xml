@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Version-update checks are release-process noise, not CI failures. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <!-- Adaptive icon XML and legacy mipmaps intentionally coexist. -->
+    <issue id="IconXmlAndPng" severity="ignore" />
+    <!-- lifecycle-runtime 2.6.1 ships a lint jar built against old Kotlin APIs;
+         lint skips it, so its warning is not actionable here. -->
+    <issue id="ObsoleteLintCustomCheck" severity="ignore" />
+</lint>
