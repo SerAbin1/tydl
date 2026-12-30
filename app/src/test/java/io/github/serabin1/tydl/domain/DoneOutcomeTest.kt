@@ -19,8 +19,21 @@ class DoneOutcomeTest {
     }
 
     @Test
-    fun `blank done note is rejected`() {
-        assertNull(DoneOutcome.reflection("   "))
-        assertEquals("went well", DoneOutcome.reflection("  went well  "))
+    fun `reflection below the configured minimum is rejected`() {
+        assertNull(DoneOutcome.reflection("   ", minWords = 4))
+        assertNull(DoneOutcome.reflection("went well", minWords = 4))
+    }
+
+    @Test
+    fun `reflection meeting the configured minimum is trimmed and normalised`() {
+        assertEquals(
+            "went really very well",
+            DoneOutcome.reflection("  went   really very well  ", minWords = 4),
+        )
+    }
+
+    @Test
+    fun `zero reflection minimum accepts an empty reflection`() {
+        assertEquals("", DoneOutcome.reflection("   ", minWords = 0))
     }
 }

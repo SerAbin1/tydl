@@ -54,6 +54,54 @@ class TydlSettingsStoreTest {
     }
 
     @Test
+    fun `each reason minimum round-trips independently`() {
+        val ctx = FakeContext()
+        val store = TydlSettingsStore(ctx)
+        val settings =
+            TydlSettings(
+                leisureReasonMinWords = 1,
+                pauseReasonMinWords = 2,
+                extensionReasonMinWords = 3,
+                reflectionMinWords = 4,
+            )
+
+        store.save(settings)
+        val loaded = store.load()
+
+        assertEquals(1, loaded.leisureReasonMinWords)
+        assertEquals(2, loaded.pauseReasonMinWords)
+        assertEquals(3, loaded.extensionReasonMinWords)
+        assertEquals(4, loaded.reflectionMinWords)
+    }
+
+    @Test
+    fun `new reason settings default to four words and one-word reflection`() {
+        val loaded = TydlSettingsStore(FakeContext()).load()
+
+        assertEquals(4, loaded.leisureReasonMinWords)
+        assertEquals(4, loaded.pauseReasonMinWords)
+        assertEquals(4, loaded.extensionReasonMinWords)
+        assertEquals(1, loaded.reflectionMinWords)
+    }
+
+    @Test
+    fun `old shared reason and reflection keys are ignored`() {
+        val ctx = FakeContext()
+        prefs(ctx)
+            .edit()
+            .putInt("min_reason_words", 0)
+            .putBoolean("done_text_required", false)
+            .apply()
+
+        val loaded = TydlSettingsStore(ctx).load()
+
+        assertEquals(4, loaded.leisureReasonMinWords)
+        assertEquals(4, loaded.pauseReasonMinWords)
+        assertEquals(4, loaded.extensionReasonMinWords)
+        assertEquals(1, loaded.reflectionMinWords)
+    }
+
+    @Test
     fun `retention off round-trips as null`() {
         val ctx = FakeContext()
         val store = TydlSettingsStore(ctx)

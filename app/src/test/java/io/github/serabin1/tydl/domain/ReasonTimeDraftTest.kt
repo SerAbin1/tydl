@@ -8,13 +8,7 @@ import org.junit.Test
 
 class ReasonTimeDraftTest {
     @Test
-    fun `minReasonWords zero lets both task and leisure start with no reason`() {
-        val task =
-            ReasonTimeDraft(
-                reasonText = "",
-                minutesText = "5",
-                minReasonWords = 0,
-            )
+    fun `leisure reason minimum zero lets leisure start with no reason`() {
         val leisure =
             ReasonTimeDraft(
                 reasonText = "",
@@ -23,46 +17,44 @@ class ReasonTimeDraftTest {
                 leisureRemainingMinutes = 10,
             )
 
-        assertEquals("", task.reason)
         assertEquals("", leisure.reason)
-        assertTrue(task.canStart)
         assertTrue(leisure.canStart)
     }
 
     @Test
-    fun `minReasonWords four rejects a short reason for both task and leisure`() {
-        val task =
-            ReasonTimeDraft(
-                reasonText = "call mom",
-                minutesText = "5",
-                minReasonWords = 4,
-            )
-        val leisure =
-            ReasonTimeDraft(
-                reasonText = "call mom",
-                minutesText = "5",
-                minReasonWords = 4,
-                leisureRemainingMinutes = 10,
-            )
+    fun `a typed reason shorter than the configured minimum is rejected`() {
+        val draft = ReasonTimeDraft(reasonText = "call mom", minutesText = "5", minReasonWords = 4)
 
-        assertNull(task.reason)
-        assertNull(leisure.reason)
-        assertFalse(task.canStart)
-        assertFalse(leisure.canStart)
+        assertNull(draft.reason)
+        assertFalse(draft.canStart)
     }
 
     @Test
-    fun `a pre-filled task reason stays accepted while minReasonWords is four`() {
+    fun `a locked task reason accepts a one-word task while minReasonWords is four`() {
         val task =
             ReasonTimeDraft(
                 reasonText = "Email",
                 minutesText = "5",
-                preFilledReason = true,
+                reasonLocked = true,
                 minReasonWords = 4,
             )
 
         assertEquals("Email", task.reason)
         assertTrue(task.canStart)
+    }
+
+    @Test
+    fun `a locked task reason is required even when minReasonWords is zero`() {
+        val task =
+            ReasonTimeDraft(
+                reasonText = "   ",
+                minutesText = "5",
+                reasonLocked = true,
+                minReasonWords = 0,
+            )
+
+        assertNull(task.reason)
+        assertFalse(task.canStart)
     }
 
     @Test
@@ -109,7 +101,7 @@ class ReasonTimeDraftTest {
             ReasonTimeDraft(
                 reasonText = "Email",
                 minutesText = "30",
-                preFilledReason = true,
+                reasonLocked = true,
             )
 
         assertEquals(30, task.minutes)

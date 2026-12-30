@@ -150,6 +150,32 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `extension minimum zero accepts an empty reason`() {
+        val expired = deadline(started(), t0 + 5 * minute).state
+
+        val step =
+            GuardEngine.reduce(
+                expired,
+                GuardEvent.Extend(t0 + 5 * minute, minutes = 5, reason = ""),
+                extensionReasonMinWords = 0,
+            )
+
+        assertEquals(1, step.state.session!!.extensionsUsed)
+    }
+
+    @Test
+    fun `extension accepts a reason at its configured minimum`() {
+        val expired = deadline(started(), t0 + 5 * minute).state
+        val extend = GuardEvent.Extend(t0 + 5 * minute, minutes = 5, reason = "ok")
+
+        val rejected = GuardEngine.reduce(expired, extend, extensionReasonMinWords = 4)
+        val accepted = GuardEngine.reduce(expired, extend, extensionReasonMinWords = 1)
+
+        assertEquals(expired, rejected.state)
+        assertEquals(1, accepted.state.session!!.extensionsUsed)
+    }
+
+    @Test
     fun `extending with a four-word reason is accepted`() {
         val expired = deadline(started(), t0 + 5 * minute).state
 
