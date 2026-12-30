@@ -1,5 +1,7 @@
 package io.github.serabin1.tydl.data
 
+import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.Streak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +24,16 @@ class TydlSettingsStoreTest {
     }
 
     @Test
+    fun `streak settings default to threshold one, reminder off at 21 and no baseline`() {
+        val loaded = TydlSettingsStore(FakeContext()).load()
+
+        assertEquals(1, loaded.streakThreshold)
+        assertFalse(loaded.streakReminderEnabled)
+        assertEquals(21, loaded.streakReminderHour)
+        assertNull(loaded.streakBaseline)
+    }
+
+    @Test
     fun `every field round-trips through save and load`() {
         val ctx = FakeContext()
         val store = TydlSettingsStore(ctx)
@@ -40,6 +52,10 @@ class TydlSettingsStoreTest {
                 dailyStatsRetentionDays = 14,
                 endOfDaySummaryEnabled = false,
                 streakEnabled = false,
+                streakThreshold = 7,
+                streakReminderEnabled = true,
+                streakReminderHour = 20,
+                streakBaseline = Streak.Baseline(through = DayKey.parse("2026-11-22"), count = 4),
                 habitGraphEnabled = false,
                 quotesEnabled = false,
                 leisureTimeEnabled = false,
