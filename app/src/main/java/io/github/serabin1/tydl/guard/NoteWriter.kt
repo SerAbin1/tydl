@@ -58,6 +58,30 @@ class NoteWriter(
         }
     }
 
+    /** Appends the manual pause's top-level line to today's note, exactly as before. */
+    fun appendPauseTopLevel(
+        minutes: Int,
+        reason: String,
+    ) {
+        val line = Reflections.pause(minutes, reason, settingsLoader().pauseMaxMinutes)
+        appendReflection(line)
+    }
+
+    /** Nests the pause's actual duration under the session that was active when it happened. */
+    fun appendPauseNested(
+        session: Session,
+        pausedMinutes: Int,
+        reason: String,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            val maxMinutes = settingsLoader().pauseMaxMinutes
+            val header = Reflections.session(session.startedAt, session.reason)
+            val bullet = Reflections.pauseNested(pausedMinutes, reason, maxMinutes)
+            val done = lock.withLock { vault.appendPause(header, bullet) }
+            TydlLog.i(LogTag.REFLECTION, "session pause saved=$done")
+        }
+    }
+
     /** Appends the session start header `- HH:MM → reason` to today's note. */
     fun appendSessionStarted(
         startedAt: Long,

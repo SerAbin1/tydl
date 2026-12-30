@@ -13,6 +13,7 @@ import java.time.ZoneId
  * - `- HH:MM to HH:MM → reason` session header rewritten at done
  * - `\t- note`                how-it-went reflection, nested under its session
  * - `Pause (N min): reason`   manual pause (top-level, untouched)
+ * - `\t- Pause (N min): reason` manual pause nested under its active session
  */
 object Reflections {
     const val DEFAULT_PAUSE_MAX_MINUTES = 180
@@ -74,4 +75,11 @@ object Reflections {
         reason: String,
         pauseMaxMinutes: Int = 180,
     ): String = "Pause (${minutes.coerceIn(1, pauseMaxMinutes)} min): ${reason.trim()}"
+
+    /** Records a manual pause nested under the session that was active when it happened. */
+    fun pauseNested(
+        minutes: Int,
+        reason: String,
+        pauseMaxMinutes: Int = 180,
+    ): String = "\t- ${pause(minutes, reason, pauseMaxMinutes)}"
 }

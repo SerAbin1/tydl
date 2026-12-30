@@ -522,4 +522,31 @@ class ObsidianReconstructionTest {
         assertEquals(30, stats.focusMinutes)
         assertEquals(30 * 27, stats.leisureEarnedPoints)
     }
+
+    @Test
+    fun `nested pauses are subtracted from active session minutes and earned points`() {
+        val content =
+            """
+            
+            - [x] Study Rust
+
+            ---
+
+            -
+
+            ---
+
+            - 10:00 to 11:30 → Study Rust
+            	- Pause (30 min): lunch
+            	- Well enough
+            	- tydl-leisure-rate: 37%
+            """.trimIndent()
+
+        val stats = ObsidianReconstruction.reconstructDayStats(content)
+
+        assertEquals(60, stats.focusMinutes)
+        assertEquals(60 * 37, stats.leisureEarnedPoints)
+        // Hour attribution still follows the wall-clock span, including both 10 and 11.
+        assertEquals(mapOf(10 to 1, 11 to 1), stats.taskCheckOffsBySessionHour)
+    }
 }

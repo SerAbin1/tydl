@@ -17,7 +17,7 @@ class QuickPauseTest {
             GuardEngine
                 .reduce(
                     GuardState(),
-                    GuardEvent.Paused(QuickPause.until(t0), promptOnPauseEnd = true),
+                    GuardEvent.Paused(now = t0, until = QuickPause.until(t0), promptOnPauseEnd = true),
                 ).state
 
         assertEquals(QuickPause.until(t0), GuardEngine.nextWakeAt(paused, t0))

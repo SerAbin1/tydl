@@ -216,6 +216,18 @@ class ObsidianVault(
         return writeToday(ReflectionNotes.withExtension(content, header, bullet))
     }
 
+    /** Nests a pause bullet under its session header in today's REFLECTION slot. */
+    fun appendPause(
+        header: String,
+        bullet: String,
+    ): Boolean {
+        if (!isConfigured()) return false
+        val content = readToday() ?: return false
+        val updated = ReflectionNotes.withPause(content, header, bullet)
+        if (updated == content) return false
+        return writeToday(updated)
+    }
+
     /** Rewrites a session's start header to its start→end total and nests the done text beneath it. */
     fun appendSessionDone(
         startedHeader: String,

@@ -191,12 +191,14 @@ object GuardActions {
     fun pause(
         context: Context,
         minutes: Int,
+        reason: String = "",
     ) = send(
         context,
-        base(context).setAction(ACTION_PAUSE).putExtra(
-            EXTRA_UNTIL,
-            System.currentTimeMillis() + minutes * 60_000L,
-        ),
+        base(context)
+            .setAction(ACTION_PAUSE)
+            .putExtra(EXTRA_UNTIL, System.currentTimeMillis() + minutes * 60_000L)
+            .putExtra(EXTRA_MINUTES, minutes)
+            .putExtra(EXTRA_REASON, reason),
     )
 
     fun resume(context: Context) =

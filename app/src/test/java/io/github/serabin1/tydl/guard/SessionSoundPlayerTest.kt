@@ -49,7 +49,7 @@ class SessionSoundPlayerTest {
         assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.ScreenOff(now = 0L)))
         assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.End))
         assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.EndEarly))
-        assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.Resume))
-        assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.Paused(until = 60_000L)))
+        assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.Resume(0)))
+        assertFalse(SessionSoundPlayer.startsNewExpiryEpisode(GuardEvent.Paused(now = 0, until = 60_000L)))
     }
 }

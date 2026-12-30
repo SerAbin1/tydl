@@ -168,4 +168,18 @@ class SessionTest {
         assertTrue(session.canExtend(maxExtensions = 2))
         assertFalse(session.canExtend(maxExtensions = 1))
     }
+
+    @Test
+    fun `pausing freezes remaining and elapsed time until resumed`() {
+        val paused = Session.start(reason = "Email", minutes = 30, now = t0).paused(t0 + 5 * minute)
+
+        assertEquals(25, paused.remainingMinutes(t0 + 50 * minute))
+        assertEquals(5, paused.elapsedMinutes(t0 + 50 * minute))
+
+        val resumed = paused.resumed(t0 + 15 * minute)
+        assertEquals(t0 + 40 * minute, resumed.endsAt)
+        assertEquals(10 * minute, resumed.pausedMs)
+        assertEquals(25, resumed.remainingMinutes(t0 + 15 * minute))
+        assertEquals(5, resumed.elapsedMinutes(t0 + 15 * minute))
+    }
 }

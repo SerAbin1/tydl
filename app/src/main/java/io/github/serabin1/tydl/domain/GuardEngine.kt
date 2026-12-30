@@ -12,6 +12,8 @@ data class GuardState(
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
+    /** User's reason for the current manual pause, kept until the pause ends for its nested bullet. */
+    val pauseReason: String = "",
 ) {
     fun isPaused(now: Long): Boolean = now < pausedUntil
 }
@@ -62,12 +64,16 @@ sealed interface GuardEvent {
 
     /** Manual pause/resume leaves [promptOnPauseEnd] false; the quick 1-minute pause sets it. */
     data class Paused(
+        val now: Long,
         val until: Long,
         val promptOnPauseEnd: Boolean = false,
+        val reason: String = "",
     ) : GuardEvent
 
     /** Resumes the guard after a manual pause. Replaces the old `Paused(until = 0)` sentinel. */
-    data object Resume : GuardEvent
+    data class Resume(
+        val now: Long,
+    ) : GuardEvent
 
     data class ScreenOff(
         val now: Long,
@@ -87,9 +93,25 @@ sealed interface GuardEffect {
     data object ShowLockInTimer : GuardEffect
 }
 
+/**
+ * A pause that ended on a live session, reported so the shell can write its nested reflection
+ * bullet using the actual frozen duration.
+ */
+data class PauseEnded(
+    val session: Session,
+    val pauseStartedAt: Long,
+    val pauseEndedAt: Long,
+    val reason: String,
+    val recordReflection: Boolean,
+) {
+    val pausedMs: Long get() = (pauseEndedAt - pauseStartedAt).coerceAtLeast(0L)
+    val pausedMinutes: Int get() = (pausedMs / Session.MINUTE_MS).toInt()
+}
+
 data class GuardStep(
     val state: GuardState,
     val effect: GuardEffect,
+    val pauseEnded: PauseEnded? = null,
 )
 
 /**
@@ -101,8 +123,8 @@ data class GuardStep(
  * - Overrun session => show the expiry overlay. The unlock is the nag: every unlock while the
  *   session is overrun shows it again. There is no timer for it, because the overlay cannot be
  *   dismissed and the ongoing notification already counts the overrun live.
- * - Paused => silent, except that time keeps running. A quick pause is the one exception: it
- *   asks for the reason again as soon as its deadline arrives, not on the next unlock.
+ * - Paused => silent, and a live session's clock freezes. A quick pause is the one exception to
+ *   silence: it asks for the reason again as soon as its deadline arrives, not on the next unlock.
  *
  * The guard never polls. [nextWakeAt] answers "when does the clock next matter?"; the shell arms
  * a single timer for that instant and sends [GuardEvent.DeadlineReached].
@@ -129,103 +151,177 @@ object GuardEngine {
         event: GuardEvent,
         minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
         maxExtensions: Int = Session.MAX_EXTENSIONS,
-    ): GuardStep =
-        when (event) {
-            is GuardEvent.Unlocked -> {
-                onUnlocked(state, event.now)
-            }
-
-            is GuardEvent.DeadlineReached -> {
-                onDeadlineReached(state, event.now)
-            }
-
-            is GuardEvent.Start -> {
-                GuardStep(
-                    state.copy(
-                        session =
-                            Session.start(
-                                reason = event.reason,
-                                minutes = event.minutes,
-                                now = event.now,
-                                lockIn = event.lockIn,
-                                leisureRatePercent = event.leisureRatePercent,
-                            ),
-                        selectedTask = event.task,
-                        promptOnPauseEnd = false,
-                        completedSession = null,
-                    ),
-                    if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
-                )
-            }
-
-            GuardEvent.EndEarly -> {
-                val session = state.session
-                if (session == null) {
-                    GuardStep(state, GuardEffect.None)
-                } else {
-                    // The session closed on the user's terms; the how-it-went flow takes over.
-                    GuardStep(
-                        state.copy(session = null, completedSession = session, promptOnPauseEnd = false),
-                        GuardEffect.ShowDone,
-                    )
+    ): GuardStep {
+        val (base, expiredPause) = settleExpiredPause(state, event)
+        val step =
+            when (event) {
+                is GuardEvent.Unlocked -> {
+                    onUnlocked(base, event.now)
                 }
-            }
 
-            GuardEvent.End -> {
-                GuardStep(
-                    state.copy(
-                        session = null,
-                        completedSession = null,
-                        selectedTask = null,
-                        promptOnPauseEnd = false,
-                    ),
-                    GuardEffect.None,
-                )
-            }
+                is GuardEvent.DeadlineReached -> {
+                    onDeadlineReached(base, event.now)
+                }
 
-            // An overrun session stays in state: the overlay cannot show over the keyguard, so the
-            // expiry is rebuilt from this session on the next unlock ([onUnlocked]).
-            is GuardEvent.ScreenOff -> {
-                GuardStep(state, GuardEffect.None)
-            }
-
-            is GuardEvent.Extend -> {
-                val session = state.session
-                if (session != null && session.canExtend(maxExtensions) && Reasons.typed(event.reason, minReasonWords) != null) {
-                    val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+                is GuardEvent.Start -> {
                     GuardStep(
-                        state.copy(
-                            session = session.extend(event.now, safeMinutes),
+                        base.copy(
+                            session =
+                                Session.start(
+                                    reason = event.reason,
+                                    minutes = event.minutes,
+                                    now = event.now,
+                                    lockIn = event.lockIn,
+                                    leisureRatePercent = event.leisureRatePercent,
+                                ),
+                            selectedTask = event.task,
+                            promptOnPauseEnd = false,
+                            pausedUntil = 0L,
+                            pauseReason = "",
+                            completedSession = null,
                         ),
-                        // A lock-in session's interface is its timer overlay (dismissed when the
-                        // expiry showed), so extending one brings the timer back to the new end.
-                        if (session.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
+                        if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
                     )
-                } else {
-                    GuardStep(state, GuardEffect.None)
+                }
+
+                GuardEvent.EndEarly -> {
+                    val session = base.session
+                    if (session == null) {
+                        GuardStep(base, GuardEffect.None)
+                    } else {
+                        // The session closed on the user's terms; the how-it-went flow takes over.
+                        GuardStep(
+                            base.copy(
+                                session = null,
+                                completedSession = session,
+                                promptOnPauseEnd = false,
+                                pauseReason = "",
+                            ),
+                            GuardEffect.ShowDone,
+                        )
+                    }
+                }
+
+                GuardEvent.End -> {
+                    GuardStep(
+                        base.copy(
+                            session = null,
+                            completedSession = null,
+                            selectedTask = null,
+                            promptOnPauseEnd = false,
+                            pausedUntil = 0L,
+                            pauseReason = "",
+                        ),
+                        GuardEffect.None,
+                    )
+                }
+
+                // An overrun session stays in state: the overlay cannot show over the keyguard, so the
+                // expiry is rebuilt from this session on the next unlock ([onUnlocked]).
+                is GuardEvent.ScreenOff -> {
+                    GuardStep(base, GuardEffect.None)
+                }
+
+                is GuardEvent.Extend -> {
+                    onExtend(base, event, minReasonWords, maxExtensions)
+                }
+
+                is GuardEvent.Paused -> {
+                    GuardStep(
+                        base.copy(
+                            session = base.session?.paused(event.now),
+                            pausedUntil = event.until,
+                            promptOnPauseEnd = event.promptOnPauseEnd,
+                            pauseReason = event.reason,
+                        ),
+                        GuardEffect.None,
+                    )
+                }
+
+                is GuardEvent.Resume -> {
+                    val (resumed, ended) = endPause(base, event.now, clearPrompt = true)
+                    GuardStep(resumed, GuardEffect.None, ended)
                 }
             }
-
-            is GuardEvent.Paused -> {
-                GuardStep(
-                    state.copy(
-                        pausedUntil = event.until,
-                        promptOnPauseEnd = event.promptOnPauseEnd,
-                    ),
-                    GuardEffect.None,
-                )
-            }
-
-            GuardEvent.Resume -> {
-                GuardStep(
-                    state.copy(
-                        pausedUntil = 0L,
-                        promptOnPauseEnd = false,
-                    ),
-                    GuardEffect.None,
-                )
-            }
+        return if (expiredPause != null && step.pauseEnded == null) {
+            step.copy(pauseEnded = expiredPause)
+        } else {
+            step
         }
+    }
+
+    private fun onExtend(
+        state: GuardState,
+        event: GuardEvent.Extend,
+        minReasonWords: Int,
+        maxExtensions: Int,
+    ): GuardStep {
+        val session = state.session ?: return GuardStep(state, GuardEffect.None)
+        if (state.isPaused(event.now)) return GuardStep(state, GuardEffect.None)
+        if (!session.canExtend(maxExtensions)) return GuardStep(state, GuardEffect.None)
+        if (Reasons.typed(event.reason, minReasonWords) == null) return GuardStep(state, GuardEffect.None)
+        val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
+        return GuardStep(
+            state.copy(session = session.extend(event.now, safeMinutes)),
+            // A lock-in session's interface is its timer overlay (dismissed when the expiry
+            // showed), so extending one brings the timer back to the new end.
+            if (session.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
+        )
+    }
+
+    /** Ends a pause that has already reached [GuardState.pausedUntil] on any event carrying time. */
+    private fun settleExpiredPause(
+        state: GuardState,
+        event: GuardEvent,
+    ): Pair<GuardState, PauseEnded?> {
+        val now =
+            when (event) {
+                is GuardEvent.Unlocked -> event.now
+                is GuardEvent.DeadlineReached -> event.now
+                is GuardEvent.Start -> event.now
+                is GuardEvent.Extend -> event.now
+                is GuardEvent.ScreenOff -> event.now
+                is GuardEvent.Paused, is GuardEvent.Resume, GuardEvent.EndEarly, GuardEvent.End -> return state to null
+            }
+        if (state.pausedUntil == 0L || now < state.pausedUntil) return state to null
+        return endPause(state, state.pausedUntil, clearPrompt = false)
+    }
+
+    /**
+     * Unfreezes any live session at [at] (capped to the pause's own deadline if the event arrived
+     * late). A session-less quick pause keeps [GuardState.promptOnPauseEnd] for its prompt; an
+     * explicit resume clears it.
+     */
+    private fun endPause(
+        state: GuardState,
+        at: Long,
+        clearPrompt: Boolean,
+    ): Pair<GuardState, PauseEnded?> {
+        val session = state.session
+        val pausedAt = session?.pausedAt
+        val resumeAt = if (state.pausedUntil > 0L) minOf(at, state.pausedUntil) else at
+        val settled = if (session != null && pausedAt != null) session.resumed(resumeAt) else session
+        val ended =
+            if (session != null && pausedAt != null) {
+                PauseEnded(
+                    session = session,
+                    pauseStartedAt = pausedAt,
+                    pauseEndedAt = resumeAt,
+                    reason = state.pauseReason,
+                    recordReflection = !state.promptOnPauseEnd,
+                )
+            } else {
+                null
+            }
+        val next =
+            state.copy(
+                session = settled,
+                pausedUntil = 0L,
+                promptOnPauseEnd = if (clearPrompt) false else state.promptOnPauseEnd,
+                pauseReason = "",
+            )
+        return next to ended
+    }
 
     private fun onUnlocked(
         state: GuardState,

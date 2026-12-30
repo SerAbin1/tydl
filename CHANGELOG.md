@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Pausing a session now freezes its remaining time
+
 ## v9.2.0
 
 ### Changed

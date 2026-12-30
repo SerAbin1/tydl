@@ -308,16 +308,22 @@ class GuardService : Service() {
             }
 
             GuardActions.ACTION_PAUSE -> {
+                val promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false)
+                val reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
+                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 0)
                 handle(
                     GuardEvent.Paused(
+                        now = now(),
                         until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
-                        promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false),
+                        promptOnPauseEnd = promptOnPauseEnd,
+                        reason = reason,
                     ),
                 )
+                if (!promptOnPauseEnd) noteWriter.appendPauseTopLevel(minutes, reason)
             }
 
             GuardActions.ACTION_RESUME -> {
-                handle(GuardEvent.Resume)
+                handle(GuardEvent.Resume(now()))
             }
 
             GuardActions.ACTION_UNLOCK -> {
@@ -460,7 +466,8 @@ class GuardService : Service() {
             state = step.state
             store.save(state)
         }
-        // Schedule / reschedule the exact alarm when a session starts or is extended.
+        // Schedule / reschedule the exact alarm when a session starts, is extended, or a pause ends.
+        // Pausing cancels it so it cannot clang mid-pause; the resume path re-arms the shifted end.
         if (settings.sessionEndSoundEnabled) {
             when (event) {
                 is GuardEvent.Start -> {
@@ -472,14 +479,26 @@ class GuardService : Service() {
                     state.session?.let { scheduleSessionEndAlarm(it) }
                 }
 
+                is GuardEvent.Paused -> {
+                    cancelSessionEndAlarm()
+                }
+
                 else -> {
                     Unit
                 }
             }
         }
+        if (step.pauseEnded != null && state.session != null && settings.sessionEndSoundEnabled) {
+            cancelSessionEndAlarm()
+            state.session?.let { scheduleSessionEndAlarm(it) }
+        }
         // Cancel the alarm when the session is closed (manually or to done).
         if (event is GuardEvent.End || event is GuardEvent.EndEarly) {
             cancelSessionEndAlarm()
+        }
+        val pauseEnded = step.pauseEnded
+        if (pauseEnded != null && pauseEnded.recordReflection) {
+            noteWriter.appendPauseNested(pauseEnded.session, pauseEnded.pausedMinutes, pauseEnded.reason)
         }
         val nonTaskSession = state.session?.isBreakSession == true
         if (event is GuardEvent.Start && nonTaskSession && settings.quotesEnabled) {

@@ -98,4 +98,12 @@ class ReflectionsTest {
             Reflections.extension(45, "first paragraph.\n\nsecond paragraph."),
         )
     }
+
+    @Test
+    fun `nested pause records its minutes and reason under a session`() {
+        assertEquals(
+            "\t- Pause (10 min): stretch",
+            Reflections.pauseNested(10, "stretch"),
+        )
+    }
 }

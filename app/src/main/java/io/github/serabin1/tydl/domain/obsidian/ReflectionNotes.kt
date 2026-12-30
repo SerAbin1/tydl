@@ -49,6 +49,24 @@ object ReflectionNotes {
     }
 
     /**
+     * Nests a pause bullet under its still-open session header. When the header is not in today's
+     * note (cross-day rollover), the nested bullet is skipped; the top-level pause line still stands.
+     */
+    fun withPause(
+        content: String,
+        header: String,
+        bullet: String,
+    ): String {
+        val lines = content.split("\n").toMutableList()
+        val bounds = reflectionBounds(lines) ?: return content
+        val headerIdx = lines.subList(bounds[0], bounds[1]).indexOfFirst { it.trim() == header }
+        if (headerIdx < 0) return content
+        val insertAt = insertionPointAfter(lines, bounds, bounds[0] + headerIdx)
+        lines.add(insertAt, bullet)
+        return lines.joinToString("\n")
+    }
+
+    /**
      * Rewrites a session's start header in place to `- HH:MM to HH:MM → reason` and nests the
      * done text `\t- ...` beneath it (after any extensions). When the header isn't in today's
      * note, a standalone completed block is appended.

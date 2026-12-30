@@ -8,10 +8,10 @@ import java.net.URLEncoder
  * URL-encoded so any text survives.
  */
 object GuardCodec {
-    private const val VERSION = "v12"
+    private const val VERSION = "v13"
     private const val NONE = "-"
     private const val SEPARATOR = "|"
-    private const val PARTS = 19
+    private const val PARTS = 24
 
     fun encode(state: GuardState): String {
         val session = state.session
@@ -35,6 +35,11 @@ object GuardCodec {
             state.promptOnPauseEnd.toString(),
             session?.leisureRatePercent?.toString() ?: NONE,
             state.completedSession?.leisureRatePercent?.toString() ?: NONE,
+            session?.pausedAt?.toString() ?: NONE,
+            session?.pausedMs?.toString() ?: NONE,
+            state.completedSession?.pausedAt?.toString() ?: NONE,
+            state.completedSession?.pausedMs?.toString() ?: NONE,
+            state.pauseReason.takeIf { it.isNotEmpty() }?.let { URLEncoder.encode(it, Charsets.UTF_8.name()) } ?: "",
         ).joinToString(SEPARATOR)
     }
 
@@ -44,8 +49,8 @@ object GuardCodec {
         return try {
             if (parts[0] != VERSION || parts.size != PARTS) return GuardState()
             GuardState(
-                session = decodeSession(parts, 1, 17),
-                completedSession = decodeSession(parts, 8, 18),
+                session = decodeSession(parts, 1, 17, 19, 20),
+                completedSession = decodeSession(parts, 8, 18, 21, 22),
                 pausedUntil = parts[7].toLong(),
                 selectedTask =
                     run {
@@ -54,6 +59,7 @@ object GuardCodec {
                         if (raw == null) null else PickedTask(raw = raw, display = display ?: raw)
                     },
                 promptOnPauseEnd = parts[16].toBoolean(),
+                pauseReason = parts[23].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) } ?: "",
             )
         } catch (e: Exception) {
             GuardState()
@@ -84,6 +90,8 @@ object GuardCodec {
         parts: List<String>,
         reasonIndex: Int,
         rateIndex: Int,
+        pausedAtIndex: Int,
+        pausedMsIndex: Int,
     ): Session? {
         val reason = parts[reasonIndex]
         if (reason.isEmpty()) return null
@@ -100,6 +108,8 @@ object GuardCodec {
                     ?.takeIf { it != NONE }
                     ?.toIntOrNull()
                     ?: LeisureTime.DEFAULT_RATIO_PERCENT,
+            pausedAt = parts.getOrNull(pausedAtIndex)?.takeIf { it != NONE }?.toLongOrNull(),
+            pausedMs = parts.getOrNull(pausedMsIndex)?.takeIf { it != NONE }?.toLongOrNull() ?: 0L,
         )
     }
 }

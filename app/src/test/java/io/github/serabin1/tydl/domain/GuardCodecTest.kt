@@ -131,4 +131,19 @@ class GuardCodecTest {
         // No migration: a state written before the quick-pause flag is intentionally dropped.
         assertEquals(GuardState(), GuardCodec.decode("v6" + "|".repeat(16)))
     }
+
+    @Test
+    fun `paused session fields and pause reason round-trip`() {
+        val state =
+            GuardState(
+                session =
+                    Session
+                        .start(reason = "Email", minutes = 30, now = t0)
+                        .paused(t0 + 5 * minute),
+                pausedUntil = t0 + 15 * minute,
+                pauseReason = "coffee | stretch",
+            )
+
+        assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
+    }
 }

@@ -44,7 +44,6 @@ import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.LeisureTime
-import io.github.serabin1.tydl.domain.Reflections
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
@@ -400,8 +399,7 @@ class MainActivity : ComponentActivity() {
             quickPauseMinutes = obsidianSettings.quickPauseMinutes,
             pauseMaxMinutes = obsidianSettings.pauseMaxMinutes,
             onPause = { minutes, reason ->
-                GuardActions.pause(this, minutes)
-                GuardActions.appendReflection(this, Reflections.pause(minutes, reason, obsidianSettings.pauseMaxMinutes))
+                GuardActions.pause(this, minutes, reason)
                 refresh()
             },
             onResume = {

@@ -2,7 +2,7 @@ package io.github.serabin1.tydl.domain.obsidian
 
 import io.github.serabin1.tydl.domain.LeisureTime
 
-/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, elapsed minutes (focusMinutes and Break-session leisureSessionMinutes), and per-hour check-offs. */
+/** Stats reconstructed purely from a note's reflection blocks: completed sessions, extensions, active (pause-excluded) minutes (focusMinutes and Break-session leisureSessionMinutes), and per-hour check-offs. */
 object ObsidianReconstruction {
     data class ReconstructedDayStats(
         val checkedTasks: Int = 0,
@@ -26,8 +26,13 @@ object ObsidianReconstruction {
         val extensionMinutes: Int,
         val isComplete: Boolean,
         val leisureRatePercent: Int? = null,
+        val pausedMinutes: Int = 0,
     ) {
-        val durationMinutes: Int = ((endMinutes - startMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
+        /** Wall-clock span between header times, before subtracting nested pauses. */
+        val wallDurationMinutes: Int = ((endMinutes - startMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
+
+        /** Active minutes used for focus/leisure stats and earned points. */
+        val durationMinutes: Int = (wallDurationMinutes - pausedMinutes).coerceAtLeast(0)
         val startHour: Int = (startMinutes / 60) % 24
 
         /**
@@ -35,10 +40,10 @@ object ObsidianReconstruction {
          * count the hour it ends in (hour 18); ending mid-hour (e.g. 18:12) does count hour 18.
          */
         fun hoursOverlapped(): List<Int> {
-            if (durationMinutes == 0) return listOf(startHour)
+            if (wallDurationMinutes == 0) return listOf(startHour)
             val hours = mutableListOf<Int>()
             var elapsed = 0
-            while (elapsed < durationMinutes) {
+            while (elapsed < wallDurationMinutes) {
                 val absMinute = startMinutes + elapsed
                 hours.add((absMinute / 60) % 24)
                 elapsed = ((absMinute / 60 + 1) * 60) - startMinutes
@@ -51,6 +56,7 @@ object ObsidianReconstruction {
     private val sessionStartRegex = Regex("""^-\s+(\d{1,2}):(\d{2})\s+→\s*(.*)$""")
     private val extensionMinutesRegex = Regex("""^(\d+)\s*m\b""", RegexOption.IGNORE_CASE)
     private val leisureRateRegex = Regex("""^tydl-leisure-rate:\s*(\d{1,3})\s*%\s*$""", RegexOption.IGNORE_CASE)
+    private val pauseRegex = Regex("""^Pause\s*\((\d+)\s*min\)(?::.*)?$""", RegexOption.IGNORE_CASE)
 
     fun reconstructDayStats(content: String): ReconstructedDayStats {
         val sessions = parseSessions(content)
@@ -157,6 +163,16 @@ object ObsidianReconstruction {
                         ?.toIntOrNull()
                 if (rate != null) {
                     current = session.copy(leisureRatePercent = rate)
+                    continue
+                }
+                val paused =
+                    pauseRegex
+                        .matchEntire(bullet)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toIntOrNull()
+                if (paused != null) {
+                    current = session.copy(pausedMinutes = session.pausedMinutes + paused)
                     continue
                 }
                 val minutes =

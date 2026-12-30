@@ -190,7 +190,7 @@ class GuardEngineTest {
     fun `pausing silences both prompts and nags until it expires`() {
         val paused =
             GuardEngine
-                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute))
                 .state
 
         assertEquals(GuardEffect.None, unlocked(paused, t0 + minute).effect)
@@ -202,16 +202,21 @@ class GuardEngineTest {
     fun `resuming after a pause restores normal behavior`() {
         val paused =
             GuardEngine
-                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute))
                 .state
-        val resumed = GuardEngine.reduce(paused, GuardEvent.Resume).state
+        val resumed = GuardEngine.reduce(paused, GuardEvent.Resume(now = t0 + minute)).state
 
         assertEquals(GuardEffect.ShowReasonTime, unlocked(resumed, t0 + 1 * minute).effect)
     }
 
     @Test
     fun `a quick pause shows the reason prompt when its minute ends`() {
-        val quickPaused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 1 * minute, promptOnPauseEnd = true)).state
+        val quickPaused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                ).state
 
         assertEquals(GuardEffect.None, unlocked(quickPaused, t0 + 30_000).effect)
         assertEquals(GuardEffect.ShowReasonTime, unlocked(quickPaused, t0 + 1 * minute).effect)
@@ -219,15 +224,25 @@ class GuardEngineTest {
 
     @Test
     fun `a quick pause can be resumed early like a normal pause`() {
-        val quickPaused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 1 * minute, promptOnPauseEnd = true)).state
-        val resumed = GuardEngine.reduce(quickPaused, GuardEvent.Resume).state
+        val quickPaused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                ).state
+        val resumed = GuardEngine.reduce(quickPaused, GuardEvent.Resume(now = t0 + 30_000)).state
 
         assertEquals(GuardEffect.ShowReasonTime, unlocked(resumed, t0 + 1 * minute).effect)
     }
 
     @Test
     fun `a quick pause session starts fresh after its prompt`() {
-        val quickPaused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 1 * minute, promptOnPauseEnd = true)).state
+        val quickPaused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                ).state
         val started = GuardEngine.reduce(quickPaused, GuardEvent.Start("check the time", 5, t0)).state
 
         assertEquals("check the time", started.session!!.reason)
@@ -236,7 +251,12 @@ class GuardEngineTest {
 
     @Test
     fun `a quick pause then end clears state`() {
-        val quickPaused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 1 * minute, promptOnPauseEnd = true)).state
+        val quickPaused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                ).state
         val ended = GuardEngine.reduce(quickPaused, GuardEvent.End).state
 
         assertNull(ended.session)
@@ -329,7 +349,7 @@ class GuardEngineTest {
 
     @Test
     fun `extending a paused session is refused`() {
-        val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute)).state
+        val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute)).state
         val step = GuardEngine.reduce(paused, GuardEvent.Extend(t0 + minute, minutes = 5, reason = "one more lap right now"))
 
         assertEquals(paused, step.state)
@@ -365,7 +385,7 @@ class GuardEngineTest {
     fun `a paused session does not prompt on unlock`() {
         val paused =
             GuardEngine
-                .reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute))
+                .reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute))
                 .state
 
         assertEquals(GuardEffect.None, unlocked(paused, t0 + 1 * minute).effect)
@@ -373,7 +393,12 @@ class GuardEngineTest {
 
     @Test
     fun `quick pause has promptOnPauseEnd true`() {
-        val quickPaused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 1 * minute, promptOnPauseEnd = true)).state
+        val quickPaused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                ).state
 
         assertTrue(quickPaused.promptOnPauseEnd)
     }
@@ -382,8 +407,8 @@ class GuardEngineTest {
     fun `pausing a session freezes its remaining time`() {
         val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
         // 5 minutes in, 25 remain. Pause for 10 minutes.
-        val paused = GuardEngine.reduce(running, GuardEvent.Paused(until = t0 + 15 * minute)).state
-        val resumed = GuardEngine.reduce(paused, GuardEvent.Resume).state
+        val paused = GuardEngine.reduce(running, GuardEvent.Paused(now = t0 + 5 * minute, until = t0 + 15 * minute)).state
+        val resumed = GuardEngine.reduce(paused, GuardEvent.Resume(now = t0 + 15 * minute)).state
         val atResume = t0 + 15 * minute
 
         assertEquals(25, resumed.session!!.remainingMinutes(atResume))
@@ -391,8 +416,45 @@ class GuardEngineTest {
 
     @Test
     fun `normal pause has promptOnPauseEnd false`() {
-        val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute)).state
+        val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute)).state
 
         assertFalse(paused.promptOnPauseEnd)
+    }
+
+    @Test
+    fun `ending a pause early freezes only the actual paused duration`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    running,
+                    GuardEvent.Paused(now = t0 + 5 * minute, until = t0 + 20 * minute, reason = "coffee"),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.Resume(now = t0 + 10 * minute))
+
+        assertEquals(t0 + 35 * minute, step.state.session!!.endsAt)
+        assertEquals(25, step.state.session!!.remainingMinutes(t0 + 10 * minute))
+        assertEquals(5, step.pauseEnded!!.pausedMinutes)
+        assertEquals("coffee", step.pauseEnded!!.reason)
+        assertEquals(true, step.pauseEnded!!.recordReflection)
+    }
+
+    @Test
+    fun `a pause that runs its full length reports the planned duration even when the wake is late`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    running,
+                    GuardEvent.Paused(now = t0 + 5 * minute, until = t0 + 15 * minute, reason = "coffee"),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.DeadlineReached(t0 + 25 * minute))
+
+        assertEquals(t0 + 40 * minute, step.state.session!!.endsAt)
+        assertEquals(15, step.state.session!!.remainingMinutes(t0 + 25 * minute))
+        assertEquals(10, step.pauseEnded!!.pausedMinutes)
+        assertEquals("coffee", step.pauseEnded!!.reason)
     }
 }

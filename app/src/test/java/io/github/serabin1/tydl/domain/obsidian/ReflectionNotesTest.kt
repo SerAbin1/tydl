@@ -174,4 +174,32 @@ class ReflectionNotesTest {
         assertTrue(updated.indexOf("- first part") < updated.indexOf("- second part"))
         assertTrue(updated.indexOf("- second part") < updated.indexOf("> [!quote]"))
     }
+
+    @Test
+    fun `withPause nests the pause under its active session header`() {
+        val updated =
+            ReflectionNotes.withPause(
+                sessionNote(),
+                "- 00:16 → finish the design doc",
+                "\t- Pause (10 min): stretch",
+            )
+
+        val headerIdx = updated.indexOf("- 00:16 → finish the design doc")
+        val pauseIdx = updated.indexOf("\t- Pause (10 min): stretch")
+        val quoteIdx = updated.indexOf("> [!quote]")
+        assertTrue(headerIdx < pauseIdx)
+        assertTrue(pauseIdx < quoteIdx)
+    }
+
+    @Test
+    fun `withPause skips the nested bullet when the session header is not in today's note`() {
+        val updated =
+            ReflectionNotes.withPause(
+                sessionNote(),
+                "- 00:99 → nowhere",
+                "\t- Pause (10 min): stretch",
+            )
+
+        assertTrue(!updated.contains("\t- Pause (10 min): stretch"))
+    }
 }

@@ -14,22 +14,48 @@ data class Session(
     val lockIn: Boolean = false,
     /** The leisure earn rate captured at session start; later setting changes never alter it. */
     val leisureRatePercent: Int = LeisureTime.DEFAULT_RATIO_PERCENT,
+    /** Non-null while this session is paused; the clock reads as if it were still this instant. */
+    val pausedAt: Long? = null,
+    /** Total completed pause time already added to [endsAt], excluded from elapsed time. */
+    val pausedMs: Long = 0L,
 ) {
     val isBreakSession: Boolean get() = reason.startsWith("Break:", ignoreCase = true)
 
-    fun isOverrun(now: Long): Boolean = now >= endsAt
+    val isPaused: Boolean get() = pausedAt != null
+
+    /** While paused the session clock is frozen at [pausedAt]. */
+    private fun effectiveNow(now: Long): Long = pausedAt ?: now
+
+    fun isOverrun(now: Long): Boolean = effectiveNow(now) >= endsAt
 
     fun canExtend(maxExtensions: Int = MAX_EXTENSIONS): Boolean = extensionsUsed < maxExtensions
 
-    fun remainingMinutes(now: Long): Int = ((endsAt - now).coerceAtLeast(0L) / MINUTE_MS).toInt()
+    fun remainingMinutes(now: Long): Int = ((endsAt - effectiveNow(now)).coerceAtLeast(0L) / MINUTE_MS).toInt()
 
-    fun elapsedMinutes(now: Long): Int = ((now - startedAt).coerceAtLeast(0L) / MINUTE_MS).toInt()
+    fun elapsedMinutes(now: Long): Int = ((effectiveNow(now) - startedAt - pausedMs).coerceAtLeast(0L) / MINUTE_MS).toInt()
 
     /**
      * Whole seconds left on the clock, floored and never negative. The lock-in timer displays
      * this; it is the same end time as [remainingMinutes], just at second resolution.
      */
-    fun remainingSeconds(now: Long): Long = (endsAt - now).coerceAtLeast(0L) / 1000L
+    fun remainingSeconds(now: Long): Long = (endsAt - effectiveNow(now)).coerceAtLeast(0L) / 1000L
+
+    /** Freezes this session's clock at [now]. A no-op when it is already paused. */
+    fun paused(now: Long): Session = if (pausedAt != null) this else copy(pausedAt = now)
+
+    /**
+     * Unfreezes the session at [at]: the pause duration moves the end forward and is remembered
+     * so elapsed time continues where it left off.
+     */
+    fun resumed(at: Long): Session {
+        val paused = pausedAt ?: return this
+        val delta = (at - paused).coerceAtLeast(0L)
+        return copy(
+            endsAt = endsAt + delta,
+            pausedMs = pausedMs + delta,
+            pausedAt = null,
+        )
+    }
 
     /**
      * Extension time is added from the current end, or from now when the session has already
@@ -42,7 +68,7 @@ data class Session(
         if (!canExtend()) return this
         val safeMinutes = minutes.coerceIn(MIN_MINUTES, MAX_MINUTES_PER_GRANT)
         return copy(
-            endsAt = maxOf(endsAt, now) + safeMinutes * MINUTE_MS,
+            endsAt = maxOf(endsAt, effectiveNow(now)) + safeMinutes * MINUTE_MS,
             extensionsUsed = extensionsUsed + 1,
         )
     }
