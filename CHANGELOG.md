@@ -2,8 +2,15 @@
 
 ## [Unreleased]
 
+## v9.3.0
+
+### Added
+
+- Configurable daily task threshold for streaks, with an optional reminder notification at a chosen hour when the threshold has not been met
+
 ### Changed
 
+- Streaks now count consecutive days meeting the configurable task threshold; lowering the threshold resets the streak from tomorrow, while raising it preserves the current streak
 - Reason minimum words are now configured independently for leisure breaks, manual pauses, session extensions, and reflections; task sessions use the task text as a locked reason
 - Settings options drop explanatory subtitles and hints except for the rollover hour
 

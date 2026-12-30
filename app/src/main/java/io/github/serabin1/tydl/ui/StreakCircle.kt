@@ -31,11 +31,11 @@ import kotlin.math.min
 internal fun StreakCircle(
     streak: Int,
     todayTasks: Int,
-    yesterdayTasks: Int,
+    threshold: Int,
     modifier: Modifier = Modifier,
 ) {
     val level by animateFloatAsState(
-        targetValue = if (yesterdayTasks > 0) todayTasks.coerceAtMost(yesterdayTasks) / yesterdayTasks.toFloat() else 0f,
+        targetValue = if (threshold > 0) todayTasks.coerceAtMost(threshold) / threshold.toFloat() else 0f,
         animationSpec = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
     )
 

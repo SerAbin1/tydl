@@ -44,18 +44,22 @@ import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.LeisureTime
+import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
 import io.github.serabin1.tydl.domain.log.LogFormat
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.guard.GuardActions
 import io.github.serabin1.tydl.guard.LockAdminReceiver
+import io.github.serabin1.tydl.guard.StreakReminderAlarms
 import io.github.serabin1.tydl.log.TydlLog
 import io.github.serabin1.tydl.tile.DailyNoteTileService
 import io.github.serabin1.tydl.ui.theme.TydlTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val STREAK_HISTORY_DAYS = 7
 
 /**
  * Not a settings screen in v0.1: status, the pause escape hatch, permissions the guard cannot
@@ -126,6 +130,7 @@ class MainActivity : ComponentActivity() {
         settingsStore = TydlSettingsStore(this)
         obsidianSettings = settingsStore.load()
         dailyStatsStore = DailyStatsStore(this) { obsidianSettings.rolloverHour }
+        StreakReminderAlarms(this).sync(obsidianSettings)
         fallback = fallbackFrom(intent)
 
         // Listen for guard state changes from the service (e.g., pause/resume)
@@ -190,8 +195,9 @@ class MainActivity : ComponentActivity() {
                             onAddTile = ::requestAddDailyNoteTile,
                             onViewLogs = { showLogs = true },
                             onSettingsChange = { s ->
-                                logSettingsChange(obsidianSettings, s)
-                                val wasSoundOn = obsidianSettings.sessionEndSoundEnabled
+                                val old = obsidianSettings
+                                logSettingsChange(old, s)
+                                val wasSoundOn = old.sessionEndSoundEnabled
                                 obsidianSettings = s
                                 settingsStore.save(s)
                                 // The exact-alarm permission must be granted by the user before the
@@ -199,7 +205,19 @@ class MainActivity : ComponentActivity() {
                                 if (!wasSoundOn && s.sessionEndSoundEnabled) {
                                     requestExactAlarmPermission()
                                 }
+                                if (old.streakEnabled != s.streakEnabled ||
+                                    old.streakReminderEnabled != s.streakReminderEnabled ||
+                                    old.streakReminderHour != s.streakReminderHour
+                                ) {
+                                    StreakReminderAlarms(this).sync(s)
+                                }
+                                if (!old.streakReminderEnabled && s.streakReminderEnabled) {
+                                    if (Build.VERSION.SDK_INT >= 33 && !notificationsGranted) {
+                                        requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
                             },
+                            onStreakThresholdChange = ::changeStreakThreshold,
                             batteryExempt = batteryExempt,
                             onAllowBattery = ::requestBatteryExemption,
                             onTestUnlock = { GuardActions.simulateUnlock(this) },
@@ -390,6 +408,9 @@ class MainActivity : ComponentActivity() {
             statsHistory = history,
             daysWindow = daysWindow,
             statsEnabled = obsidianSettings.dailyStatsEnabled,
+            streakEnabled = obsidianSettings.streakEnabled,
+            streakThreshold = obsidianSettings.streakThreshold,
+            streakBaseline = obsidianSettings.streakBaseline,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             leisureTimeEnabled = obsidianSettings.leisureTimeEnabled,
             leisureCarriedOverMinutes = leisureCarriedOverMinutes,
@@ -444,6 +465,23 @@ class MainActivity : ComponentActivity() {
         statsRefresh++
     }
 
+    private fun changeStreakThreshold(newThreshold: Int) {
+        val current = obsidianSettings
+        if (newThreshold == current.streakThreshold) return
+        val days = dailyStatsStore.loadRecent(STREAK_HISTORY_DAYS)
+        val baseline =
+            Streak.baselineAfterThresholdChange(
+                days = days,
+                oldThreshold = current.streakThreshold,
+                newThreshold = newThreshold,
+                oldBaseline = current.streakBaseline,
+            )
+        val updated = current.copy(streakThreshold = newThreshold, streakBaseline = baseline)
+        logSettingsChange(current, updated)
+        obsidianSettings = updated
+        settingsStore.save(updated)
+    }
+
     /** Discrete settings only: the filename field fires per keystroke, so it stays out of the log. */
     private fun logSettingsChange(
         old: TydlSettings,
@@ -454,6 +492,15 @@ class MainActivity : ComponentActivity() {
         }
         if (old.dailyStatsRetentionDays != new.dailyStatsRetentionDays) {
             TydlLog.i(LogTag.SETTINGS, "daily stats retention = ${new.dailyStatsRetentionDays?.toString() ?: "off"}")
+        }
+        if (old.streakThreshold != new.streakThreshold) {
+            TydlLog.i(LogTag.SETTINGS, "streak threshold = ${new.streakThreshold}")
+        }
+        if (old.streakReminderEnabled != new.streakReminderEnabled) {
+            TydlLog.i(LogTag.SETTINGS, "streak reminder = ${new.streakReminderEnabled}")
+        }
+        if (old.streakReminderHour != new.streakReminderHour) {
+            TydlLog.i(LogTag.SETTINGS, "streak reminder hour = ${new.streakReminderHour}")
         }
     }
 

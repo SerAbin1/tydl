@@ -70,6 +70,7 @@ fun SettingsScreen(
     onAddTile: () -> Unit,
     onViewLogs: () -> Unit,
     onSettingsChange: (TydlSettings) -> Unit,
+    onStreakThresholdChange: (Int) -> Unit,
     batteryExempt: Boolean,
     onAllowBattery: () -> Unit,
     onTestUnlock: () -> Unit,
@@ -90,7 +91,7 @@ fun SettingsScreen(
         ObsidianSection(settings, onPickVault, onPickTemplate, onAddTile, onSettingsChange)
         BehaviourSection(settings, onSettingsChange)
         ProductivitySection(settings, onSettingsChange, onOpenQuotes)
-        HabitInsightsSection(settings, onSettingsChange)
+        HabitInsightsSection(settings, onSettingsChange, onStreakThresholdChange)
         DailyStatsSection(
             settings = settings,
             lastReconcile = lastReconcile,
@@ -390,6 +391,7 @@ private fun ProductivitySection(
 private fun HabitInsightsSection(
     settings: TydlSettings,
     onSettingsChange: (TydlSettings) -> Unit,
+    onStreakThresholdChange: (Int) -> Unit,
 ) {
     Text("HABIT INSIGHTS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
@@ -399,6 +401,10 @@ private fun HabitInsightsSection(
         checked = settings.streakEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(streakEnabled = it)) },
     )
+    if (settings.streakEnabled) {
+        Spacer(Modifier.height(8.dp))
+        StreakSettingsSection(settings, onSettingsChange, onStreakThresholdChange)
+    }
     Spacer(Modifier.height(8.dp))
 
     SettingsToggleRow(
@@ -406,6 +412,33 @@ private fun HabitInsightsSection(
         checked = settings.habitGraphEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(habitGraphEnabled = it)) },
     )
+}
+
+@Composable
+internal fun StreakReminderEditor(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
+) {
+    SettingsToggleRow(
+        title = "Streak reminder",
+        checked = settings.streakReminderEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(streakReminderEnabled = it)) },
+    )
+    if (settings.streakReminderEnabled) {
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = settings.streakReminderHour.toString(),
+            onValueChange = { v ->
+                val hour = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 23) ?: settings.streakReminderHour
+                onSettingsChange(settings.copy(streakReminderHour = hour))
+            },
+            label = { Text("Reminder hour (0-23)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable

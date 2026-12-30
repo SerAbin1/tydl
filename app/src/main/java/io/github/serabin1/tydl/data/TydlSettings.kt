@@ -2,8 +2,10 @@ package io.github.serabin1.tydl.data
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.SessionEndSound
+import io.github.serabin1.tydl.domain.Streak
 
 /**
  * The Obsidian integration settings plus Tydl behaviour toggles. The tasks folder is picked once
@@ -28,6 +30,10 @@ data class TydlSettings(
     // v3.0.0 productivity reminders and habit insights, each individually toggleable.
     val endOfDaySummaryEnabled: Boolean = DEFAULT_END_OF_DAY_SUMMARY,
     val streakEnabled: Boolean = DEFAULT_STREAK,
+    val streakThreshold: Int = DEFAULT_STREAK_THRESHOLD,
+    val streakReminderEnabled: Boolean = DEFAULT_STREAK_REMINDER_ENABLED,
+    val streakReminderHour: Int = DEFAULT_STREAK_REMINDER_HOUR,
+    val streakBaseline: Streak.Baseline? = null,
     val habitGraphEnabled: Boolean = DEFAULT_HABIT_GRAPH,
     val quotesEnabled: Boolean = DEFAULT_QUOTES,
     // v7 leisure time: the enabled toggle is the real opt-out; ratio is percent of
@@ -70,6 +76,9 @@ data class TydlSettings(
         // v3.0.0: productivity reminders and habit insights, individually toggleable.
         const val DEFAULT_END_OF_DAY_SUMMARY = true
         const val DEFAULT_STREAK = true
+        const val DEFAULT_STREAK_THRESHOLD = 1
+        const val DEFAULT_STREAK_REMINDER_ENABLED = false
+        const val DEFAULT_STREAK_REMINDER_HOUR = 21
         const val DEFAULT_HABIT_GRAPH = true
         const val DEFAULT_QUOTES = true
 
@@ -119,6 +128,20 @@ class TydlSettingsStore(
                 },
             endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
             streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
+            streakThreshold =
+                prefs
+                    .getInt(KEY_STREAK_THRESHOLD, TydlSettings.DEFAULT_STREAK_THRESHOLD)
+                    .coerceAtLeast(1),
+            streakReminderEnabled =
+                prefs.getBoolean(
+                    KEY_STREAK_REMINDER_ENABLED,
+                    TydlSettings.DEFAULT_STREAK_REMINDER_ENABLED,
+                ),
+            streakReminderHour =
+                prefs
+                    .getInt(KEY_STREAK_REMINDER_HOUR, TydlSettings.DEFAULT_STREAK_REMINDER_HOUR)
+                    .coerceIn(0, 23),
+            streakBaseline = loadStreakBaseline(),
             habitGraphEnabled = prefs.getBoolean(KEY_HABIT_GRAPH, TydlSettings.DEFAULT_HABIT_GRAPH),
             quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
             leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
@@ -156,6 +179,17 @@ class TydlSettingsStore(
             remove(KEY_AUTO_DELETE_WEEKEND_DAY) // migrated on load; never re-applied after save
             putBoolean(KEY_END_OF_DAY_SUMMARY, settings.endOfDaySummaryEnabled)
             putBoolean(KEY_STREAK, settings.streakEnabled)
+            putInt(KEY_STREAK_THRESHOLD, settings.streakThreshold)
+            putBoolean(KEY_STREAK_REMINDER_ENABLED, settings.streakReminderEnabled)
+            putInt(KEY_STREAK_REMINDER_HOUR, settings.streakReminderHour)
+            val baseline = settings.streakBaseline
+            if (baseline == null) {
+                remove(KEY_STREAK_BASELINE_DATE)
+                remove(KEY_STREAK_BASELINE_COUNT)
+            } else {
+                putString(KEY_STREAK_BASELINE_DATE, baseline.through.value)
+                putInt(KEY_STREAK_BASELINE_COUNT, baseline.count)
+            }
             putBoolean(KEY_HABIT_GRAPH, settings.habitGraphEnabled)
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
             putBoolean(KEY_LEISURE_TIME_ENABLED, settings.leisureTimeEnabled)
@@ -181,6 +215,18 @@ class TydlSettingsStore(
 
     fun resetSessionEndSounded() = prefs.edit { putBoolean(KEY_SESSION_END_SOUNDED, false) }
 
+    private fun loadStreakBaseline(): Streak.Baseline? {
+        val through =
+            prefs
+                .getString(KEY_STREAK_BASELINE_DATE, null)
+                ?.let { raw -> runCatching { DayKey.parse(raw) }.getOrNull() }
+                ?: return null
+        return Streak.Baseline(
+            through = through,
+            count = prefs.getInt(KEY_STREAK_BASELINE_COUNT, 0),
+        )
+    }
+
     private companion object {
         const val PREFS = "tydl_obsidian"
         const val KEY_VAULT_URI = "vault_uri"
@@ -197,6 +243,11 @@ class TydlSettingsStore(
         const val KEY_AUTO_DELETE_WEEKEND_DAY = "auto_delete_weekend_day" // legacy, read for migration only
         const val KEY_END_OF_DAY_SUMMARY = "end_of_day_summary"
         const val KEY_STREAK = "streak"
+        const val KEY_STREAK_THRESHOLD = "streak_threshold"
+        const val KEY_STREAK_REMINDER_ENABLED = "streak_reminder_enabled"
+        const val KEY_STREAK_REMINDER_HOUR = "streak_reminder_hour"
+        const val KEY_STREAK_BASELINE_DATE = "streak_baseline_date"
+        const val KEY_STREAK_BASELINE_COUNT = "streak_baseline_count"
         const val KEY_HABIT_GRAPH = "habit_graph"
         const val KEY_QUOTES = "quotes"
         const val KEY_LEISURE_TIME_ENABLED = "leisure_time_enabled"

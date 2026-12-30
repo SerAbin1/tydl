@@ -3,6 +3,7 @@ package io.github.serabin1.tydl.guard
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.log.LogTag
 import io.github.serabin1.tydl.log.TydlLog
 
@@ -18,6 +19,7 @@ class BootReceiver : BroadcastReceiver() {
             -> {
                 TydlLog.i(LogTag.SERVICE, "received ${intent.action}; starting the guard")
                 GuardActions.start(context)
+                StreakReminderAlarms(context).sync(TydlSettingsStore(context).load())
             }
         }
     }

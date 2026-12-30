@@ -68,6 +68,9 @@ fun MainScreen(
     statsHistory: List<DailyStats>,
     daysWindow: Int,
     statsEnabled: Boolean,
+    streakEnabled: Boolean,
+    streakThreshold: Int,
+    streakBaseline: Streak.Baseline? = null,
     habitGraphEnabled: Boolean,
     leisureTimeEnabled: Boolean,
     leisureCarriedOverMinutes: Int = 0,
@@ -121,7 +124,12 @@ fun MainScreen(
         }
     }
 
-    val streak = Streak.compute(statsHistory)
+    val streak =
+        if (streakEnabled) {
+            Streak.compute(statsHistory, threshold = streakThreshold, baseline = streakBaseline)
+        } else {
+            0
+        }
     val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
 
     Column(
@@ -152,13 +160,12 @@ fun MainScreen(
             TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
         }
 
-        if (statsEnabled) {
+        if (statsEnabled && streakEnabled) {
             val todayTasks = statsHistory.lastOrNull()?.checkedTasks ?: 0
-            val yesterdayTasks = if (statsHistory.size >= 2) statsHistory[statsHistory.size - 2].checkedTasks else 0
             StreakCircle(
                 streak = streak,
                 todayTasks = todayTasks,
-                yesterdayTasks = yesterdayTasks,
+                threshold = streakThreshold,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }

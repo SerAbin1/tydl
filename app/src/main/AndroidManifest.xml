@@ -98,6 +98,14 @@
                 <action android:name="io.github.serabin1.tydl.action.TASK_REMINDER" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".guard.StreakReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="io.github.serabin1.tydl.action.STREAK_REMINDER" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
