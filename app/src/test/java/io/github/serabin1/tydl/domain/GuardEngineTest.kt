@@ -379,6 +379,17 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `pausing a session freezes its remaining time`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        // 5 minutes in, 25 remain. Pause for 10 minutes.
+        val paused = GuardEngine.reduce(running, GuardEvent.Paused(until = t0 + 15 * minute)).state
+        val resumed = GuardEngine.reduce(paused, GuardEvent.Resume).state
+        val atResume = t0 + 15 * minute
+
+        assertEquals(25, resumed.session!!.remainingMinutes(atResume))
+    }
+
+    @Test
     fun `normal pause has promptOnPauseEnd false`() {
         val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(until = t0 + 15 * minute)).state
 
