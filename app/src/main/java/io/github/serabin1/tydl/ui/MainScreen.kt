@@ -71,8 +71,7 @@ fun MainScreen(
     habitGraphEnabled: Boolean,
     leisureTimeEnabled: Boolean,
     leisureCarriedOverMinutes: Int = 0,
-    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
-    doneTextRequired: Boolean = true,
+    pauseReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
     maxExtensions: Int = io.github.serabin1.tydl.domain.Session.MAX_EXTENSIONS,
     quickPauseMinutes: Int = io.github.serabin1.tydl.domain.QuickPause.DEFAULT_MINUTES,
     pauseMaxMinutes: Int = io.github.serabin1.tydl.domain.Reflections.DEFAULT_PAUSE_MAX_MINUTES,
@@ -244,7 +243,7 @@ fun MainScreen(
 
         PausePanel(
             isPaused = state.isPaused(now),
-            minReasonWords = minReasonWords,
+            pauseReasonMinWords = pauseReasonMinWords,
             quickPauseMinutes = quickPauseMinutes,
             pauseMaxMinutes = pauseMaxMinutes,
             onPause = onPause,
@@ -308,7 +307,7 @@ fun MainScreen(
 @Composable
 private fun PausePanel(
     isPaused: Boolean,
-    minReasonWords: Int,
+    pauseReasonMinWords: Int,
     quickPauseMinutes: Int,
     pauseMaxMinutes: Int,
     onPause: (Int, String) -> Unit,
@@ -318,8 +317,11 @@ private fun PausePanel(
     var pauseReason by remember { mutableStateOf("") }
     var pausePanelOpen by remember { mutableStateOf(false) }
     val pauseMinutes = pauseMinutesText.toIntOrNull()
-    val pauseReasonAccepted = Reasons.typed(pauseReason, minReasonWords)
+    val pauseReasonAccepted = Reasons.typed(pauseReason, pauseReasonMinWords)
     val pauseValid = pauseMinutes != null && pauseMinutes in 1..pauseMaxMinutes && pauseReasonAccepted != null
+    val optionalReason = pauseReasonMinWords <= 0
+    val reasonHint =
+        if (optionalReason) "Optional: why you're pausing." else "At least $pauseReasonMinWords words..."
     if (isPaused) {
         OutlinedButton(
             onClick = onResume,
@@ -341,8 +343,8 @@ private fun PausePanel(
         OutlinedTextField(
             value = pauseReason,
             onValueChange = { pauseReason = it },
-            label = { Text("Reason (required)") },
-            placeholder = { Text(if (minReasonWords <= 0) "Optional: why you're pausing." else "At least $minReasonWords words...") },
+            label = { Text(if (optionalReason) "Reason (optional)" else "Reason (required)") },
+            placeholder = { Text(reasonHint) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             shape = RoundedCornerShape(14.dp),

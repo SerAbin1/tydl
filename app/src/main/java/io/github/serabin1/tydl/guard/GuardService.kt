@@ -460,7 +460,7 @@ class GuardService : Service() {
         val settings = settingsStore.load()
         // A start or extend opens a fresh expiry episode: allow the end sound to clang again.
         if (SessionSoundPlayer.startsNewExpiryEpisode(event)) settingsStore.resetSessionEndSounded()
-        val step = GuardEngine.reduce(state, event, settings.minReasonWords, settings.maxExtensions)
+        val step = GuardEngine.reduce(state, event, settings.extensionReasonMinWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
             state = step.state
@@ -655,7 +655,7 @@ class GuardService : Service() {
                 actions = actions,
                 leisureTime = leisureTime,
                 maxMinutes = settings.maxSessionMinutes,
-                minReasonWords = settings.minReasonWords,
+                leisureReasonMinWords = settings.leisureReasonMinWords,
             ),
         )
     }
@@ -682,7 +682,7 @@ class GuardService : Service() {
                     actions = screen.actions,
                     leisureTime = screen.leisureTime,
                     maxMinutes = screen.maxMinutes,
-                    minReasonWords = screen.minReasonWords,
+                    leisureReasonMinWords = screen.leisureReasonMinWords,
                     onTask = ::pickTask,
                     onAddTask = ::addTaskFromPrompt,
                     onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
@@ -736,8 +736,8 @@ class GuardService : Service() {
                     },
                     maxMinutes = screen.maxMinutes,
                     maxExtensions = screen.maxExtensions,
-                    minReasonWords = settings.minReasonWords,
-                    doneTextRequired = settings.doneTextRequired,
+                    extensionReasonMinWords = settings.extensionReasonMinWords,
+                    reflectionMinWords = settings.reflectionMinWords,
                 )
             }
 
@@ -753,7 +753,7 @@ class GuardService : Service() {
                         overlays.dismissIf { it is OverlayScreen.Done }
                     },
                     showStartAnother = false,
-                    doneTextRequired = settings.doneTextRequired,
+                    reflectionMinWords = settings.reflectionMinWords,
                 )
             }
         }

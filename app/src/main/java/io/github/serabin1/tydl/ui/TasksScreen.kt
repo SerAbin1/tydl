@@ -75,7 +75,7 @@ fun TasksScreen(
     actions: List<PromptAction>,
     leisureTime: Int,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+    leisureReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onTask: (Task, String, Int, Boolean) -> Unit,
     onAddTask: (String) -> Unit,
     onSetReminder: (Task, LocalDateTime) -> Unit = { _, _ -> },
@@ -184,7 +184,7 @@ fun TasksScreen(
             open = showLeisure,
             leisureTime = leisureTime,
             maxMinutes = maxMinutes,
-            minReasonWords = minReasonWords,
+            minReasonWords = leisureReasonMinWords,
             onDismiss = { showLeisure = false },
             onStart = onLeisure,
         )
@@ -197,7 +197,6 @@ fun TasksScreen(
             open = showReasonTime,
             initialReason = pendingTask?.let { TaskDisplay.display(it) } ?: "",
             maxMinutes = maxMinutes,
-            minReasonWords = minReasonWords,
             onDismiss = {
                 showReasonTime = false
                 pendingTask = null

@@ -52,7 +52,6 @@ fun ReasonTimeEntry(
     open: Boolean,
     initialReason: String = "",
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
     onDismiss: () -> Unit,
     onStart: (reason: String, minutes: Int, lockIn: Boolean) -> Unit,
 ) {
@@ -60,7 +59,7 @@ fun ReasonTimeEntry(
         open = open,
         initialReason = initialReason,
         maxMinutes = maxMinutes,
-        minReasonWords = minReasonWords,
+        reasonLocked = true,
         lockInAllowed = true,
         onDismiss = onDismiss,
         onStart = onStart,
@@ -76,7 +75,8 @@ internal fun ReasonTimePopup(
     open: Boolean,
     initialReason: String = "",
     maxMinutes: Int,
-    minReasonWords: Int,
+    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+    reasonLocked: Boolean = false,
     lockInAllowed: Boolean = false,
     leisureBalance: Int? = null,
     confirmLabel: String = "Start",
@@ -92,7 +92,7 @@ internal fun ReasonTimePopup(
         ReasonTimeDraft(
             reasonText = reasonText,
             minutesText = minutesText,
-            preFilledReason = initialReason.isNotBlank(),
+            reasonLocked = reasonLocked,
             minReasonWords = minReasonWords,
             maxMinutes = maxMinutes,
             leisureRemainingMinutes = leisureBalance,
@@ -141,6 +141,7 @@ internal fun ReasonTimePopup(
                 ReasonTimeFields(
                     reasonText = reasonText,
                     onReasonChange = { reasonText = it },
+                    reasonLocked = reasonLocked,
                     minutesText = minutesText,
                     onMinutesChange = { minutesText = it },
                 )
@@ -197,10 +198,12 @@ internal fun ReasonTimeFields(
     onReasonChange: (String) -> Unit,
     minutesText: String,
     onMinutesChange: (String) -> Unit,
+    reasonLocked: Boolean = false,
 ) {
     OutlinedTextField(
         value = reasonText,
         onValueChange = onReasonChange,
+        readOnly = reasonLocked,
         placeholder = { Text("Reason") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

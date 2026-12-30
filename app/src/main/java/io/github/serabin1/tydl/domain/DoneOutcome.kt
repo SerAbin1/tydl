@@ -11,5 +11,11 @@ object DoneOutcome {
 
     fun warning(lockSucceeded: Boolean): String? = if (lockSucceeded) null else LOCK_FAILED_MESSAGE
 
-    fun reflection(text: String): String? = text.trim().ifBlank { null }
+    /** Default minimum words for the end-of-session reflection. */
+    const val DEFAULT_MIN_WORDS = 1
+
+    fun reflection(
+        text: String,
+        minWords: Int = DEFAULT_MIN_WORDS,
+    ): String? = Reasons.typed(text, minWords)
 }

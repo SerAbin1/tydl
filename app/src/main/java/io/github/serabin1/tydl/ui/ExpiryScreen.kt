@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.Reasons
 import io.github.serabin1.tydl.domain.Session
@@ -54,8 +55,8 @@ fun ExpiryScreen(
     onExtend: (String, Int) -> Unit,
     maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
     maxExtensions: Int = Session.MAX_EXTENSIONS,
-    minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
-    doneTextRequired: Boolean = true,
+    extensionReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
+    reflectionMinWords: Int = DoneOutcome.DEFAULT_MIN_WORDS,
 ) {
     var mode by remember { mutableStateOf(ExpiryMode.Choice) }
     var showExtend by remember { mutableStateOf(false) }
@@ -68,7 +69,7 @@ fun ExpiryScreen(
                 onTaskFinished = onTaskFinished,
                 onDone = onDone,
                 onStartAnother = onStartAnother,
-                doneTextRequired = doneTextRequired,
+                reflectionMinWords = reflectionMinWords,
             )
         }
 
@@ -199,7 +200,7 @@ fun ExpiryScreen(
                 ExtensionEntry(
                     open = showExtend,
                     maxMinutes = maxMinutes,
-                    minReasonWords = minReasonWords,
+                    minReasonWords = extensionReasonMinWords,
                     leisureExtensionAvailableMinutes = leisureExtensionAvailableMinutes,
                     onDismiss = { showExtend = false },
                     onExtend = onExtend,

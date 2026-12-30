@@ -17,8 +17,8 @@ sealed interface OverlayScreen {
         val leisureTime: Int,
         /** Maximum minutes per session grant (user-configured). */
         val maxMinutes: Int = Session.MAX_MINUTES_PER_GRANT,
-        /** Minimum words for a typed reason (user-configured, 0 = optional). */
-        val minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+        /** Minimum words for a leisure-break reason (user-configured, 0 = optional). */
+        val leisureReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
     ) : OverlayScreen
 
     data class LockIn(

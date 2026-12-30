@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.data
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.SessionEndSound
 
 /**
@@ -35,10 +36,14 @@ data class TydlSettings(
     val leisureTimeRatioPercent: Int = DEFAULT_LEISURE_TIME_RATIO_PERCENT,
     /** Maximum minutes per session grant (1-180, default 60). */
     val maxSessionMinutes: Int = DEFAULT_MAX_SESSION_MINUTES,
-    /** Minimum words for a typed reason (0 = optional, default 4). */
-    val minReasonWords: Int = DEFAULT_MIN_REASON_WORDS,
-    /** Whether the "how it went" reflection text is required when ending a session. */
-    val doneTextRequired: Boolean = DEFAULT_DONE_TEXT_REQUIRED,
+    /** Minimum words for a leisure-break reason (0 = optional, default 4). */
+    val leisureReasonMinWords: Int = DEFAULT_MIN_REASON_WORDS,
+    /** Minimum words for a manual-pause reason (0 = optional, default 4). */
+    val pauseReasonMinWords: Int = DEFAULT_MIN_REASON_WORDS,
+    /** Minimum words for a session-extension reason (0 = optional, default 4). */
+    val extensionReasonMinWords: Int = DEFAULT_MIN_REASON_WORDS,
+    /** Minimum words for the end-of-session reflection (0 = optional, default 1). */
+    val reflectionMinWords: Int = DoneOutcome.DEFAULT_MIN_WORDS,
     /** Maximum number of extensions per session (1-5, default 2). */
     val maxExtensions: Int = DEFAULT_MAX_EXTENSIONS,
     /** Minutes for the quick pause escape hatch (1-10, default 1). */
@@ -72,7 +77,6 @@ data class TydlSettings(
         const val DEFAULT_LEISURE_TIME_RATIO_PERCENT = 27
         const val DEFAULT_MAX_SESSION_MINUTES = 60
         const val DEFAULT_MIN_REASON_WORDS = 4
-        const val DEFAULT_DONE_TEXT_REQUIRED = true
         const val DEFAULT_MAX_EXTENSIONS = 2
         const val DEFAULT_QUICK_PAUSE_MINUTES = 1
         const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
@@ -120,8 +124,14 @@ class TydlSettingsStore(
             leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
             leisureTimeRatioPercent = prefs.getInt(KEY_LEISURE_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LEISURE_TIME_RATIO_PERCENT),
             maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
-            minReasonWords = prefs.getInt(KEY_MIN_REASON_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
-            doneTextRequired = prefs.getBoolean(KEY_DONE_TEXT_REQUIRED, TydlSettings.DEFAULT_DONE_TEXT_REQUIRED),
+            leisureReasonMinWords =
+                prefs.getInt(KEY_LEISURE_REASON_MIN_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
+            pauseReasonMinWords =
+                prefs.getInt(KEY_PAUSE_REASON_MIN_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
+            extensionReasonMinWords =
+                prefs.getInt(KEY_EXTENSION_REASON_MIN_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
+            reflectionMinWords =
+                prefs.getInt(KEY_REFLECTION_MIN_WORDS, DoneOutcome.DEFAULT_MIN_WORDS),
             maxExtensions = prefs.getInt(KEY_MAX_EXTENSIONS, TydlSettings.DEFAULT_MAX_EXTENSIONS),
             quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
             minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
@@ -151,8 +161,10 @@ class TydlSettingsStore(
             putBoolean(KEY_LEISURE_TIME_ENABLED, settings.leisureTimeEnabled)
             putInt(KEY_LEISURE_TIME_RATIO_PERCENT, settings.leisureTimeRatioPercent)
             putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
-            putInt(KEY_MIN_REASON_WORDS, settings.minReasonWords)
-            putBoolean(KEY_DONE_TEXT_REQUIRED, settings.doneTextRequired)
+            putInt(KEY_LEISURE_REASON_MIN_WORDS, settings.leisureReasonMinWords)
+            putInt(KEY_PAUSE_REASON_MIN_WORDS, settings.pauseReasonMinWords)
+            putInt(KEY_EXTENSION_REASON_MIN_WORDS, settings.extensionReasonMinWords)
+            putInt(KEY_REFLECTION_MIN_WORDS, settings.reflectionMinWords)
             putInt(KEY_MAX_EXTENSIONS, settings.maxExtensions)
             putInt(KEY_QUICK_PAUSE_MINUTES, settings.quickPauseMinutes)
             putInt(KEY_MIN_SLEEP_GAP_HOURS, settings.minSleepGapHours)
@@ -190,8 +202,10 @@ class TydlSettingsStore(
         const val KEY_LEISURE_TIME_ENABLED = "leisure_time_enabled"
         const val KEY_LEISURE_TIME_RATIO_PERCENT = "leisure_time_ratio_percent"
         const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
-        const val KEY_MIN_REASON_WORDS = "min_reason_words"
-        const val KEY_DONE_TEXT_REQUIRED = "done_text_required"
+        const val KEY_LEISURE_REASON_MIN_WORDS = "leisure_reason_min_words"
+        const val KEY_PAUSE_REASON_MIN_WORDS = "pause_reason_min_words"
+        const val KEY_EXTENSION_REASON_MIN_WORDS = "extension_reason_min_words"
+        const val KEY_REFLECTION_MIN_WORDS = "reflection_min_words"
         const val KEY_MAX_EXTENSIONS = "max_extensions"
         const val KEY_QUICK_PAUSE_MINUTES = "quick_pause_minutes"
         const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"

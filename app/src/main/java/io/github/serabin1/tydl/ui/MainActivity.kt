@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
                             EarlyEndScreen(
                                 session = session,
                                 task = guardState.selectedTask?.raw,
-                                doneTextRequired = obsidianSettings.doneTextRequired,
+                                reflectionMinWords = obsidianSettings.reflectionMinWords,
                                 onStartAnother = { reflection ->
                                     GuardActions.appendSessionDone(this, reflection)
                                     GuardActions.end(this)
@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
                                 DoneScreen(
                                     session = completed,
                                     task = guardState.selectedTask?.raw,
-                                    doneTextRequired = obsidianSettings.doneTextRequired,
+                                    reflectionMinWords = obsidianSettings.reflectionMinWords,
                                     onTaskFinished = {
                                         if (guardState.selectedTask == null) return@DoneScreen
                                         GuardActions.completeTask(this)
@@ -311,8 +311,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     maxMinutes = obsidianSettings.maxSessionMinutes,
                                     maxExtensions = obsidianSettings.maxExtensions,
-                                    doneTextRequired = obsidianSettings.doneTextRequired,
-                                    minReasonWords = obsidianSettings.minReasonWords,
+                                    extensionReasonMinWords = obsidianSettings.extensionReasonMinWords,
+                                    reflectionMinWords = obsidianSettings.reflectionMinWords,
                                 )
                             }
 
@@ -393,8 +393,7 @@ class MainActivity : ComponentActivity() {
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             leisureTimeEnabled = obsidianSettings.leisureTimeEnabled,
             leisureCarriedOverMinutes = leisureCarriedOverMinutes,
-            minReasonWords = obsidianSettings.minReasonWords,
-            doneTextRequired = obsidianSettings.doneTextRequired,
+            pauseReasonMinWords = obsidianSettings.pauseReasonMinWords,
             maxExtensions = obsidianSettings.maxExtensions,
             quickPauseMinutes = obsidianSettings.quickPauseMinutes,
             pauseMaxMinutes = obsidianSettings.pauseMaxMinutes,

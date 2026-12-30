@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Reason minimum words are now configured independently for leisure breaks, manual pauses, session extensions, and reflections; task sessions use the task text as a locked reason
+- Settings options drop explanatory subtitles and hints except for the rollover hour
+
 ### Fixed
 
 - Pausing a session now freezes its remaining time

@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.Session
 import io.github.serabin1.tydl.ui.theme.Foam
@@ -44,7 +45,7 @@ fun EarlyEndScreen(
     onStartAnother: (String) -> Unit,
     onTaskFinished: () -> Unit = {},
     onDone: (String) -> Unit,
-    doneTextRequired: Boolean = true,
+    reflectionMinWords: Int = DoneOutcome.DEFAULT_MIN_WORDS,
 ) {
     var mode by remember { mutableStateOf(false) }
 
@@ -55,7 +56,7 @@ fun EarlyEndScreen(
             onTaskFinished = onTaskFinished,
             onDone = onDone,
             onStartAnother = onStartAnother,
-            doneTextRequired = doneTextRequired,
+            reflectionMinWords = reflectionMinWords,
         )
     } else {
         Column(

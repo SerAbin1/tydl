@@ -49,12 +49,12 @@ fun DoneScreen(
     onStartAnother: (String) -> Unit = {},
     showClose: Boolean = true,
     showStartAnother: Boolean = true,
-    doneTextRequired: Boolean = true,
+    reflectionMinWords: Int = DoneOutcome.DEFAULT_MIN_WORDS,
 ) {
     var askFinish by remember { mutableStateOf(task != null) }
     var reflectionText by remember { mutableStateOf("") }
-    val reflection = DoneOutcome.reflection(reflectionText)
-    val hasReflection = if (doneTextRequired) reflection != null else true
+    val reflection = DoneOutcome.reflection(reflectionText, reflectionMinWords)
+    val hasReflection = reflection != null
 
     Column(
         modifier =
@@ -132,7 +132,11 @@ fun DoneScreen(
                 value = reflectionText,
                 onValueChange = { reflectionText = it },
                 label = { Text("How it went") },
-                supportingText = { Text(if (doneTextRequired) "Required." else "Optional.") },
+                supportingText = {
+                    Text(
+                        if (reflectionMinWords <= 0) "Optional." else "At least $reflectionMinWords words.",
+                    )
+                },
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -140,13 +144,7 @@ fun DoneScreen(
             Spacer(Modifier.height(32.dp))
             if (showClose) {
                 Button(
-                    onClick = {
-                        if (doneTextRequired) {
-                            reflection?.let(onDone)
-                        } else {
-                            onDone(reflection.orEmpty())
-                        }
-                    },
+                    onClick = { reflection?.let(onDone) },
                     enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
@@ -158,13 +156,7 @@ fun DoneScreen(
             }
             if (showStartAnother) {
                 OutlinedButton(
-                    onClick = {
-                        if (doneTextRequired) {
-                            reflection?.let(onStartAnother)
-                        } else {
-                            onStartAnother(reflection.orEmpty())
-                        }
-                    },
+                    onClick = { reflection?.let(onStartAnother) },
                     enabled = hasReflection,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().height(54.dp),

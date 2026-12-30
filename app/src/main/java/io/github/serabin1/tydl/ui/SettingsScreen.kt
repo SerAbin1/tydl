@@ -130,8 +130,7 @@ private fun ObsidianSection(
     OutlinedTextField(
         value = settings.filenameFormat,
         onValueChange = { onSettingsChange(settings.copy(filenameFormat = it.ifBlank { TydlSettings.DEFAULT_FILENAME_FORMAT })) },
-        label = { Text("Daily note filename format") },
-        supportingText = { Text("Example: DD-MM-YYYY") },
+        label = { Text("Daily note filename (e.g. DD-MM-YYYY)") },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth(),
@@ -175,7 +174,6 @@ private fun BehaviourSection(
 
     SettingsToggleRow(
         title = "Away mode",
-        subtitle = "Silent when outside home radius",
         checked = settings.awayModeEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(awayModeEnabled = it)) },
     )
@@ -197,7 +195,6 @@ private fun BehaviourSection(
                 if (r != null && r in 50..5000) onSettingsChange(settings.copy(radiusMeters = r))
             },
             label = { Text("Away radius (meters)") },
-            supportingText = { Text("Hysteresis: ~300 m in, ~400 m out") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -207,7 +204,6 @@ private fun BehaviourSection(
 
     SettingsToggleRow(
         title = "Daily stats",
-        subtitle = "Per-day usage record stored on device",
         checked = settings.dailyStatsEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(dailyStatsEnabled = it)) },
     )
@@ -215,7 +211,6 @@ private fun BehaviourSection(
 
     SettingsToggleRow(
         title = "Sleep tracking",
-        subtitle = "Detects sleep from screen-off gaps",
         checked = settings.sleepTrackingEnabled,
         enabled = settings.dailyStatsEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(sleepTrackingEnabled = it)) },
@@ -271,7 +266,6 @@ private fun BehaviourSection(
             onSettingsChange(settings.copy(minSleepGapHours = h))
         },
         label = { Text("Min sleep gap (hours)") },
-        supportingText = { Text("Minimum screen-off gap to count as sleep (1-8, default 3)") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(14.dp),
@@ -295,7 +289,6 @@ private fun BehaviourSection(
 
     SettingsToggleRow(
         title = "Session end sound",
-        subtitle = "Play a tick/cling when the session timer runs out",
         checked = settings.sessionEndSoundEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(sessionEndSoundEnabled = it)) },
     )
@@ -331,7 +324,6 @@ private fun ProductivitySection(
 
     SettingsToggleRow(
         title = "Leisure time",
-        subtitle = "Earn break minutes from productive task time",
         checked = settings.leisureTimeEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(leisureTimeEnabled = it)) },
     )
@@ -345,11 +337,6 @@ private fun ProductivitySection(
                 if (ratio != null) onSettingsChange(settings.copy(leisureTimeRatioPercent = ratio))
             },
             label = { Text("Leisure earn rate (%)") },
-            supportingText = {
-                Text(
-                    "Percent of productive session minutes earned as leisure time (0-200, default 27). Applies to sessions started after a change.",
-                )
-            },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -359,7 +346,6 @@ private fun ProductivitySection(
 
     SettingsToggleRow(
         title = "End-of-day summary",
-        subtitle = "Summary on rollover: today vs yesterday",
         checked = settings.endOfDaySummaryEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(endOfDaySummaryEnabled = it)) },
     )
@@ -367,7 +353,6 @@ private fun ProductivitySection(
 
     SettingsToggleRow(
         title = "Quotes",
-        subtitle = "Sends a random quote notification when a break session starts",
         checked = settings.quotesEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(quotesEnabled = it)) },
     )
@@ -375,26 +360,28 @@ private fun ProductivitySection(
     TextButton(onClick = onOpenQuotes) { Text("Manage quotes", color = Tide) }
 
     Spacer(Modifier.height(16.dp))
-    SettingsToggleRow(
-        title = "Require reflection on end",
-        subtitle = "Ask how it went when you end a session",
-        checked = settings.doneTextRequired,
-        onCheckedChange = { onSettingsChange(settings.copy(doneTextRequired = it)) },
+    MinWordsField(
+        label = "Leisure reason min words (0 = optional)",
+        value = settings.leisureReasonMinWords,
+        onValueChange = { onSettingsChange(settings.copy(leisureReasonMinWords = it)) },
     )
     Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.minReasonWords.toString(),
-        onValueChange = { v ->
-            val w = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 20) ?: settings.minReasonWords
-            onSettingsChange(settings.copy(minReasonWords = w))
-        },
-        label = { Text("Min reason words") },
-        supportingText = { Text("Minimum words for a typed reason (0 = optional, 1-20, default 4)") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
+    MinWordsField(
+        label = "Pause reason min words (0 = optional)",
+        value = settings.pauseReasonMinWords,
+        onValueChange = { onSettingsChange(settings.copy(pauseReasonMinWords = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+    MinWordsField(
+        label = "Extension reason min words (0 = optional)",
+        value = settings.extensionReasonMinWords,
+        onValueChange = { onSettingsChange(settings.copy(extensionReasonMinWords = it)) },
+    )
+    Spacer(Modifier.height(8.dp))
+    MinWordsField(
+        label = "Reflection min words (0 = optional)",
+        value = settings.reflectionMinWords,
+        onValueChange = { onSettingsChange(settings.copy(reflectionMinWords = it)) },
     )
     Spacer(Modifier.height(8.dp))
 }
@@ -409,7 +396,6 @@ private fun HabitInsightsSection(
 
     SettingsToggleRow(
         title = "Streak",
-        subtitle = "Consecutive days with tasks done",
         checked = settings.streakEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(streakEnabled = it)) },
     )
@@ -417,7 +403,6 @@ private fun HabitInsightsSection(
 
     SettingsToggleRow(
         title = "Habit graph",
-        subtitle = "Ranked task hours across your 7-day window",
         checked = settings.habitGraphEnabled,
         onCheckedChange = { onSettingsChange(settings.copy(habitGraphEnabled = it)) },
     )
@@ -506,9 +491,28 @@ private fun DiagnosticsSection(
 }
 
 @Composable
+private fun MinWordsField(
+    label: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+) {
+    OutlinedTextField(
+        value = value.toString(),
+        onValueChange = { v ->
+            val w = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 20) ?: value
+            onValueChange(w)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
 private fun SettingsToggleRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
@@ -522,9 +526,6 @@ private fun SettingsToggleRow(
             enabled = enabled,
             onCheckedChange = onCheckedChange,
         )
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = Foam)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Mist)
-        }
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = Foam)
     }
 }

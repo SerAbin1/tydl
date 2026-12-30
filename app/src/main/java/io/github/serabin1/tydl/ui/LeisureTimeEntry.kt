@@ -6,8 +6,8 @@ import io.github.serabin1.tydl.domain.Session
 
 /**
  * The leisure-time popup over the prompt: spend earned minutes on a taskless break. Minutes must
- * be 1..[maxMinutes] and within the remaining leisure balance, and the reason follows the same
- * configured [minReasonWords] rule as the task popup. State resets on every open.
+ * be 1..[maxMinutes] and within the remaining leisure balance, and the reason follows the
+ * configured [minReasonWords] rule. State resets on every open.
  *
  * [leisureTime] is the signed balance (positive = credit, negative = debt).
  *

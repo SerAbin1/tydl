@@ -149,7 +149,7 @@ object GuardEngine {
     fun reduce(
         state: GuardState,
         event: GuardEvent,
-        minReasonWords: Int = Reasons.DEFAULT_MIN_WORDS,
+        extensionReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
         maxExtensions: Int = Session.MAX_EXTENSIONS,
     ): GuardStep {
         val (base, expiredPause) = settleExpiredPause(state, event)
@@ -223,7 +223,7 @@ object GuardEngine {
                 }
 
                 is GuardEvent.Extend -> {
-                    onExtend(base, event, minReasonWords, maxExtensions)
+                    onExtend(base, event, extensionReasonMinWords, maxExtensions)
                 }
 
                 is GuardEvent.Paused -> {
@@ -253,13 +253,13 @@ object GuardEngine {
     private fun onExtend(
         state: GuardState,
         event: GuardEvent.Extend,
-        minReasonWords: Int,
+        extensionReasonMinWords: Int,
         maxExtensions: Int,
     ): GuardStep {
         val session = state.session ?: return GuardStep(state, GuardEffect.None)
         if (state.isPaused(event.now)) return GuardStep(state, GuardEffect.None)
         if (!session.canExtend(maxExtensions)) return GuardStep(state, GuardEffect.None)
-        if (Reasons.typed(event.reason, minReasonWords) == null) return GuardStep(state, GuardEffect.None)
+        if (Reasons.typed(event.reason, extensionReasonMinWords) == null) return GuardStep(state, GuardEffect.None)
         val safeMinutes = event.minutes.coerceIn(Session.MIN_MINUTES, Session.MAX_MINUTES_PER_GRANT)
         return GuardStep(
             state.copy(session = session.extend(event.now, safeMinutes)),
