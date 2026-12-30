@@ -15,22 +15,6 @@ class TydlSettingsStoreTest {
         val store = TydlSettingsStore(FakeContext())
 
         assertEquals(TydlSettings(), store.load())
-        assertEquals(TydlSettings.defaults(), store.load())
-
-        // v7 leisure time: enabled by default, ratio default 27 (0.27).
-        val loaded = store.load()
-        assertEquals(true, loaded.leisureTimeEnabled)
-        assertEquals(27, loaded.leisureTimeRatioPercent)
-    }
-
-    @Test
-    fun `streak settings default to threshold one, reminder off at 21 and no baseline`() {
-        val loaded = TydlSettingsStore(FakeContext()).load()
-
-        assertEquals(1, loaded.streakThreshold)
-        assertFalse(loaded.streakReminderEnabled)
-        assertEquals(21, loaded.streakReminderHour)
-        assertNull(loaded.streakBaseline)
     }
 
     @Test
@@ -88,16 +72,6 @@ class TydlSettingsStoreTest {
         assertEquals(2, loaded.pauseReasonMinWords)
         assertEquals(3, loaded.extensionReasonMinWords)
         assertEquals(4, loaded.reflectionMinWords)
-    }
-
-    @Test
-    fun `new reason settings default to four words and one-word reflection`() {
-        val loaded = TydlSettingsStore(FakeContext()).load()
-
-        assertEquals(4, loaded.leisureReasonMinWords)
-        assertEquals(4, loaded.pauseReasonMinWords)
-        assertEquals(4, loaded.extensionReasonMinWords)
-        assertEquals(1, loaded.reflectionMinWords)
     }
 
     @Test

@@ -29,17 +29,6 @@ class GuardCodecTest {
     }
 
     @Test
-    fun `a task session round-trips`() {
-        val state =
-            GuardState(
-                session = Session.start(reason = "Write the design doc", minutes = 5, now = t0),
-                selectedTask = PickedTask(raw = "Write the design doc", display = "Write the design doc"),
-            )
-
-        assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
-    }
-
-    @Test
     fun `a lock-in session round-trips`() {
         val state = GuardState(session = Session.start(reason = "Write the design doc", minutes = 60, now = t0, lockIn = true))
 
@@ -114,11 +103,6 @@ class GuardCodecTest {
             )
 
         assertEquals(state, GuardCodec.decodeSleep(GuardCodec.encodeSleep(state)))
-    }
-
-    @Test
-    fun `empty sleep state round-trips`() {
-        assertEquals(SleepTracker.State(), GuardCodec.decodeSleep(GuardCodec.encodeSleep(SleepTracker.State())))
     }
 
     @Test

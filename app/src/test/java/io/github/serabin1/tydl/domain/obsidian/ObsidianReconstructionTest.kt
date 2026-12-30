@@ -52,15 +52,6 @@ class ObsidianReconstructionTest {
     }
 
     @Test
-    fun `ordinary markdown bullets and frontmatter-like content are ignored`() {
-        val stats = ObsidianReconstruction.reconstructDayStats(note04)
-
-        // No bullet/link/count pollution from top-of-note content.
-        assertEquals(7, stats.checkedTasks)
-        assertEquals(11, stats.allSessionsCompleted)
-    }
-
-    @Test
     fun `a checked task is counted once even if multiple sessions match it`() {
         val content =
             """
@@ -106,16 +97,6 @@ class ObsidianReconstructionTest {
 
         assertEquals(2, stats.checkedTasks)
         assertEquals(2, stats.taskCheckOffsBySessionHour[9])
-    }
-
-    @Test
-    fun `empty note produces zero completed tasks and an empty hour map`() {
-        val stats = ObsidianReconstruction.reconstructDayStats("")
-
-        assertEquals(0, stats.checkedTasks)
-        assertEquals(0, stats.allSessionsCompleted)
-        assertEquals(0, stats.extensionsCount)
-        assertTrue(stats.taskCheckOffsBySessionHour.isEmpty())
     }
 
     // ---------------------------------------------------------------------

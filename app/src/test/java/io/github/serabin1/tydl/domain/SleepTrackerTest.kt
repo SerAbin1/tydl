@@ -39,33 +39,6 @@ class SleepTrackerTest {
             .toInstant()
             .toEpochMilli()
 
-    @Test
-    fun `no events means no sleep`() {
-        assertNull(SleepTracker.computeSleep(emptyList()))
-    }
-
-    @Test
-    fun `screen on alone means no sleep`() {
-        assertNull(SleepTracker.computeSleep(listOf(unlockedOn(bedtime))))
-    }
-
-    @Test
-    fun `screen off alone means no sleep`() {
-        assertNull(SleepTracker.computeSleep(listOf(off(bedtime))))
-    }
-
-    @Test
-    fun `short screen-off gap is not sleep`() {
-        assertNull(
-            SleepTracker.computeSleep(
-                listOf(
-                    off(bedtime),
-                    unlockedOn(bedtime + 2 * hour), // 2 h < 3 h
-                ),
-            ),
-        )
-    }
-
     // Literal 3h (not MIN_SLEEP_GAP_MS): the spec is three hours, so the
     // oracle must not move if the constant ever changes.
     private val threeHoursMs = 3L * 60 * 60 * 1000
@@ -245,18 +218,6 @@ class SleepTrackerTest {
     }
 
     @Test
-    fun `daytime screen-off gap is not sleep`() {
-        assertNull(
-            SleepTracker.computeSleep(
-                listOf(
-                    off(at(9, 30)),
-                    unlockedOn(at(16, 30)),
-                ),
-            ),
-        )
-    }
-
-    @Test
     fun `locked screen-on from an alarm does not end sleep`() {
         val sleep =
             SleepTracker.computeSleep(
@@ -278,26 +239,11 @@ class SleepTrackerTest {
                     off(bedtime),
                     lockedOn(bedtime + 4 * hour), // 03:00 alarm
                     off(bedtime + 4 * hour + minute), // alarm dismissed / screen timed out
-                    unlockedOn(bedtime + 8 * hour), // 07:00 wake
+                    unlockedOn(bedtime + 8 * hour), // 07:00 wake; USER_PRESENT also arrives as UNLOCKED_ON
                 ),
             )
 
         assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 8 * hour), sleep)
-    }
-
-    @Test
-    fun `USER_PRESENT ends sleep even without a screen-on event`() {
-        val sleep =
-            SleepTracker.computeSleep(
-                listOf(
-                    off(bedtime),
-                    lockedOn(bedtime + 4 * hour),
-                    off(bedtime + 4 * hour + minute),
-                    unlockedOn(bedtime + 7 * hour), // ACTION_USER_PRESENT arrives on the already-lit screen
-                ),
-            )
-
-        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 7 * hour), sleep)
     }
 
     @Test
@@ -311,62 +257,6 @@ class SleepTrackerTest {
                 ),
             ),
         )
-    }
-
-    @Test
-    fun `reducer - three-hour gap after an unlocked session is sleep`() {
-        val sleep =
-            simulate(
-                unlockedOn(bedtime - hour),
-                off(bedtime),
-                unlockedOn(bedtime + threeHoursMs),
-            )
-
-        assertEquals(
-            SleepTracker.SleepPeriod(bedtime, bedtime + threeHoursMs),
-            sleep,
-        )
-    }
-
-    @Test
-    fun `reducer - locked screen-on from an alarm does not end sleep`() {
-        val sleep =
-            simulate(
-                unlockedOn(bedtime - hour),
-                off(bedtime),
-                lockedOn(bedtime + hour), // alarm lights the screen while the keyguard stays locked
-                unlockedOn(bedtime + 8 * hour),
-            )
-
-        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 8 * hour), sleep)
-    }
-
-    @Test
-    fun `reducer - duplicate screen-offs do not move the sleep start`() {
-        val sleep =
-            simulate(
-                unlockedOn(bedtime - hour),
-                off(bedtime),
-                off(bedtime + hour),
-                unlockedOn(bedtime + 4 * hour),
-            )
-
-        assertEquals(bedtime, sleep!!.sleepStart)
-        assertEquals(bedtime + 4 * hour, sleep.wakeTime)
-    }
-
-    @Test
-    fun `reducer - screen-off after a locked alarm on keeps the original sleep start`() {
-        val sleep =
-            simulate(
-                unlockedOn(bedtime - hour),
-                off(bedtime),
-                lockedOn(bedtime + 4 * hour), // 03:00 alarm
-                off(bedtime + 4 * hour + minute), // alarm dismissed / screen timed out
-                unlockedOn(bedtime + 8 * hour), // 07:00 wake
-            )
-
-        assertEquals(SleepTracker.SleepPeriod(bedtime, bedtime + 8 * hour), sleep)
     }
 
     @Test

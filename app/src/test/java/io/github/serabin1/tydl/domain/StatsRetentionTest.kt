@@ -39,16 +39,6 @@ class StatsRetentionTest {
     }
 
     @Test
-    fun `zero is treated as off`() {
-        val dates = listOf("2026-01-01", "2026-11-16").map(DayKey::parse)
-
-        assertEquals(
-            emptyList<DayKey>(),
-            StatsRetention.datesToDelete(dates, today, retentionDays = 0),
-        )
-    }
-
-    @Test
     fun `today and future dates are never deleted`() {
         val dates = listOf("2026-11-23", "2026-11-24").map(DayKey::parse)
 

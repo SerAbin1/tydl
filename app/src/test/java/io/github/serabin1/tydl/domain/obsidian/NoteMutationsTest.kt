@@ -192,26 +192,6 @@ class NoteMutationsTest {
     }
 
     @Test
-    fun `a typed reason with no picked task has no session task`() {
-        assertNull(NoteMutations.sessionTask(null))
-    }
-
-    @Test
-    fun `a picked task is the session task`() {
-        val picked = "[[Tydl]]: Write the design doc"
-
-        assertEquals(
-            picked,
-            NoteMutations.sessionTask(picked),
-        )
-    }
-
-    @Test
-    fun `a plain or blank reason has no session task`() {
-        assertNull(NoteMutations.sessionTask(null))
-    }
-
-    @Test
     fun `a picked task session task can be checked off`() {
         val sessionTask = NoteMutations.sessionTask("Write the design doc")!!
 

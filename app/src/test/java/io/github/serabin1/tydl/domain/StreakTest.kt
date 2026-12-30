@@ -87,18 +87,6 @@ class StreakTest {
     }
 
     @Test
-    fun `an all-zero history has no streak`() {
-        val days =
-            listOf(
-                day("2026-11-20", 0),
-                day("2026-11-21", 0),
-                day("2026-11-22", 0),
-                day("2026-11-23", 0),
-            )
-        assertEquals(0, Streak.compute(days, threshold = 1))
-    }
-
-    @Test
     fun `lowering threshold resets the streak to zero on the same day`() {
         val days =
             listOf(

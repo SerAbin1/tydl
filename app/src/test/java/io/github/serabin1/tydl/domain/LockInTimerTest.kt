@@ -40,22 +40,15 @@ class LockInTimerTest {
     }
 
     @Test
-    fun `at the end the clock reads zero and the countdown is finished`() {
+    fun `at or past the end the clock reads zero and the countdown is finished`() {
         val session = Session.start(reason = "Email", minutes = 5, now = t0, lockIn = true)
 
-        val timer = LockInTimer.of(session, session.endsAt)
+        val atEnd = LockInTimer.of(session, session.endsAt)
+        assertEquals("00:00", atEnd.clock)
+        assertTrue(atEnd.finished)
 
-        assertEquals("00:00", timer.clock)
-        assertTrue(timer.finished)
-    }
-
-    @Test
-    fun `a past end clamps to zero instead of showing negative time`() {
-        val session = Session.start(reason = "Email", minutes = 5, now = t0, lockIn = true)
-
-        val timer = LockInTimer.of(session, session.endsAt + minute)
-
-        assertEquals("00:00", timer.clock)
-        assertTrue(timer.finished)
+        val pastEnd = LockInTimer.of(session, session.endsAt + minute)
+        assertEquals("00:00", pastEnd.clock)
+        assertTrue(pastEnd.finished)
     }
 }

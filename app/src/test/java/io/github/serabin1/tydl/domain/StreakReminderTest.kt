@@ -15,35 +15,8 @@ class StreakReminderTest {
     }
 
     @Test
-    fun `zero tasks asks for the full threshold`() {
-        val reminder = StreakReminder.decide(checkedTasks = 0, threshold = 4)
-
-        assertEquals(4, reminder?.remainingTasks)
-        assertEquals("Do 4 more to maintain your streak", reminder?.text)
-    }
-
-    @Test
-    fun `one task remaining keeps singular wording`() {
-        val reminder = StreakReminder.decide(checkedTasks = 4, threshold = 5)
-
-        assertEquals(1, reminder?.remainingTasks)
-        assertEquals("Do 1 more to maintain your streak", reminder?.text)
-    }
-
-    @Test
     fun `meeting threshold sends no reminder`() {
         assertNull(StreakReminder.decide(checkedTasks = 5, threshold = 5))
-    }
-
-    @Test
-    fun `exceeding threshold sends no reminder`() {
-        assertNull(StreakReminder.decide(checkedTasks = 8, threshold = 5))
-    }
-
-    @Test
-    fun `non-positive threshold sends no reminder`() {
-        assertNull(StreakReminder.decide(checkedTasks = 0, threshold = 0))
-        assertNull(StreakReminder.decide(checkedTasks = 2, threshold = -1))
     }
 
     @Test

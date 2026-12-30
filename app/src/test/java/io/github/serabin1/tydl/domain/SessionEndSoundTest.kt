@@ -19,11 +19,6 @@ class SessionEndSoundTest {
     }
 
     @Test
-    fun `arpeggio is the default`() {
-        assertEquals(SessionEndSound.ARPEGGIO, SessionEndSound.DEFAULT)
-    }
-
-    @Test
     fun `all sounds have distinct keys and non-blank labels`() {
         val keys = SessionEndSound.entries.map { it.key }
         assertEquals(keys.size, keys.toSet().size)

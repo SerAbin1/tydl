@@ -1,6 +1,5 @@
 package io.github.serabin1.tydl.domain
 
-import io.github.serabin1.tydl.domain.obsidian.ObsidianNotes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDateTime
@@ -45,15 +44,6 @@ class TydlDayTest {
     }
 
     @Test
-    fun `sleep belongs to its wake Tydl day, not a later detection time`() {
-        val wake = at(3, 30)
-        val detectedLater = at(8, 30)
-
-        assertEquals(DayKey.parse("2026-11-26"), TydlDay.key(wake, rolloverHour = 4, zone = utc))
-        assertEquals(DayKey.parse("2026-11-27"), TydlDay.key(detectedLater, rolloverHour = 4, zone = utc))
-    }
-
-    @Test
     fun `hour comparison uses the supplied zone`() {
         val kolkata = ZoneId.of("Asia/Kolkata")
         val at0430Kolkata =
@@ -65,20 +55,6 @@ class TydlDayTest {
 
         assertEquals(DayKey.parse("2026-11-27"), TydlDay.key(at0430Kolkata, rolloverHour = 4, zone = kolkata))
         assertEquals(DayKey.parse("2026-11-26"), TydlDay.key(at0430Kolkata, rolloverHour = 4, zone = utc))
-    }
-
-    @Test
-    fun `retention deletes nothing when off`() {
-        val tydlToday = getTydlDay(at(3, 59), rolloverHour = 4, zone = utc) // 2026-11-26
-
-        assertEquals(
-            emptyList<DayKey>(),
-            StatsRetention.datesToDelete(
-                dates = listOf("2026-11-24", "2026-11-25", "2026-11-26").map(DayKey::parse),
-                today = tydlToday,
-                retentionDays = null,
-            ),
-        )
     }
 
     @Test

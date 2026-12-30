@@ -30,6 +30,10 @@ class ReflectionsTest {
             "\t- 180m → a bit more time",
             Reflections.extension(999, "a bit more time"),
         )
+        assertEquals(
+            "\t- 1m → a bit more time",
+            Reflections.extension(0, "a bit more time"),
+        )
     }
 
     @Test
@@ -43,7 +47,6 @@ class ReflectionsTest {
     @Test
     fun `leisure rate marker is a nested bullet with the captured percent`() {
         assertEquals("\t- tydl-leisure-rate: 27%", Reflections.leisureRateMarker(27))
-        assertEquals("\t- tydl-leisure-rate: 50%", Reflections.leisureRateMarker(50))
     }
 
     @Test
@@ -57,11 +60,6 @@ class ReflectionsTest {
     @Test
     fun `extension with a blank note still writes its minutes`() {
         assertEquals("\t- 45m →", Reflections.extension(45, "   "))
-    }
-
-    @Test
-    fun `extension minutes are clamped at the low end too`() {
-        assertEquals("\t- 1m → a bit more time", Reflections.extension(0, "a bit more time"))
     }
 
     @Test

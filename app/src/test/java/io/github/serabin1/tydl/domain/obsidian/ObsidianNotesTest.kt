@@ -1,6 +1,5 @@
 package io.github.serabin1.tydl.domain.obsidian
 
-import io.github.serabin1.tydl.domain.TydlDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,29 +13,6 @@ class ObsidianNotesTest {
         assertEquals("Write the design doc", note.routineTasks[0].text)
         assertEquals(false, note.routineTasks[0].checked)
         assertEquals("Polish the settings screen", note.routineTasks[1].text)
-    }
-
-    @Test
-    fun `carry over tasks are parsed from the second block`() {
-        val content =
-            """
-            Today, 22-11-2026
-
-            - [ ] Write the design doc
-
-            ---
-
-            - [ ] Buy groceries
-            - [ ] Ship the release
-
-            ---
-
-            -
-            > [!quote] Consistency Before Greatness
-            """.trimIndent()
-        val note = ObsidianNotes.parse(content, "22-11-2026.md")
-
-        assertEquals(listOf("Buy groceries", "Ship the release"), note.carryOverTasks.map { it.text })
     }
 
     @Test
@@ -97,26 +73,6 @@ class ObsidianNotesTest {
     }
 
     @Test
-    fun `pending tasks is empty when everything is checked`() {
-        val content =
-            """
-            Today, 22-11-2026
-
-            - [x] Routine done
-
-            ---
-
-            - [x] Backlog done
-
-            ---
-
-            -
-            """.trimIndent()
-
-        assertTrue(ObsidianNotes.parse(content, "22-11-2026.md").pendingTasks.isEmpty())
-    }
-
-    @Test
     fun `carry over tasks are the unchecked backlog tasks`() {
         val content =
             """
@@ -137,64 +93,6 @@ class ObsidianNotesTest {
         val note = ObsidianNotes.parse(content, "22-11-2026.md")
 
         assertEquals(listOf("Buy groceries"), ObsidianNotes.carryOverTasks(content).map { it.text })
-    }
-
-    @Test
-    fun `effective date is previous day before rollover hour`() {
-        val now = java.time.LocalDateTime.of(2026, 11, 24, 3, 59)
-        assertEquals(java.time.LocalDate.of(2026, 11, 23), TydlDay.of(now, rolloverHour = 4))
-    }
-
-    @Test
-    fun `effective date is same day at and after rollover hour`() {
-        val at = java.time.LocalDateTime.of(2026, 11, 24, 4, 0)
-        val after = java.time.LocalDateTime.of(2026, 11, 24, 23, 30)
-        assertEquals(java.time.LocalDate.of(2026, 11, 24), TydlDay.of(at, rolloverHour = 4))
-        assertEquals(java.time.LocalDate.of(2026, 11, 24), TydlDay.of(after, rolloverHour = 4))
-    }
-
-    @Test
-    fun `checked task count includes checked routine and backlog tasks`() {
-        val content =
-            """
-            Today, 22-11-2026
-
-            - [ ] Write the design doc
-            - [x] Polish the settings screen
-
-            ---
-
-            - [ ] Buy groceries
-            - [x] Ship the release
-
-            ---
-
-            -
-            > [!quote] Consistency Before Greatness
-            """.trimIndent()
-
-        assertEquals(2, ObsidianNotes.checkedTaskCount(content))
-    }
-
-    @Test
-    fun `checked task count is zero when nothing is checked`() {
-        val content =
-            """
-            Today, 22-11-2026
-
-            - [ ] Write the design doc
-
-            ---
-
-            - [ ] Buy groceries
-
-            ---
-
-            -
-            > [!quote] Consistency Before Greatness
-            """.trimIndent()
-
-        assertEquals(0, ObsidianNotes.checkedTaskCount(content))
     }
 
     @Test

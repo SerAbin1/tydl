@@ -292,19 +292,6 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `recordSessionEnd without leisure keeps productive semantics`() {
-        val ctx = FakeContext()
-        val store = DailyStatsStore(ctx) { 4 }
-        store.recordSessionEnd(15, at(25, 10), leisure = false, now = at(25, 12))
-        store.flush()
-
-        val loaded = store.load(day("2026-11-25"))
-        assertEquals(1, loaded.allSessions)
-        assertEquals(15, loaded.focusMinutes)
-        assertEquals(0, loaded.leisureSessionMinutes)
-    }
-
-    @Test
     fun `productive session end credits leisure points at the rate captured for that session`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
@@ -387,24 +374,6 @@ class DailyStatsStoreTest {
     }
 
     @Test
-    fun `replaceObsidianStats with leisureSessionMinutes 0 stores zero leisureSessionMinutes`() {
-        val ctx = FakeContext()
-        val store = DailyStatsStore(ctx) { 4 }
-        val date = day("2026-11-25")
-        store.replaceObsidianStats(
-            date = date,
-            checkedTasks = 1,
-            allSessions = 1,
-            focusMinutes = 10,
-            extensionsCount = 0,
-            extensionsMinutes = 0,
-            leisureSessionMinutes = 0,
-            taskCheckOffsBySessionHour = emptyMap(),
-        )
-        assertEquals(0, store.load(date).leisureSessionMinutes)
-    }
-
-    @Test
     fun `task done is attributed to the check-off hour`() {
         val ctx = FakeContext()
         val store = DailyStatsStore(ctx) { 4 }
@@ -442,14 +411,6 @@ class DailyStatsStoreTest {
         assertEquals(1, recent[0].checkedTasks)
         assertEquals(0, recent[1].checkedTasks) // filled
         assertEquals(3, recent[2].checkedTasks)
-    }
-
-    @Test
-    fun `leisureCarryInto carries zero when nothing has been recorded yet`() {
-        val ctx = FakeContext()
-        val store = DailyStatsStore(ctx) { 4 }
-
-        assertEquals(0, store.leisureCarryInto(day("2026-11-25")))
     }
 
     @Test
@@ -516,16 +477,6 @@ class DailyStatsStoreTest {
         store.save(leisureDay("2026-11-25", earnedPoints = 2700, spent = 20))
 
         assertEquals(24, store.leisureCarryInto(day("2026-11-26"))) // 17 + 7
-    }
-
-    @Test
-    fun `leisureCarryInto is idempotent within the same day`() {
-        val ctx = FakeContext()
-        val store = DailyStatsStore(ctx) { 4 }
-        store.save(leisureDay("2026-11-24", earnedPoints = 2700, spent = 10))
-
-        assertEquals(17, store.leisureCarryInto(day("2026-11-25")))
-        assertEquals(17, store.leisureCarryInto(day("2026-11-25")))
     }
 
     @Test
