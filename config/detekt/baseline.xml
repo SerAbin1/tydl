@@ -12,7 +12,6 @@
     <ID>CognitiveComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>CognitiveComplexMethod:ReminderEntry.kt:@Composable private fun InlineDatePicker</ID>
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
-    <ID>CognitiveComplexMethod:TaskDisplay.kt:TaskDisplay$fun display: String</ID>
     <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
@@ -21,7 +20,6 @@
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>CyclomaticComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
-    <ID>CyclomaticComplexMethod:TaskDisplay.kt:TaskDisplay$fun display: String</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
     <ID>LongMethod:AddTaskEntry.kt:@Composable fun AddTaskEntry</ID>
     <ID>LongMethod:DailyNoteRollover.kt:DailyNoteRollover$suspend fun ensureTodaySnapshot: RolloverSnapshot</ID>
