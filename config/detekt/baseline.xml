@@ -4,7 +4,6 @@
   <CurrentIssues>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>

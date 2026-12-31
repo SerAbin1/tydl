@@ -131,6 +131,9 @@ fun MainScreen(
             0
         }
     val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
+    val needsSetup =
+        listOf(overlayGranted, notificationsGranted, deviceAdminGranted, exactAlarmGranted)
+            .any { !it }
 
     Column(
         modifier =
@@ -257,7 +260,7 @@ fun MainScreen(
             onResume = onResume,
         )
 
-        if (!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted) {
+        if (needsSetup) {
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "SETUP",
