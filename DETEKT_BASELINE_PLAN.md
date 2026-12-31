@@ -81,10 +81,14 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
 6. ~~`TaskDisplay.display`: split wikilink and markdown-link render passes.~~ Done.
    - Extracted `replaceWikilinks`, `wikiReplacement`, and `replaceMarkdownLinks`.
    - Removed the `CognitiveComplexMethod` and `CyclomaticComplexMethod` entries (44 → 42).
-7. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: audit each screen for
+7. ~~`DailyNoteRollover.ensureTodaySnapshot`: split the locked rollover pass into stages.~~ Done.
+   - Extracted `rolloverLocked`, `carryBacklog`, and `applyPlan`; `ensureTodaySnapshot`
+     delegates under the lock. Snapshot values and read/write ordering are unchanged.
+   - Removed the `LongMethod` and `CognitiveComplexMethod` entries (42 → 40).
+8. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: audit each screen for
    cohesion. If it is long because it mixes different concerns, split those concerns; if it
    is one cohesive screen, consider a reviewed suppression rather than cosmetic extraction.
-8. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
+9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to
    hide them.

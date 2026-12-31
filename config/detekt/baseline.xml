@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CognitiveComplexMethod:DailyNoteRollover.kt:DailyNoteRollover$suspend fun ensureTodaySnapshot: RolloverSnapshot</ID>
     <ID>CognitiveComplexMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
     <ID>CognitiveComplexMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>CognitiveComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
@@ -22,7 +21,6 @@
     <ID>CyclomaticComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
     <ID>LongMethod:AddTaskEntry.kt:@Composable fun AddTaskEntry</ID>
-    <ID>LongMethod:DailyNoteRollover.kt:DailyNoteRollover$suspend fun ensureTodaySnapshot: RolloverSnapshot</ID>
     <ID>LongMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
     <ID>LongMethod:EarlyEndScreen.kt:@Composable fun EarlyEndScreen</ID>
     <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
