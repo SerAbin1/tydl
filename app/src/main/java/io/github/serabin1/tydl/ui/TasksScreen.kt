@@ -65,6 +65,15 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private class TasksPopups {
+    var showLeisure by mutableStateOf(false)
+    var showAddTask by mutableStateOf(false)
+    var showReasonTime by mutableStateOf(false)
+    var pendingTask by mutableStateOf<Task?>(null)
+    var optionsTask by mutableStateOf<Task?>(null)
+    var reminderTask by mutableStateOf<Task?>(null)
+}
+
 /**
  * The unlock prompt: one continuous list of [actions]. Task buttons keep their Obsidian order;
  * Leisure, Add task and Just 1 min sit at random positions among them, so none has a memorisable
@@ -84,12 +93,7 @@ fun TasksScreen(
     onJustAMinute: () -> Unit,
     onTurnOffPhone: () -> Unit,
 ) {
-    var showLeisure by remember { mutableStateOf(false) }
-    var showAddTask by remember { mutableStateOf(false) }
-    var showReasonTime by remember { mutableStateOf(false) }
-    var pendingTask by remember { mutableStateOf<Task?>(null) }
-    var optionsTask by remember { mutableStateOf<Task?>(null) }
-    var reminderTask by remember { mutableStateOf<Task?>(null) }
+    val popups = remember { TasksPopups() }
     Box(
         modifier =
             Modifier
@@ -113,122 +117,33 @@ fun TasksScreen(
                 PowerButton(onClick = onTurnOffPhone)
             }
             Spacer(Modifier.height(24.dp))
-            actions.forEach { action ->
-                when (action) {
-                    is PromptAction.TaskAction -> {
-                        PromptActionButton(
-                            onClick = {
-                                pendingTask = action.task
-                                showReasonTime = true
-                            },
-                            onLongClick = { optionsTask = action.task },
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = TaskDisplay.display(action.task),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Tide,
-                                )
-                                action.task.reminder?.let { at ->
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "\uD83D\uDD14 ${reminderLabel(at)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Mist,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    PromptAction.AddTaskAction -> {
-                        PromptActionButton(onClick = { showAddTask = true }) {
-                            Text("Add task", style = MaterialTheme.typography.titleSmall, color = Tide)
-                        }
-                    }
-
-                    PromptAction.LeisureAction -> {
-                        PromptActionButton(onClick = { showLeisure = true }) {
-                            // Always tappable: at 0 (or in debt) the popup opens with Start disabled.
-                            val remainingMinutes = leisureTime.coerceAtLeast(0)
-                            val leisureColor = if (remainingMinutes == 0) Mist else Tide
-                            Text(
-                                text =
-                                    if (leisureTime < 0) {
-                                        "Leisure · ${DurationFormat.minutes(-leisureTime.toLong())} in debt"
-                                    } else {
-                                        "Leisure · ${DurationFormat.minutes(remainingMinutes.toLong())} left"
-                                    },
-                                style = MaterialTheme.typography.titleSmall,
-                                color = leisureColor,
-                            )
-                        }
-                    }
-
-                    PromptAction.JustAMinuteAction -> {
-                        PromptActionButton(onClick = onJustAMinute) {
-                            Text(
-                                "Just 1 min",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Tide,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
+            TasksActionList(
+                actions = actions,
+                leisureTime = leisureTime,
+                onTaskClick = { task ->
+                    popups.pendingTask = task
+                    popups.showReasonTime = true
+                },
+                onTaskLongClick = { task -> popups.optionsTask = task },
+                onAddTask = { popups.showAddTask = true },
+                onLeisure = { popups.showLeisure = true },
+                onJustAMinute = onJustAMinute,
+            )
             Spacer(Modifier.height(32.dp))
         }
-        LeisureTimeEntry(
-            open = showLeisure,
+        TasksPromptPopups(
+            popups = popups,
             leisureTime = leisureTime,
             maxMinutes = maxMinutes,
-            minReasonWords = leisureReasonMinWords,
-            onDismiss = { showLeisure = false },
-            onStart = onLeisure,
+            leisureReasonMinWords = leisureReasonMinWords,
+            onLeisure = onLeisure,
+            onAddTask = onAddTask,
+            onTask = onTask,
         )
-        AddTaskEntry(
-            open = showAddTask,
-            onDismiss = { showAddTask = false },
-            onAdd = onAddTask,
-        )
-        ReasonTimeEntry(
-            open = showReasonTime,
-            initialReason = pendingTask?.let { TaskDisplay.display(it) } ?: "",
-            maxMinutes = maxMinutes,
-            onDismiss = {
-                showReasonTime = false
-                pendingTask = null
-            },
-            onStart = { reason, minutes, lockIn ->
-                val task = pendingTask ?: return@ReasonTimeEntry
-                onTask(task, reason, minutes, lockIn)
-                showReasonTime = false
-                pendingTask = null
-            },
-        )
-        optionsTask?.let { task ->
-            TaskOptionsMenu(
-                task = task,
-                onDismiss = { optionsTask = null },
-                onReminder = {
-                    optionsTask = null
-                    reminderTask = task
-                },
-                onRemoveReminder = {
-                    optionsTask = null
-                    onRemoveReminder(task)
-                },
-            )
-        }
-        ReminderEntry(
-            task = reminderTask,
-            onDismiss = { reminderTask = null },
-            onSave = { task, at ->
-                reminderTask = null
-                onSetReminder(task, at)
-            },
+        TasksTaskPopups(
+            popups = popups,
+            onRemoveReminder = onRemoveReminder,
+            onSetReminder = onSetReminder,
         )
     }
 }
@@ -372,4 +287,176 @@ private fun PromptActionButton(
             content()
         }
     }
+}
+
+@Composable
+private fun TasksActionList(
+    actions: List<PromptAction>,
+    leisureTime: Int,
+    onTaskClick: (Task) -> Unit,
+    onTaskLongClick: (Task) -> Unit,
+    onAddTask: () -> Unit,
+    onLeisure: () -> Unit,
+    onJustAMinute: () -> Unit,
+) {
+    actions.forEach { action ->
+        TaskActionItem(
+            action = action,
+            leisureTime = leisureTime,
+            onTaskClick = onTaskClick,
+            onTaskLongClick = onTaskLongClick,
+            onAddTask = onAddTask,
+            onLeisure = onLeisure,
+            onJustAMinute = onJustAMinute,
+        )
+    }
+}
+
+@Composable
+private fun TaskActionItem(
+    action: PromptAction,
+    leisureTime: Int,
+    onTaskClick: (Task) -> Unit,
+    onTaskLongClick: (Task) -> Unit,
+    onAddTask: () -> Unit,
+    onLeisure: () -> Unit,
+    onJustAMinute: () -> Unit,
+) {
+    when (action) {
+        is PromptAction.TaskAction -> {
+            PromptActionButton(
+                onClick = { onTaskClick(action.task) },
+                onLongClick = { onTaskLongClick(action.task) },
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = TaskDisplay.display(action.task),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Tide,
+                    )
+                    action.task.reminder?.let { at ->
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "\uD83D\uDD14 ${reminderLabel(at)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Mist,
+                        )
+                    }
+                }
+            }
+        }
+
+        PromptAction.AddTaskAction -> {
+            PromptActionButton(onClick = onAddTask) {
+                Text("Add task", style = MaterialTheme.typography.titleSmall, color = Tide)
+            }
+        }
+
+        PromptAction.LeisureAction -> {
+            LeisureActionButton(leisureTime, onLeisure)
+        }
+
+        PromptAction.JustAMinuteAction -> {
+            PromptActionButton(onClick = onJustAMinute) {
+                Text(
+                    "Just 1 min",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Tide,
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun LeisureActionButton(
+    leisureTime: Int,
+    onClick: () -> Unit,
+) {
+    PromptActionButton(onClick = onClick) {
+        val remainingMinutes = leisureTime.coerceAtLeast(0)
+        val leisureColor = if (remainingMinutes == 0) Mist else Tide
+        Text(
+            text =
+                if (leisureTime < 0) {
+                    "Leisure · ${DurationFormat.minutes(-leisureTime.toLong())} in debt"
+                } else {
+                    "Leisure · ${DurationFormat.minutes(remainingMinutes.toLong())} left"
+                },
+            style = MaterialTheme.typography.titleSmall,
+            color = leisureColor,
+        )
+    }
+}
+
+@Composable
+private fun TasksPromptPopups(
+    popups: TasksPopups,
+    leisureTime: Int,
+    maxMinutes: Int,
+    leisureReasonMinWords: Int,
+    onLeisure: (minutes: Int, reason: String) -> Unit,
+    onAddTask: (String) -> Unit,
+    onTask: (Task, String, Int, Boolean) -> Unit,
+) {
+    LeisureTimeEntry(
+        open = popups.showLeisure,
+        leisureTime = leisureTime,
+        maxMinutes = maxMinutes,
+        minReasonWords = leisureReasonMinWords,
+        onDismiss = { popups.showLeisure = false },
+        onStart = onLeisure,
+    )
+    AddTaskEntry(
+        open = popups.showAddTask,
+        onDismiss = { popups.showAddTask = false },
+        onAdd = onAddTask,
+    )
+    ReasonTimeEntry(
+        open = popups.showReasonTime,
+        initialReason = popups.pendingTask?.let { TaskDisplay.display(it) } ?: "",
+        maxMinutes = maxMinutes,
+        onDismiss = {
+            popups.showReasonTime = false
+            popups.pendingTask = null
+        },
+        onStart = { reason, minutes, lockIn ->
+            val task = popups.pendingTask ?: return@ReasonTimeEntry
+            onTask(task, reason, minutes, lockIn)
+            popups.showReasonTime = false
+            popups.pendingTask = null
+        },
+    )
+}
+
+@Composable
+private fun TasksTaskPopups(
+    popups: TasksPopups,
+    onRemoveReminder: (Task) -> Unit,
+    onSetReminder: (Task, LocalDateTime) -> Unit,
+) {
+    popups.optionsTask?.let { task ->
+        TaskOptionsMenu(
+            task = task,
+            onDismiss = { popups.optionsTask = null },
+            onReminder = {
+                popups.optionsTask = null
+                popups.reminderTask = task
+            },
+            onRemoveReminder = {
+                popups.optionsTask = null
+                onRemoveReminder(task)
+            },
+        )
+    }
+    ReminderEntry(
+        task = popups.reminderTask,
+        onDismiss = { popups.reminderTask = null },
+        onSave = { task, at ->
+            popups.reminderTask = null
+            onSetReminder(task, at)
+        },
+    )
 }

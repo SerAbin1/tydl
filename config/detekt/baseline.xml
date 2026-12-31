@@ -5,7 +5,6 @@
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
-    <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
@@ -17,7 +16,6 @@
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun BehaviourSection</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun ProductivitySection</ID>
     <ID>LongMethod:StatsDashboard.kt:@Composable internal fun StatsDashboard</ID>
-    <ID>LongMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>TooManyFunctions:DailyStatsStore.kt:DailyStatsStore : ObsidianStatsTarget</ID>
     <ID>TooManyFunctions:GuardActions.kt:GuardActions</ID>
     <ID>TooManyFunctions:GuardService.kt:GuardService : Service</ID>

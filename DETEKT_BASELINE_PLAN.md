@@ -110,6 +110,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      `CognitiveComplexMethod` (25 → 23).
    - Done (`ExpiryScreen`): extracted `ExpirySummary` and `ExpiryActions`; removed
      `LongMethod` and `CognitiveComplexMethod` (23 → 21).
+   - Done (`TasksScreen`): added `TasksPopups` and extracted `TasksActionList`,
+     `TaskActionItem`, `LeisureActionButton`, `TasksPromptPopups`, and `TasksTaskPopups`;
+     removed `LongMethod` and `CognitiveComplexMethod` (21 → 19).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to
