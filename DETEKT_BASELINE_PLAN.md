@@ -95,7 +95,10 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    is one cohesive screen, consider a reviewed suppression rather than cosmetic extraction.
    - Done (`ReminderEntry.InlineDatePicker`): extracted `CalendarHeader`,
      `CalendarWeekdays`, `CalendarRows`, and `CalendarDayCell`; removed the `LongMethod` and
-     `CognitiveComplexMethod` entries (34 → 32). `ReminderEntry` itself remains.
+     `CognitiveComplexMethod` entries (34 → 32).
+   - Done (`ReminderEntry`): introduced `ReminderDraft` plus `ReminderModal`,
+     `ReminderTimeField`, `ReminderDateSection`, and `ReminderActions`; removed
+     `LongMethod`, `CyclomaticComplexMethod`, and `CognitiveComplexMethod` (32 → 29).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to
