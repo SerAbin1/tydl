@@ -4,7 +4,6 @@
   <CurrentIssues>
     <ID>CognitiveComplexMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
     <ID>CognitiveComplexMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
-    <ID>CognitiveComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>CognitiveComplexMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
@@ -14,7 +13,6 @@
     <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
-    <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>CyclomaticComplexMethod:LogsScreen.kt:private fun tagColor: Color</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
@@ -26,7 +24,6 @@
     <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>LongMethod:GuardService.kt:GuardService$@Composable private fun OverlayContent</ID>
     <ID>LongMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
-    <ID>LongMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>LongMethod:LogsScreen.kt:@Composable fun LogsScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>

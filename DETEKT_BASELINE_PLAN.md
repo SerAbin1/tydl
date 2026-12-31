@@ -63,11 +63,11 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      `GuardService.expiryScreen`; removed the two `ComplexCondition` entries (46 → 44).
      `MainActivity`'s fallback expiry still spells out the two toggles and should use the
      same predicate in a later step.
-   - `GuardService.handle` remains: it can be split into helper functions (alarms, quote,
-     effect dispatch, overlay cleanup) without behaviour changes, but since it is an untested
-     shell path, verify ordering carefully or add characterization coverage first. Splitting
-     its helpers into collaborators would also address the class-level `LargeClass` /
-     `TooManyFunctions` entries instead of increasing the service's own function count.
+   - Done (`GuardService.handle`): extracted `updateSessionEndAlarm`, `maybeShowStartQuote`,
+     `applyEffect`, and `dismissStaleOverlays` in the same order; removed the
+     `CognitiveComplexMethod`, `CyclomaticComplexMethod`, and `LongMethod` entries
+     (40 → 37). The service's `LargeClass` / `TooManyFunctions` entries remain until
+     collaborators are separated.
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
 4. ~~`GuardCodec` encode/decode: serialize fields with a small helper/table.~~ Done.
    - `GuardCodec.encode` now assembles the same v14 fields from `encodeSessionCore`,

@@ -28,6 +28,7 @@ import io.github.serabin1.tydl.domain.GuardEffect
 import io.github.serabin1.tydl.domain.GuardEngine
 import io.github.serabin1.tydl.domain.GuardEvent
 import io.github.serabin1.tydl.domain.GuardState
+import io.github.serabin1.tydl.domain.GuardStep
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
@@ -471,6 +472,25 @@ class GuardService : Service() {
             state = step.state
             store.save(state)
         }
+        updateSessionEndAlarm(event, step, settings)
+        sessionNotes.onGuardEvent(event, step)
+        maybeShowStartQuote(event, settings)
+        // Cheap and silent, and it keeps a paused guard from claiming to be paused after it ends.
+        notifyGuard()
+        TydlLog.i(
+            LogTag.SESSION,
+            "event=${event.describe()} effect=${step.effect.describe()} state=${stateLabel()}",
+        )
+        applyEffect(step.effect, settings)
+        dismissStaleOverlays(event)
+        if (changed) wakeSignal.trySend(Unit)
+    }
+
+    private fun updateSessionEndAlarm(
+        event: GuardEvent,
+        step: GuardStep,
+        settings: TydlSettings,
+    ) {
         // Schedule / reschedule the exact alarm when a session starts, is extended, or a pause ends.
         // Pausing cancels it so it cannot clang mid-pause; the resume path re-arms the shifted end.
         if (settings.sessionEndSoundEnabled) {
@@ -501,7 +521,12 @@ class GuardService : Service() {
         if (event is GuardEvent.End || event is GuardEvent.EndEarly) {
             cancelSessionEndAlarm()
         }
-        sessionNotes.onGuardEvent(event, step)
+    }
+
+    private fun maybeShowStartQuote(
+        event: GuardEvent,
+        settings: TydlSettings,
+    ) {
         val nonTaskSession = state.session?.isBreakSession == true
         if (event is GuardEvent.Start && nonTaskSession && settings.quotesEnabled) {
             if (kotlin.random.Random.nextFloat() < 0.5f) {
@@ -510,13 +535,13 @@ class GuardService : Service() {
                 }
             }
         }
-        // Cheap and silent, and it keeps a paused guard from claiming to be paused after it ends.
-        notifyGuard()
-        TydlLog.i(
-            LogTag.SESSION,
-            "event=${event.describe()} effect=${step.effect.describe()} state=${stateLabel()}",
-        )
-        when (step.effect) {
+    }
+
+    private fun applyEffect(
+        effect: GuardEffect,
+        settings: TydlSettings,
+    ) {
+        when (effect) {
             GuardEffect.ShowReasonTime -> {
                 showReasonTime()
             }
@@ -540,12 +565,14 @@ class GuardService : Service() {
                 Unit
             }
         }
+    }
+
+    private fun dismissStaleOverlays(event: GuardEvent) {
         val now = now()
         // The expiry cannot show over the keyguard: clear it on screen-off so the next unlock
         // rebuilds a fresh one from the retained overrun session.
         if (event is GuardEvent.ScreenOff || state.session?.isOverrun(now) != true) dismissExpiry()
         if (state.completedSession == null) dismissDone()
-        if (changed) wakeSignal.trySend(Unit)
     }
 
     private fun showReasonTime() {
