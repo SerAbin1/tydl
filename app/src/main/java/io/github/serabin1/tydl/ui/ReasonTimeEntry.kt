@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +99,51 @@ internal fun ReasonTimePopup(
             leisureRemainingMinutes = leisureBalance,
         )
 
+    ReasonTimeModal(onDismiss) {
+        if (leisureBalance != null) {
+            LeisureBalanceHeader(leisureBalance)
+        }
+        ReasonTimeFields(
+            reasonText = reasonText,
+            onReasonChange = { reasonText = it },
+            reasonLocked = reasonLocked,
+            minutesText = minutesText,
+            onMinutesChange = { minutesText = it },
+        )
+        if (draft.exceedsLeisure) {
+            LeisureExceededWarning(leisureBalance, draft.remainingMinutes)
+        }
+        if (lockInAllowed) {
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                LockInToggle(lockedIn = lockIn, onToggle = { lockIn = !lockIn })
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        ReasonTimeActions(
+            canStart = draft.canStart,
+            confirmLabel = confirmLabel,
+            onDismiss = onDismiss,
+            onConfirm = {
+                val chosenReason = draft.reason
+                val chosenMinutes = draft.minutes
+                if (chosenReason != null && chosenMinutes != null) {
+                    onStart(chosenReason, chosenMinutes, lockIn)
+                    onDismiss()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ReasonTimeModal(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Box(
         modifier =
             Modifier
@@ -123,70 +169,64 @@ internal fun ReasonTimePopup(
                         onClick = {},
                     ),
         ) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                if (leisureBalance != null) {
-                    val remaining = leisureBalance.coerceAtLeast(0)
-                    Text(
-                        text =
-                            if (leisureBalance < 0) {
-                                "${DurationFormat.minutes(-leisureBalance.toLong())} in debt"
-                            } else {
-                                "${DurationFormat.minutes(remaining.toLong())} left"
-                            },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Mist,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
-                ReasonTimeFields(
-                    reasonText = reasonText,
-                    onReasonChange = { reasonText = it },
-                    reasonLocked = reasonLocked,
-                    minutesText = minutesText,
-                    onMinutesChange = { minutesText = it },
-                )
-                if (draft.exceedsLeisure) {
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text =
-                            if ((leisureBalance ?: 0) < 0) {
-                                "${DurationFormat.minutes(-(leisureBalance ?: 0).toLong())} in debt — do a task to earn more"
-                            } else {
-                                "Only ${DurationFormat.minutes((draft.remainingMinutes ?: 0).toLong())} earned — do a task to earn more"
-                            },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (lockInAllowed) {
-                    Spacer(Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LockInToggle(lockedIn = lockIn, onToggle = { lockIn = !lockIn })
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        enabled = draft.canStart,
-                        onClick = {
-                            val chosenReason = draft.reason ?: return@TextButton
-                            val chosenMinutes = draft.minutes ?: return@TextButton
-                            onStart(chosenReason, chosenMinutes, lockIn)
-                            onDismiss()
-                        },
-                    ) {
-                        Text(confirmLabel)
-                    }
-                }
-            }
+            Column(modifier = Modifier.padding(24.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun LeisureBalanceHeader(leisureBalance: Int) {
+    val remaining = leisureBalance.coerceAtLeast(0)
+    Text(
+        text =
+            if (leisureBalance < 0) {
+                "${DurationFormat.minutes(-leisureBalance.toLong())} in debt"
+            } else {
+                "${DurationFormat.minutes(remaining.toLong())} left"
+            },
+        style = MaterialTheme.typography.bodyLarge,
+        color = Mist,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun LeisureExceededWarning(
+    leisureBalance: Int?,
+    remainingMinutes: Int?,
+) {
+    val balance = leisureBalance ?: 0
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text =
+            if (balance < 0) {
+                "${DurationFormat.minutes(-balance.toLong())} in debt — do a task to earn more"
+            } else {
+                "Only ${DurationFormat.minutes((remainingMinutes ?: 0).toLong())} earned — do a task to earn more"
+            },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
+private fun ReasonTimeActions(
+    canStart: Boolean,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+        Spacer(Modifier.width(8.dp))
+        TextButton(
+            enabled = canStart,
+            onClick = onConfirm,
+        ) {
+            Text(confirmLabel)
         }
     }
 }

@@ -5,7 +5,6 @@
     <ID>CognitiveComplexMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>CognitiveComplexMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
     <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
@@ -17,7 +16,6 @@
     <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>LongMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun BehaviourSection</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun ProductivitySection</ID>
     <ID>LongMethod:StatsDashboard.kt:@Composable internal fun StatsDashboard</ID>
