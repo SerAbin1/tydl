@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## v9.3.1 
+
+### Fixed
+
+- Pause while in session now only writes a nested bullet to the session reflection
+
 ## v9.3.0
 
 ### Added
