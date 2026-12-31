@@ -1,5 +1,6 @@
 package io.github.serabin1.tydl.ui
 
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -7,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -88,52 +90,14 @@ fun MainScreen(
     onOpenSettings: () -> Unit,
     onDaysWindowChange: (Int) -> Unit,
 ) {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val context = LocalContext.current
-    val session = state.session
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            now = System.currentTimeMillis()
-        }
-    }
-
-    val sessionTitle: String
-    val sessionDetail: String
-    when {
-        state.isPaused(now) -> {
-            val until = DateFormat.getTimeFormat(context).format(Date(state.pausedUntil))
-            sessionTitle = "Paused"
-            sessionDetail = "No prompts until $until."
-        }
-
-        session == null -> {
-            sessionTitle = "Guarding"
-            sessionDetail = "You'll be asked for a reason on your next unlock."
-        }
-
-        session.isOverrun(now) -> {
-            sessionTitle = "\u201C${session.reason}\u201D"
-            sessionDetail = "${DurationFormat.minutes(session.elapsedMinutes(now).toLong())} in — time's up."
-        }
-
-        else -> {
-            sessionTitle = "\u201C${session.reason}\u201D"
-            sessionDetail = "${DurationFormat.minutes(session.remainingMinutes(now).toLong())} left."
-        }
-    }
-
+    val now = rememberNow()
+    val status = sessionStatus(state, now, LocalContext.current)
     val streak =
         if (streakEnabled) {
             Streak.compute(statsHistory, threshold = streakThreshold, baseline = streakBaseline)
         } else {
             0
         }
-    val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
-    val needsSetup =
-        listOf(overlayGranted, notificationsGranted, deviceAdminGranted, exactAlarmGranted)
-            .any { !it }
 
     Column(
         modifier =
@@ -145,171 +109,28 @@ fun MainScreen(
                 .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(32.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text(
-                    text = "DAILY STATS",
-                    style = MaterialTheme.typography.labelLarge,
-                    letterSpacing = 4.sp,
-                    color = Tide,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "How your digital day is going.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Mist,
-                )
-            }
-            TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
-        }
-
-        if (statsEnabled && streakEnabled) {
-            val todayTasks = statsHistory.lastOrNull()?.checkedTasks ?: 0
-            StreakCircle(
-                streak = streak,
-                todayTasks = todayTasks,
-                threshold = streakThreshold,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-        }
-
-        Spacer(Modifier.height(20.dp))
-
-        if (statsEnabled && statsHistory.isNotEmpty()) {
-            StatsDashboard(
-                history = statsHistory,
-                daysWindow = daysWindow,
-                onDaysWindowChange = onDaysWindowChange,
-                leisureTimeEnabled = leisureTimeEnabled,
-                leisureCarriedOverMinutes = leisureCarriedOverMinutes,
-            )
-        } else {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, Edge),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Daily stats are off", style = MaterialTheme.typography.titleSmall, color = Foam)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Enable them in settings to see trends and charts.", style = MaterialTheme.typography.bodySmall, color = Mist)
-                }
-            }
-        }
-
-        if (statsEnabled && habitRanking != null) {
-            HabitGraphCard(ranking = habitRanking)
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = "CURRENT SESSION",
-            style = MaterialTheme.typography.labelSmall,
-            letterSpacing = 3.sp,
-            color = Mist,
+        HeaderSection(statsEnabled, streakEnabled, streak, streakThreshold, statsHistory, onOpenSettings)
+        StatsSection(
+            statsEnabled = statsEnabled,
+            statsHistory = statsHistory,
+            habitGraphEnabled = habitGraphEnabled,
+            daysWindow = daysWindow,
+            onDaysWindowChange = onDaysWindowChange,
+            leisureTimeEnabled = leisureTimeEnabled,
+            leisureCarriedOverMinutes = leisureCarriedOverMinutes,
         )
-        Spacer(Modifier.height(8.dp))
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(20.dp)) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 100.dp)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    Text(
-                        text = sessionTitle,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Foam,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(text = sessionDetail, style = MaterialTheme.typography.bodyMedium, color = Mist)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Last unlock: ${RelativeTime.describe(now, lastUnlockAt)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Mist,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        if (session != null && !state.isPaused(now)) {
-            OutlinedButton(
-                onClick = onEndEarly,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("End session early") }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        PausePanel(
-            isPaused = state.isPaused(now),
-            pauseReasonMinWords = pauseReasonMinWords,
-            quickPauseMinutes = quickPauseMinutes,
-            pauseMaxMinutes = pauseMaxMinutes,
-            onPause = onPause,
-            onResume = onResume,
+        CurrentSessionSection(state, status, now, lastUnlockAt, onEndEarly)
+        PausePanel(state.isPaused(now), pauseReasonMinWords, quickPauseMinutes, pauseMaxMinutes, onPause, onResume)
+        SetupSection(
+            overlayGranted = overlayGranted,
+            notificationsGranted = notificationsGranted,
+            deviceAdminGranted = deviceAdminGranted,
+            exactAlarmGranted = exactAlarmGranted,
+            onAllowOverlay = onAllowOverlay,
+            onAllowNotifications = onAllowNotifications,
+            onAllowDeviceAdmin = onAllowDeviceAdmin,
+            onAllowExactAlarm = onAllowExactAlarm,
         )
-
-        if (needsSetup) {
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = "SETUP",
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 3.sp,
-                color = Mist,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (!overlayGranted) {
-                SetupCard(
-                    title = "Display over other apps",
-                    body =
-                        "Without this, Tydl can only nag you with a notification instead of showing " +
-                            "the prompt on top of whatever you opened.",
-                    action = "Allow",
-                    onClick = onAllowOverlay,
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            if (!notificationsGranted) {
-                SetupCard(
-                    title = "Notifications",
-                    body = "The guard needs a visible notification to keep running in the background.",
-                    action = "Allow",
-                    onClick = onAllowNotifications,
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            if (!deviceAdminGranted) {
-                SetupCard(
-                    title = "Device admin",
-                    body =
-                        "Required for \"I'm done\" to lock your screen. Without it, Tydl can end " +
-                            "the session but cannot turn the screen off.",
-                    action = "Allow",
-                    onClick = onAllowDeviceAdmin,
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-            if (!exactAlarmGranted) {
-                SetupCard(
-                    title = "Exact alarms",
-                    body = "Needed so task reminders and the session-end sound fire at the exact time, even when the phone is idle.",
-                    action = "Allow",
-                    onClick = onAllowExactAlarm,
-                )
-            }
-        }
-
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -381,4 +202,263 @@ private fun PausePanel(
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Pause the guard for $quickPauseMinutes min") }
     }
+}
+
+private data class SessionStatus(
+    val title: String,
+    val detail: String,
+)
+
+private fun sessionStatus(
+    state: GuardState,
+    now: Long,
+    context: Context,
+): SessionStatus {
+    val session = state.session
+    return when {
+        state.isPaused(now) -> {
+            val until = DateFormat.getTimeFormat(context).format(Date(state.pausedUntil))
+            SessionStatus("Paused", "No prompts until $until.")
+        }
+
+        session == null -> {
+            SessionStatus("Guarding", "You'll be asked for a reason on your next unlock.")
+        }
+
+        session.isOverrun(now) -> {
+            SessionStatus(
+                "\u201C${session.reason}\u201D",
+                "${DurationFormat.minutes(session.elapsedMinutes(now).toLong())} in — time's up.",
+            )
+        }
+
+        else -> {
+            SessionStatus(
+                "\u201C${session.reason}\u201D",
+                "${DurationFormat.minutes(session.remainingMinutes(now).toLong())} left.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberNow(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            now = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+@Composable
+private fun ColumnScope.HeaderSection(
+    statsEnabled: Boolean,
+    streakEnabled: Boolean,
+    streak: Int,
+    streakThreshold: Int,
+    statsHistory: List<DailyStats>,
+    onOpenSettings: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Column {
+            Text(
+                text = "DAILY STATS",
+                style = MaterialTheme.typography.labelLarge,
+                letterSpacing = 4.sp,
+                color = Tide,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "How your digital day is going.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Mist,
+            )
+        }
+        TextButton(onClick = onOpenSettings) { Text("⚙", color = Tide, fontSize = 20.sp) }
+    }
+    if (statsEnabled && streakEnabled) {
+        val todayTasks = statsHistory.lastOrNull()?.checkedTasks ?: 0
+        StreakCircle(
+            streak = streak,
+            todayTasks = todayTasks,
+            threshold = streakThreshold,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+    Spacer(Modifier.height(20.dp))
+}
+
+@Composable
+private fun StatsSection(
+    statsEnabled: Boolean,
+    statsHistory: List<DailyStats>,
+    habitGraphEnabled: Boolean,
+    daysWindow: Int,
+    onDaysWindowChange: (Int) -> Unit,
+    leisureTimeEnabled: Boolean,
+    leisureCarriedOverMinutes: Int,
+) {
+    val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
+    if (statsEnabled && statsHistory.isNotEmpty()) {
+        StatsDashboard(
+            history = statsHistory,
+            daysWindow = daysWindow,
+            onDaysWindowChange = onDaysWindowChange,
+            leisureTimeEnabled = leisureTimeEnabled,
+            leisureCarriedOverMinutes = leisureCarriedOverMinutes,
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, Edge),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Daily stats are off", style = MaterialTheme.typography.titleSmall, color = Foam)
+                Spacer(Modifier.height(4.dp))
+                Text("Enable them in settings to see trends and charts.", style = MaterialTheme.typography.bodySmall, color = Mist)
+            }
+        }
+    }
+
+    if (statsEnabled && habitRanking != null) {
+        HabitGraphCard(ranking = habitRanking)
+    }
+}
+
+@Composable
+private fun CurrentSessionSection(
+    state: GuardState,
+    status: SessionStatus,
+    now: Long,
+    lastUnlockAt: Long,
+    onEndEarly: () -> Unit,
+) {
+    Spacer(Modifier.height(24.dp))
+    Text(
+        text = "CURRENT SESSION",
+        style = MaterialTheme.typography.labelSmall,
+        letterSpacing = 3.sp,
+        color = Mist,
+    )
+    Spacer(Modifier.height(8.dp))
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 100.dp)
+                        .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = status.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Foam,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(text = status.detail, style = MaterialTheme.typography.bodyMedium, color = Mist)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Last unlock: ${RelativeTime.describe(now, lastUnlockAt)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Mist,
+            )
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    if (state.session != null && !state.isPaused(now)) {
+        OutlinedButton(
+            onClick = onEndEarly,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("End session early") }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SetupSection(
+    overlayGranted: Boolean,
+    notificationsGranted: Boolean,
+    deviceAdminGranted: Boolean,
+    exactAlarmGranted: Boolean,
+    onAllowOverlay: () -> Unit,
+    onAllowNotifications: () -> Unit,
+    onAllowDeviceAdmin: () -> Unit,
+    onAllowExactAlarm: () -> Unit,
+) {
+    val needsSetup =
+        listOf(overlayGranted, notificationsGranted, deviceAdminGranted, exactAlarmGranted)
+            .any { !it }
+    if (needsSetup) {
+        Spacer(Modifier.height(28.dp))
+        Text(
+            text = "SETUP",
+            style = MaterialTheme.typography.labelSmall,
+            letterSpacing = 3.sp,
+            color = Mist,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (!overlayGranted) {
+            PermissionSetupCard(
+                title = "Display over other apps",
+                body =
+                    "Without this, Tydl can only nag you with a notification instead of showing " +
+                        "the prompt on top of whatever you opened.",
+                onClick = onAllowOverlay,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        if (!notificationsGranted) {
+            PermissionSetupCard(
+                title = "Notifications",
+                body = "The guard needs a visible notification to keep running in the background.",
+                onClick = onAllowNotifications,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        if (!deviceAdminGranted) {
+            PermissionSetupCard(
+                title = "Device admin",
+                body =
+                    "Required for \"I'm done\" to lock your screen. Without it, Tydl can end " +
+                        "the session but cannot turn the screen off.",
+                onClick = onAllowDeviceAdmin,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+        if (!exactAlarmGranted) {
+            PermissionSetupCard(
+                title = "Exact alarms",
+                body = "Needed so task reminders and the session-end sound fire at the exact time, even when the phone is idle.",
+                onClick = onAllowExactAlarm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionSetupCard(
+    title: String,
+    body: String,
+    onClick: () -> Unit,
+) {
+    SetupCard(
+        title = title,
+        body = body,
+        action = "Allow",
+        onClick = onClick,
+    )
 }

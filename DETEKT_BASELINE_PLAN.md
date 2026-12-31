@@ -121,6 +121,10 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`EarlyEndScreen`): extracted `EarlyEndPrompt`; removed `LongMethod` (16 → 15).
    - Done (`MainScreen` setup condition): replaced the four-term permission condition with
      `listOf(...).any { !it }`; removed `ComplexCondition` (15 → 14).
+   - Done (`MainScreen` sections): added `SessionStatus`, `sessionStatus`, `rememberNow`,
+     `HeaderSection`, `StatsSection`, `CurrentSessionSection`, `SetupSection`, and
+     `PermissionSetupCard`; removed `LongMethod`, `CyclomaticComplexMethod`, and
+     `CognitiveComplexMethod` (14 → 11).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

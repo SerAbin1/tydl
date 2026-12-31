@@ -3,12 +3,9 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
-    <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
-    <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
-    <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun BehaviourSection</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun ProductivitySection</ID>
     <ID>TooManyFunctions:DailyStatsStore.kt:DailyStatsStore : ObsidianStatsTarget</ID>
