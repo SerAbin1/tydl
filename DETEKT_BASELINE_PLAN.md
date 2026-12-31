@@ -48,7 +48,12 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
 
 ## Order of Attack
 
-1. Test-scope and threshold cleanup; drop stale entries.
+1. ~~Test-scope and threshold cleanup; drop stale entries.~~ Done.
+   - Complexity size rules (`LongMethod`, `LargeClass`, `CyclomaticComplexMethod`,
+     `CognitiveComplexMethod`, `ComplexCondition`) now exclude `**/src/test/**`.
+   - Removed the two `ObsidianStatsReconciliationTest` entries from `baseline.xml`
+     (55 → 53 entries).
+   - Remaining threshold review is still open.
 2. `GuardEngine.reduce` and `GuardService.handle`: extract small pure decisions and note effects.
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
 4. `GuardCodec` encode/decode: serialize fields with a small helper/table.

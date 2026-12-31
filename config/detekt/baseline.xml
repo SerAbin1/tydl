@@ -30,7 +30,6 @@
     <ID>CyclomaticComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>CyclomaticComplexMethod:TaskDisplay.kt:TaskDisplay$fun display: String</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
-    <ID>LargeClass:ObsidianStatsReconciliationTest.kt:ObsidianStatsReconciliationTest</ID>
     <ID>LongMethod:AddTaskEntry.kt:@Composable fun AddTaskEntry</ID>
     <ID>LongMethod:DailyNoteRollover.kt:DailyNoteRollover$suspend fun ensureTodaySnapshot: RolloverSnapshot</ID>
     <ID>LongMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
@@ -44,7 +43,6 @@
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LongMethod:ObsidianReconstruction.kt:ObsidianReconstruction$private fun parseSessions: List&lt;SessionEntry&gt;</ID>
-    <ID>LongMethod:ObsidianStatsReconciliationTest.kt:ObsidianStatsReconciliationTest$@Test fun `reconciliation replaces incorrect Obsidian-owned data and is idempotent`</ID>
     <ID>LongMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
     <ID>LongMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>LongMethod:ReminderEntry.kt:@Composable private fun InlineDatePicker</ID>

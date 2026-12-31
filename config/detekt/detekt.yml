@@ -7,8 +7,18 @@ comments:
   active: false
 
 complexity:
+  CognitiveComplexMethod:
+    excludes: ['**/src/test/**']
+  ComplexCondition:
+    excludes: ['**/src/test/**']
+  CyclomaticComplexMethod:
+    excludes: ['**/src/test/**']
   LabeledExpression:
     active: false
+  LargeClass:
+    excludes: ['**/src/test/**']
+  LongMethod:
+    excludes: ['**/src/test/**']
   StringLiteralDuplication:
     active: false
 
