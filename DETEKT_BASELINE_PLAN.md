@@ -71,7 +71,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
    - Done (`onStartCommand`): extracted `startSession` and `pauseSession`; removed the
      `LongMethod` and `CyclomaticComplexMethod` entries (37 → 35).
-   - `OverlayContent` remains.
+   - Done (`OverlayContent`): extracted `TasksOverlay`, `LockInOverlay`, `ExpiryOverlay`, and
+     `DoneOverlay`; removed the `LongMethod` entry (35 → 34). Only the class-level
+     `LargeClass` / `TooManyFunctions` entries remain for `GuardService`.
 4. ~~`GuardCodec` encode/decode: serialize fields with a small helper/table.~~ Done.
    - `GuardCodec.encode` now assembles the same v14 fields from `encodeSessionCore`,
      `encodeSelectedTask`, `encodePause`, `encodeText`, and `encodeOptional`.

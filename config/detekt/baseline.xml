@@ -21,7 +21,6 @@
     <ID>LongMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
     <ID>LongMethod:EarlyEndScreen.kt:@Composable fun EarlyEndScreen</ID>
     <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
-    <ID>LongMethod:GuardService.kt:GuardService$@Composable private fun OverlayContent</ID>
     <ID>LongMethod:LogsScreen.kt:@Composable fun LogsScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>

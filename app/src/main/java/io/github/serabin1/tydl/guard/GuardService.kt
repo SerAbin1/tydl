@@ -714,86 +714,101 @@ class GuardService : Service() {
     private fun OverlayContent(screen: OverlayScreen) {
         val settings = settingsStore.load()
         when (screen) {
-            is OverlayScreen.Tasks -> {
-                TasksScreen(
-                    actions = screen.actions,
-                    leisureTime = screen.leisureTime,
-                    maxMinutes = screen.maxMinutes,
-                    leisureReasonMinWords = screen.leisureReasonMinWords,
-                    onTask = ::pickTask,
-                    onAddTask = ::addTaskFromPrompt,
-                    onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
-                    onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
-                    onLeisure = { minutes, reason ->
-                        overlays.dismissIf { it is OverlayScreen.Tasks }
-                        GuardActions.startSession(
-                            this@GuardService,
-                            reason,
-                            minutes,
-                            taskText = null,
-                            leisureExempt = false,
-                        )
-                    },
-                    onJustAMinute = ::justAMinute,
-                    onTurnOffPhone = { GuardActions.turnOffPhone(this@GuardService) },
-                )
-            }
-
-            is OverlayScreen.LockIn -> {
-                LockInScreen(
-                    session = screen.session,
-                    onEndEarly = { handle(GuardEvent.EndEarly) },
-                )
-            }
-
-            is OverlayScreen.Expiry -> {
-                ExpiryScreen(
-                    session = screen.session,
-                    now = screen.now,
-                    task = screen.task,
-                    leisureExtensionAvailableMinutes = screen.leisureExtensionAvailableMinutes,
-                    notice = screen.notice,
-                    onTaskFinished = { completeTask() },
-                    onDone = { reflection ->
-                        appendSessionDone(reflection)
-                        GuardActions.endAndLock(this@GuardService)
-                        overlays.dismissIf { it is OverlayScreen.Expiry }
-                    },
-                    onStartAnother = { reflection ->
-                        appendSessionDone(reflection)
-                        GuardActions.end(this@GuardService)
-                        GuardActions.simulateUnlock(this@GuardService)
-                        overlays.dismissIf { it is OverlayScreen.Expiry }
-                    },
-                    // No dismiss here: handle(Extend) dismisses expiry only once the session is
-                    // no longer overrun, so a refused extension leaves the prompt up instead of
-                    // looking like a successful one (see extendSession).
-                    onExtend = { reason, minutes ->
-                        GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
-                    },
-                    maxMinutes = screen.maxMinutes,
-                    maxExtensions = screen.maxExtensions,
-                    extensionReasonMinWords = settings.extensionReasonMinWords,
-                    reflectionMinWords = settings.reflectionMinWords,
-                )
-            }
-
-            is OverlayScreen.Done -> {
-                DoneScreen(
-                    session = screen.session,
-                    task = screen.task,
-                    onTaskFinished = { completeTask() },
-                    onDone = { reflection ->
-                        appendSessionDone(reflection)
-                        GuardActions.end(this@GuardService)
-                        GuardActions.simulateUnlock(this@GuardService)
-                        overlays.dismissIf { it is OverlayScreen.Done }
-                    },
-                    showStartAnother = false,
-                    reflectionMinWords = settings.reflectionMinWords,
-                )
-            }
+            is OverlayScreen.Tasks -> TasksOverlay(screen)
+            is OverlayScreen.LockIn -> LockInOverlay(screen)
+            is OverlayScreen.Expiry -> ExpiryOverlay(screen, settings)
+            is OverlayScreen.Done -> DoneOverlay(screen, settings)
         }
+    }
+
+    @Composable
+    private fun TasksOverlay(screen: OverlayScreen.Tasks) {
+        TasksScreen(
+            actions = screen.actions,
+            leisureTime = screen.leisureTime,
+            maxMinutes = screen.maxMinutes,
+            leisureReasonMinWords = screen.leisureReasonMinWords,
+            onTask = ::pickTask,
+            onAddTask = ::addTaskFromPrompt,
+            onSetReminder = { task, at -> setTaskReminderFromPrompt(task, at) },
+            onRemoveReminder = { task -> setTaskReminderFromPrompt(task, null) },
+            onLeisure = { minutes, reason ->
+                overlays.dismissIf { it is OverlayScreen.Tasks }
+                GuardActions.startSession(
+                    this@GuardService,
+                    reason,
+                    minutes,
+                    taskText = null,
+                    leisureExempt = false,
+                )
+            },
+            onJustAMinute = ::justAMinute,
+            onTurnOffPhone = { GuardActions.turnOffPhone(this@GuardService) },
+        )
+    }
+
+    @Composable
+    private fun LockInOverlay(screen: OverlayScreen.LockIn) {
+        LockInScreen(
+            session = screen.session,
+            onEndEarly = { handle(GuardEvent.EndEarly) },
+        )
+    }
+
+    @Composable
+    private fun ExpiryOverlay(
+        screen: OverlayScreen.Expiry,
+        settings: TydlSettings,
+    ) {
+        ExpiryScreen(
+            session = screen.session,
+            now = screen.now,
+            task = screen.task,
+            leisureExtensionAvailableMinutes = screen.leisureExtensionAvailableMinutes,
+            notice = screen.notice,
+            onTaskFinished = { completeTask() },
+            onDone = { reflection ->
+                appendSessionDone(reflection)
+                GuardActions.endAndLock(this@GuardService)
+                overlays.dismissIf { it is OverlayScreen.Expiry }
+            },
+            onStartAnother = { reflection ->
+                appendSessionDone(reflection)
+                GuardActions.end(this@GuardService)
+                GuardActions.simulateUnlock(this@GuardService)
+                overlays.dismissIf { it is OverlayScreen.Expiry }
+            },
+            // No dismiss here: handle(Extend) dismisses expiry only once the session is
+            // no longer overrun, so a refused extension leaves the prompt up instead of
+            // looking like a successful one (see extendSession).
+            onExtend = { reason, minutes ->
+                GuardActions.extend(this@GuardService, reason, minutes, maxMinutes = screen.maxMinutes)
+            },
+            maxMinutes = screen.maxMinutes,
+            maxExtensions = screen.maxExtensions,
+            extensionReasonMinWords = settings.extensionReasonMinWords,
+            reflectionMinWords = settings.reflectionMinWords,
+        )
+    }
+
+    @Composable
+    private fun DoneOverlay(
+        screen: OverlayScreen.Done,
+        settings: TydlSettings,
+    ) {
+        DoneScreen(
+            session = screen.session,
+            task = screen.task,
+            onTaskFinished = { completeTask() },
+            onDone = { reflection ->
+                appendSessionDone(reflection)
+                GuardActions.end(this@GuardService)
+                GuardActions.simulateUnlock(this@GuardService)
+                overlays.dismissIf { it is OverlayScreen.Done }
+            },
+            showStartAnother = false,
+            reflectionMinWords = settings.reflectionMinWords,
+        )
     }
 
     /** Checks the picked task off in today's note when the user confirms the session is done. */
