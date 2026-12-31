@@ -13,36 +13,51 @@ object GuardCodec {
     private const val SEPARATOR = "|"
     private const val PARTS = 25
 
-    fun encode(state: GuardState): String {
-        val session = state.session
-        return listOf(
-            VERSION,
-            session?.let { URLEncoder.encode(it.reason, Charsets.UTF_8.name()) } ?: "",
-            session?.startedAt?.toString() ?: NONE,
-            session?.endsAt?.toString() ?: NONE,
-            session?.requestedMinutes?.toString() ?: NONE,
-            session?.extensionsUsed?.toString() ?: NONE,
-            session?.lockIn?.toString() ?: "false",
-            state.pausedUntil.toString(),
-            state.completedSession?.let { URLEncoder.encode(it.reason, Charsets.UTF_8.name()) } ?: "",
-            state.completedSession?.startedAt?.toString() ?: NONE,
-            state.completedSession?.endsAt?.toString() ?: NONE,
-            state.completedSession?.requestedMinutes?.toString() ?: NONE,
-            state.completedSession?.extensionsUsed?.toString() ?: NONE,
-            state.completedSession?.lockIn?.toString() ?: "false",
-            state.selectedTask?.let { URLEncoder.encode(it.raw, Charsets.UTF_8.name()) } ?: "",
-            state.selectedTask?.let { URLEncoder.encode(it.display, Charsets.UTF_8.name()) } ?: "",
-            state.promptOnPauseEnd.toString(),
-            session?.leisureRatePercent?.toString() ?: NONE,
-            state.completedSession?.leisureRatePercent?.toString() ?: NONE,
-            session?.pausedAt?.toString() ?: NONE,
-            session?.pausedMs?.toString() ?: NONE,
-            state.completedSession?.pausedAt?.toString() ?: NONE,
-            state.completedSession?.pausedMs?.toString() ?: NONE,
-            state.pauseReason.takeIf { it.isNotEmpty() }?.let { URLEncoder.encode(it, Charsets.UTF_8.name()) } ?: "",
-            state.pauseStartedAt.takeIf { it != 0L }?.toString() ?: NONE,
-        ).joinToString(SEPARATOR)
-    }
+    private fun encodeText(raw: String?): String = raw?.let { URLEncoder.encode(it, Charsets.UTF_8.name()) } ?: ""
+
+    private fun encodeOptional(
+        value: Any?,
+        fallback: String = NONE,
+    ): String = value?.toString() ?: fallback
+
+    private fun encodeSessionCore(session: Session?): List<String> =
+        listOf(
+            encodeText(session?.reason),
+            encodeOptional(session?.startedAt),
+            encodeOptional(session?.endsAt),
+            encodeOptional(session?.requestedMinutes),
+            encodeOptional(session?.extensionsUsed),
+            encodeOptional(session?.lockIn, fallback = "false"),
+        )
+
+    private fun encodeSelectedTask(task: PickedTask?): List<String> =
+        listOf(
+            encodeText(task?.raw),
+            encodeText(task?.display),
+        )
+
+    private fun encodePause(state: GuardState): List<String> =
+        listOf(
+            encodeText(state.pauseReason.takeIf { it.isNotEmpty() }),
+            encodeOptional(state.pauseStartedAt.takeIf { it != 0L }),
+        )
+
+    fun encode(state: GuardState): String =
+        buildList {
+            add(VERSION)
+            addAll(encodeSessionCore(state.session))
+            add(state.pausedUntil.toString())
+            addAll(encodeSessionCore(state.completedSession))
+            addAll(encodeSelectedTask(state.selectedTask))
+            add(state.promptOnPauseEnd.toString())
+            add(encodeOptional(state.session?.leisureRatePercent))
+            add(encodeOptional(state.completedSession?.leisureRatePercent))
+            add(encodeOptional(state.session?.pausedAt))
+            add(encodeOptional(state.session?.pausedMs))
+            add(encodeOptional(state.completedSession?.pausedAt))
+            add(encodeOptional(state.completedSession?.pausedMs))
+            addAll(encodePause(state))
+        }.joinToString(SEPARATOR)
 
     fun decode(raw: String?): GuardState {
         if (raw.isNullOrBlank()) return GuardState()

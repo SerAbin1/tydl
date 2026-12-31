@@ -19,7 +19,6 @@
     <ID>ComplexCondition:GuardService.kt:GuardService$live != null &amp;&amp; live.isBreakSession &amp;&amp; settings.leisureTimeEnabled &amp;&amp; settings.dailyStatsEnabled</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>ComplexCondition:ObsidianReconstruction.kt:ObsidianReconstruction$session != null &amp;&amp; line.isNotEmpty() &amp;&amp; line[0].isWhitespace() &amp;&amp; line.trimStart().startsWith("- ")</ID>
-    <ID>CyclomaticComplexMethod:GuardCodec.kt:GuardCodec$fun encode: String</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>CyclomaticComplexMethod:LogsScreen.kt:private fun tagColor: Color</ID>

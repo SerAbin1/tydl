@@ -60,7 +60,10 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      (53 → 51). `Resume` stayed inline to keep `GuardEngine` at 11 functions.
    - `GuardService.handle` remains.
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
-4. `GuardCodec` encode/decode: serialize fields with a small helper/table.
+4. ~~`GuardCodec` encode/decode: serialize fields with a small helper/table.~~ Done.
+   - `GuardCodec.encode` now assembles the same v14 fields from `encodeSessionCore`,
+     `encodeSelectedTask`, `encodePause`, `encodeText`, and `encodeOptional`.
+   - Removed the `CyclomaticComplexMethod` entry for `encode` (51 → 50).
 5. `ObsidianReconstruction.parseSessions`: split per-line parsing from session construction.
 6. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: last, only where changes already touch them or wrappers can be extracted cheaply.
 
