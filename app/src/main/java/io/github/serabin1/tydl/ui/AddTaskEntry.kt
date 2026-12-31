@@ -82,38 +82,61 @@ fun AddTaskEntry(
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Task") },
-                    singleLine = true,
-                    keyboardOptions =
-                        KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                        ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                AddTaskField(text = text, onValueChange = { text = it })
                 Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
-                        enabled = canAdd,
-                        onClick = {
-                            val trimmed = text.trim()
-                            if (trimmed.isEmpty()) return@TextButton
-                            onAdd(trimmed)
-                            onDismiss()
-                        },
-                    ) {
-                        Text("Add")
-                    }
-                }
+                AddTaskActions(
+                    text = text,
+                    canAdd = canAdd,
+                    onDismiss = onDismiss,
+                    onAdd = onAdd,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun AddTaskField(
+    text: String,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onValueChange,
+        label = { Text("Task") },
+        singleLine = true,
+        keyboardOptions =
+            KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+            ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun AddTaskActions(
+    text: String,
+    canAdd: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+        Spacer(Modifier.width(8.dp))
+        TextButton(
+            enabled = canAdd,
+            onClick = {
+                val trimmed = text.trim()
+                if (trimmed.isEmpty()) return@TextButton
+                onAdd(trimmed)
+                onDismiss()
+            },
+        ) {
+            Text("Add")
         }
     }
 }
