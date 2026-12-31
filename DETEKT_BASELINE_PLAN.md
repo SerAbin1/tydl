@@ -118,6 +118,7 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      and `CognitiveComplexMethod` (19 → 17).
    - Done (`AddTaskEntry`): extracted `AddTaskField` and `AddTaskActions`; removed
      `LongMethod` (17 → 16).
+   - Done (`EarlyEndScreen`): extracted `EarlyEndPrompt`; removed `LongMethod` (16 → 15).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

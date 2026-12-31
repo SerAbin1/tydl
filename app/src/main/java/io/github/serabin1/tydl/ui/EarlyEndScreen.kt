@@ -59,53 +59,61 @@ fun EarlyEndScreen(
             reflectionMinWords = reflectionMinWords,
         )
     } else {
-        Column(
+        EarlyEndPrompt(session = session, onDone = { mode = true })
+    }
+}
+
+@Composable
+private fun EarlyEndPrompt(
+    session: Session,
+    onDone: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp),
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Text(
+            text = "End early?",
+            style = MaterialTheme.typography.labelLarge,
+            color = Tide,
+        )
+        Spacer(Modifier.height(20.dp))
+        Box(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp),
+                    .fillMaxWidth()
+                    .heightIn(max = 160.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(48.dp))
             Text(
-                text = "End early?",
-                style = MaterialTheme.typography.labelLarge,
-                color = Tide,
+                text = "\u201C${session.reason}\u201D",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Foam,
             )
-            Spacer(Modifier.height(20.dp))
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 160.dp)
-                        .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = "\u201C${session.reason}\u201D",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Foam,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "You still have ${DurationFormat.minutes(session.remainingMinutes(System.currentTimeMillis()).toLong())} left.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Mist,
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = { mode = true },
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
-                modifier = Modifier.fillMaxWidth().height(58.dp),
-            ) {
-                Text("I'm done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(40.dp))
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "You still have ${DurationFormat.minutes(session.remainingMinutes(System.currentTimeMillis()).toLong())} left.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Mist,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(
+            onClick = onDone,
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+        ) {
+            Text("I'm done", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(40.dp))
     }
 }
