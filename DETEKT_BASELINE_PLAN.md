@@ -125,6 +125,10 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      `HeaderSection`, `StatsSection`, `CurrentSessionSection`, `SetupSection`, and
      `PermissionSetupCard`; removed `LongMethod`, `CyclomaticComplexMethod`, and
      `CognitiveComplexMethod` (14 → 11).
+   - Done (`SettingsScreen` sections): moved `BehaviourSection` and
+     `ProductivitySection` into `SettingsSections.kt` with `AwayModeSettings`,
+     `SessionLimitsFields`, `SessionEndSoundSelector`, `ReasonMinimumFields`, and
+     `IntSettingField`; removed both `LongMethod` entries (11 → 9).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

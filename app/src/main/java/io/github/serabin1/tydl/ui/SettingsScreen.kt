@@ -24,24 +24,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.R
 import io.github.serabin1.tydl.data.TydlSettings
-import io.github.serabin1.tydl.domain.LeisureTime
-import io.github.serabin1.tydl.domain.SessionEndSound
 import io.github.serabin1.tydl.domain.Streak
-import io.github.serabin1.tydl.guard.SessionSoundPlayer
 import io.github.serabin1.tydl.ui.theme.Foam
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
@@ -160,231 +151,6 @@ private fun ObsidianSection(
         )
         Spacer(Modifier.height(16.dp))
     }
-}
-
-@Composable
-private fun BehaviourSection(
-    settings: TydlSettings,
-    onSettingsChange: (TydlSettings) -> Unit,
-) {
-    var radiusText by remember { mutableStateOf(settings.radiusMeters.toString()) }
-
-    Spacer(Modifier.height(32.dp))
-    Text("BEHAVIOUR", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
-        title = "Away mode",
-        checked = settings.awayModeEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(awayModeEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    if (settings.awayModeEnabled) {
-        SetupCard(
-            title = "Set home to current location",
-            body = "Location capture is not wired yet; it ships with Away mode. The radius below is saved.",
-            action = "Set",
-            onClick = { /* location picking handled by Away mode; stubbed for now */ },
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = radiusText,
-            onValueChange = { v ->
-                radiusText = v.filter(Char::isDigit)
-                val r = radiusText.toIntOrNull()
-                if (r != null && r in 50..5000) onSettingsChange(settings.copy(radiusMeters = r))
-            },
-            label = { Text("Away radius (meters)") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-    }
-
-    SettingsToggleRow(
-        title = "Daily stats",
-        checked = settings.dailyStatsEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(dailyStatsEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
-        title = "Sleep tracking",
-        checked = settings.sleepTrackingEnabled,
-        enabled = settings.dailyStatsEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(sleepTrackingEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.maxSessionMinutes.toString(),
-        onValueChange = { v ->
-            val m = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 180) ?: settings.maxSessionMinutes
-            onSettingsChange(settings.copy(maxSessionMinutes = m))
-        },
-        label = { Text("Max session minutes") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.maxExtensions.toString(),
-        onValueChange = { v ->
-            val e = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 5) ?: settings.maxExtensions
-            onSettingsChange(settings.copy(maxExtensions = e))
-        },
-        label = { Text("Max extensions per session") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.quickPauseMinutes.toString(),
-        onValueChange = { v ->
-            val q = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 10) ?: settings.quickPauseMinutes
-            onSettingsChange(settings.copy(quickPauseMinutes = q))
-        },
-        label = { Text("Quick pause minutes") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.minSleepGapHours.toString(),
-        onValueChange = { v ->
-            val h = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 8) ?: settings.minSleepGapHours
-            onSettingsChange(settings.copy(minSleepGapHours = h))
-        },
-        label = { Text("Min sleep gap (hours)") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = settings.pauseMaxMinutes.toString(),
-        onValueChange = { v ->
-            val p = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(1, 480) ?: settings.pauseMaxMinutes
-            onSettingsChange(settings.copy(pauseMaxMinutes = p))
-        },
-        label = { Text("Pause max minutes") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
-        title = "Session end sound",
-        checked = settings.sessionEndSoundEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(sessionEndSoundEnabled = it)) },
-    )
-    if (settings.sessionEndSoundEnabled) {
-        Spacer(Modifier.height(8.dp))
-        val context = LocalContext.current
-        Row(modifier = Modifier.fillMaxWidth()) {
-            SessionEndSound.entries.forEach { sound ->
-                ToggleSegment(
-                    label = sound.label,
-                    selected = settings.sessionEndSound == sound,
-                    onClick = {
-                        onSettingsChange(settings.copy(sessionEndSound = sound))
-                        // Audition the pick right away.
-                        SessionSoundPlayer.play(context, sound)
-                    },
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-}
-
-@Composable
-private fun ProductivitySection(
-    settings: TydlSettings,
-    onSettingsChange: (TydlSettings) -> Unit,
-    onOpenQuotes: () -> Unit,
-) {
-    Text("PRODUCTIVITY REMINDERS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
-        title = "Leisure time",
-        checked = settings.leisureTimeEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(leisureTimeEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    if (settings.leisureTimeEnabled) {
-        OutlinedTextField(
-            value = settings.leisureTimeRatioPercent.toString(),
-            onValueChange = { v ->
-                val ratio = LeisureTime.parseRatioPercent(v.filter(Char::isDigit))
-                if (ratio != null) onSettingsChange(settings.copy(leisureTimeRatioPercent = ratio))
-            },
-            label = { Text("Leisure earn rate (%)") },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(16.dp))
-    }
-
-    SettingsToggleRow(
-        title = "End-of-day summary",
-        checked = settings.endOfDaySummaryEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(endOfDaySummaryEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-
-    SettingsToggleRow(
-        title = "Quotes",
-        checked = settings.quotesEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(quotesEnabled = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-    TextButton(onClick = onOpenQuotes) { Text("Manage quotes", color = Tide) }
-
-    Spacer(Modifier.height(16.dp))
-    MinWordsField(
-        label = "Leisure reason min words (0 = optional)",
-        value = settings.leisureReasonMinWords,
-        onValueChange = { onSettingsChange(settings.copy(leisureReasonMinWords = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-    MinWordsField(
-        label = "Pause reason min words (0 = optional)",
-        value = settings.pauseReasonMinWords,
-        onValueChange = { onSettingsChange(settings.copy(pauseReasonMinWords = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-    MinWordsField(
-        label = "Extension reason min words (0 = optional)",
-        value = settings.extensionReasonMinWords,
-        onValueChange = { onSettingsChange(settings.copy(extensionReasonMinWords = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
-    MinWordsField(
-        label = "Reflection min words (0 = optional)",
-        value = settings.reflectionMinWords,
-        onValueChange = { onSettingsChange(settings.copy(reflectionMinWords = it)) },
-    )
-    Spacer(Modifier.height(8.dp))
 }
 
 @Composable
@@ -524,27 +290,7 @@ private fun DiagnosticsSection(
 }
 
 @Composable
-private fun MinWordsField(
-    label: String,
-    value: Int,
-    onValueChange: (Int) -> Unit,
-) {
-    OutlinedTextField(
-        value = value.toString(),
-        onValueChange = { v ->
-            val w = v.filter(Char::isDigit).toIntOrNull()?.coerceIn(0, 20) ?: value
-            onValueChange(w)
-        },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun SettingsToggleRow(
+internal fun SettingsToggleRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
