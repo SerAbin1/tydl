@@ -108,6 +108,8 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`ReasonTimePopup`): extracted `ReasonTimeModal`, `LeisureBalanceHeader`,
      `LeisureExceededWarning`, and `ReasonTimeActions`; removed `LongMethod` and
      `CognitiveComplexMethod` (25 → 23).
+   - Done (`ExpiryScreen`): extracted `ExpirySummary` and `ExpiryActions`; removed
+     `LongMethod` and `CognitiveComplexMethod` (23 → 21).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CognitiveComplexMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
@@ -13,7 +12,6 @@
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
     <ID>LongMethod:AddTaskEntry.kt:@Composable fun AddTaskEntry</ID>
     <ID>LongMethod:EarlyEndScreen.kt:@Composable fun EarlyEndScreen</ID>
-    <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LongMethod:SettingsScreen.kt:@Composable private fun BehaviourSection</ID>
