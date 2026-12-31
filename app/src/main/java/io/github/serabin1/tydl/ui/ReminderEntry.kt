@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -230,69 +231,112 @@ private fun InlineDatePicker(
     val rows = cells.chunked(7).map { it + List(7 - it.size) { null } }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = { month = month.minusMonths(1) }) { Text("<") }
+        CalendarHeader(
+            month = month,
+            onPrevious = { month = month.minusMonths(1) },
+            onNext = { month = month.plusMonths(1) },
+        )
+        CalendarWeekdays()
+        CalendarRows(
+            rows = rows,
+            selected = selected,
+            today = today,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+private fun CalendarHeader(
+    month: YearMonth,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onPrevious) { Text("<") }
+        Text(
+            text = month.format(monthFormatter()),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Foam,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onNext) { Text(">") }
+    }
+}
+
+@Composable
+private fun CalendarWeekdays() {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { label ->
             Text(
-                text = month.format(monthFormatter()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Foam,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = Mist,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { month = month.plusMonths(1) }) { Text(">") }
         }
+    }
+}
+
+@Composable
+private fun CalendarRows(
+    rows: List<List<LocalDate?>>,
+    selected: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+) {
+    rows.forEach { row ->
         Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").forEach { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Mist,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
+            row.forEach { date ->
+                CalendarDayCell(date, selected, today, onSelect)
             }
         }
-        rows.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                row.forEach { date ->
-                    val selectable = date != null && !date.isBefore(today)
-                    val isSelected = date == selected
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .padding(2.dp)
-                                .background(
-                                    if (isSelected) Tide else Color.Transparent,
-                                    RoundedCornerShape(8.dp),
-                                ).then(
-                                    if (date != null && selectable) {
-                                        Modifier.clickable { onSelect(date) }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (date != null) {
-                            Text(
-                                text = date.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color =
-                                    when {
-                                        isSelected -> Foam
-                                        !selectable -> Mist.copy(alpha = 0.35f)
-                                        else -> Foam
-                                    },
-                            )
-                        }
-                    }
-                }
-            }
+    }
+}
+
+@Composable
+private fun RowScope.CalendarDayCell(
+    date: LocalDate?,
+    selected: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+) {
+    val selectable = date != null && !date.isBefore(today)
+    val isSelected = date == selected
+    Box(
+        modifier =
+            Modifier
+                .weight(1f)
+                .height(36.dp)
+                .padding(2.dp)
+                .background(
+                    if (isSelected) Tide else Color.Transparent,
+                    RoundedCornerShape(8.dp),
+                ).then(
+                    if (date != null && selectable) {
+                        Modifier.clickable { onSelect(date) }
+                    } else {
+                        Modifier
+                    },
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (date != null) {
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    when {
+                        isSelected -> Foam
+                        !selectable -> Mist.copy(alpha = 0.35f)
+                        else -> Foam
+                    },
+            )
         }
     }
 }

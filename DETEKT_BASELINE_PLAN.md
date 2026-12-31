@@ -93,6 +93,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
 8. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: audit each screen for
    cohesion. If it is long because it mixes different concerns, split those concerns; if it
    is one cohesive screen, consider a reviewed suppression rather than cosmetic extraction.
+   - Done (`ReminderEntry.InlineDatePicker`): extracted `CalendarHeader`,
+     `CalendarWeekdays`, `CalendarRows`, and `CalendarDayCell`; removed the `LongMethod` and
+     `CognitiveComplexMethod` entries (34 → 32). `ReminderEntry` itself remains.
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to
