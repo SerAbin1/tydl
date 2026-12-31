@@ -55,6 +55,10 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      (55 → 53 entries).
    - Remaining threshold review is still open.
 2. `GuardEngine.reduce` and `GuardService.handle`: extract small pure decisions and note effects.
+   - Done (`GuardEngine.reduce`): event bodies moved into `onStart`, `onEndEarly`, `onEnd`,
+     `onPaused`; removed both `LongMethod` and `CyclomaticComplexMethod` entries
+     (53 → 51). `Resume` stayed inline to keep `GuardEngine` at 11 functions.
+   - `GuardService.handle` remains.
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
 4. `GuardCodec` encode/decode: serialize fields with a small helper/table.
 5. `ObsidianReconstruction.parseSessions`: split per-line parsing from session construction.

@@ -169,59 +169,15 @@ object GuardEngine {
                 }
 
                 is GuardEvent.Start -> {
-                    GuardStep(
-                        base.copy(
-                            session =
-                                Session.start(
-                                    reason = event.reason,
-                                    minutes = event.minutes,
-                                    now = event.now,
-                                    lockIn = event.lockIn,
-                                    leisureRatePercent = event.leisureRatePercent,
-                                ),
-                            selectedTask = event.task,
-                            promptOnPauseEnd = false,
-                            pausedUntil = 0L,
-                            pauseReason = "",
-                            pauseStartedAt = 0L,
-                            completedSession = null,
-                        ),
-                        if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
-                    )
+                    onStart(base, event)
                 }
 
                 GuardEvent.EndEarly -> {
-                    val session = base.session
-                    if (session == null) {
-                        GuardStep(base, GuardEffect.None)
-                    } else {
-                        // The session closed on the user's terms; the how-it-went flow takes over.
-                        GuardStep(
-                            base.copy(
-                                session = null,
-                                completedSession = session,
-                                promptOnPauseEnd = false,
-                                pauseReason = "",
-                                pauseStartedAt = 0L,
-                            ),
-                            GuardEffect.ShowDone,
-                        )
-                    }
+                    onEndEarly(base)
                 }
 
                 GuardEvent.End -> {
-                    GuardStep(
-                        base.copy(
-                            session = null,
-                            completedSession = null,
-                            selectedTask = null,
-                            promptOnPauseEnd = false,
-                            pausedUntil = 0L,
-                            pauseReason = "",
-                            pauseStartedAt = 0L,
-                        ),
-                        GuardEffect.None,
-                    )
+                    onEnd(base)
                 }
 
                 // An overrun session stays in state: the overlay cannot show over the keyguard, so the
@@ -235,16 +191,7 @@ object GuardEngine {
                 }
 
                 is GuardEvent.Paused -> {
-                    GuardStep(
-                        base.copy(
-                            session = base.session?.paused(event.now),
-                            pausedUntil = event.until,
-                            promptOnPauseEnd = event.promptOnPauseEnd,
-                            pauseReason = event.reason,
-                            pauseStartedAt = event.now,
-                        ),
-                        GuardEffect.None,
-                    )
+                    onPaused(base, event)
                 }
 
                 is GuardEvent.Resume -> {
@@ -258,6 +205,74 @@ object GuardEngine {
             step
         }
     }
+
+    private fun onStart(
+        state: GuardState,
+        event: GuardEvent.Start,
+    ): GuardStep =
+        GuardStep(
+            state.copy(
+                session =
+                    Session.start(
+                        reason = event.reason,
+                        minutes = event.minutes,
+                        now = event.now,
+                        lockIn = event.lockIn,
+                        leisureRatePercent = event.leisureRatePercent,
+                    ),
+                selectedTask = event.task,
+                promptOnPauseEnd = false,
+                pausedUntil = 0L,
+                pauseReason = "",
+                pauseStartedAt = 0L,
+                completedSession = null,
+            ),
+            if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
+        )
+
+    private fun onEndEarly(state: GuardState): GuardStep {
+        val session = state.session ?: return GuardStep(state, GuardEffect.None)
+        // The session closed on the user's terms; the how-it-went flow takes over.
+        return GuardStep(
+            state.copy(
+                session = null,
+                completedSession = session,
+                promptOnPauseEnd = false,
+                pauseReason = "",
+                pauseStartedAt = 0L,
+            ),
+            GuardEffect.ShowDone,
+        )
+    }
+
+    private fun onEnd(state: GuardState): GuardStep =
+        GuardStep(
+            state.copy(
+                session = null,
+                completedSession = null,
+                selectedTask = null,
+                promptOnPauseEnd = false,
+                pausedUntil = 0L,
+                pauseReason = "",
+                pauseStartedAt = 0L,
+            ),
+            GuardEffect.None,
+        )
+
+    private fun onPaused(
+        state: GuardState,
+        event: GuardEvent.Paused,
+    ): GuardStep =
+        GuardStep(
+            state.copy(
+                session = state.session?.paused(event.now),
+                pausedUntil = event.until,
+                promptOnPauseEnd = event.promptOnPauseEnd,
+                pauseReason = event.reason,
+                pauseStartedAt = event.now,
+            ),
+            GuardEffect.None,
+        )
 
     private fun onExtend(
         state: GuardState,
