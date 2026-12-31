@@ -58,7 +58,16 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`GuardEngine.reduce`): event bodies moved into `onStart`, `onEndEarly`, `onEnd`,
      `onPaused`; removed both `LongMethod` and `CyclomaticComplexMethod` entries
      (53 → 51). `Resume` stayed inline to keep `GuardEngine` at 11 functions.
-   - `GuardService.handle` remains.
+   - Done (leisure-gating predicate): `TydlSettings.leisureGatingEnabled` deduplicates the
+     condition in `GuardActions.checkLeisureStart`, `GuardService.extendSession`, and
+     `GuardService.expiryScreen`; removed the two `ComplexCondition` entries (46 → 44).
+     `MainActivity`'s fallback expiry still spells out the two toggles and should use the
+     same predicate in a later step.
+   - `GuardService.handle` remains: it can be split into helper functions (alarms, quote,
+     effect dispatch, overlay cleanup) without behaviour changes, but since it is an untested
+     shell path, verify ordering carefully or add characterization coverage first. Splitting
+     its helpers into collaborators would also address the class-level `LargeClass` /
+     `TooManyFunctions` entries instead of increasing the service's own function count.
 3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
 4. ~~`GuardCodec` encode/decode: serialize fields with a small helper/table.~~ Done.
    - `GuardCodec.encode` now assembles the same v14 fields from `encodeSessionCore`,
@@ -69,7 +78,13 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
      `extensionMinutes`, and `applyDetail`.
    - Removed the `LongMethod`, `CyclomaticComplexMethod`, `CognitiveComplexMethod`, and
      `ComplexCondition` entries (50 → 46).
-6. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: last, only where changes already touch them or wrappers can be extracted cheaply.
+6. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: audit each screen for
+   cohesion. If it is long because it mixes different concerns, split those concerns; if it
+   is one cohesive screen, consider a reviewed suppression rather than cosmetic extraction.
+7. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
+   `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
+   it improves design, or consciously accept the entry. Do not raise global thresholds to
+   hide them.
 
 ## Done When
 

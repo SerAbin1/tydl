@@ -793,7 +793,7 @@ class GuardService : Service() {
         // Leisure (Break) extensions are gated against the day's remaining leisure time, reserving
         // the running session's elapsed minutes. Only when daily stats are enabled: stats
         // are the ledger (see ACTION_START). Productive sessions are never gated.
-        if (live != null && live.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled) {
+        if (live != null && live.isBreakSession && settings.leisureGatingEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
             val leisureTime = currentLeisureTime()
@@ -917,9 +917,7 @@ class GuardService : Service() {
     ): OverlayScreen.Expiry {
         val settings = settingsStore.load()
         val leisureAvailable =
-            if (
-                session.isBreakSession && settings.leisureTimeEnabled && settings.dailyStatsEnabled
-            ) {
+            if (session.isBreakSession && settings.leisureGatingEnabled) {
                 val elapsedMinutes = session.elapsedMinutes(now())
                 val leisureTime = currentLeisureTime()
                 (leisureTime - elapsedMinutes).coerceAtLeast(0)

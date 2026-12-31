@@ -63,6 +63,10 @@ data class TydlSettings(
     /** Which clang plays at session end. */
     val sessionEndSound: SessionEndSound = SessionEndSound.DEFAULT,
 ) {
+    /** Leisure time is only enforced while daily stats provide the ledger. */
+    val leisureGatingEnabled: Boolean
+        get() = leisureTimeEnabled && dailyStatsEnabled
+
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
         const val DEFAULT_ROLLOVER_HOUR = 4

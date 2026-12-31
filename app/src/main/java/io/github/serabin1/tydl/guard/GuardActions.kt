@@ -66,7 +66,7 @@ internal fun checkLeisureStart(
     leisureExempt: Boolean,
 ): LeisureStartCheck {
     val leisure = taskText == null
-    if (!leisure || !settings.leisureTimeEnabled || !settings.dailyStatsEnabled || leisureExempt) {
+    if (!leisure || !settings.leisureGatingEnabled || leisureExempt) {
         return LeisureStartCheck(allowed = true, remainingMinutes = 0)
     }
     val leisureTime =

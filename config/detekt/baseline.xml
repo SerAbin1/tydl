@@ -14,8 +14,6 @@
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
     <ID>CognitiveComplexMethod:TaskDisplay.kt:TaskDisplay$fun display: String</ID>
     <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
-    <ID>ComplexCondition:GuardActions.kt:!leisure || !settings.leisureTimeEnabled || !settings.dailyStatsEnabled || leisureExempt</ID>
-    <ID>ComplexCondition:GuardService.kt:GuardService$live != null &amp;&amp; live.isBreakSession &amp;&amp; settings.leisureTimeEnabled &amp;&amp; settings.dailyStatsEnabled</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
