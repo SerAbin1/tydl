@@ -68,6 +68,7 @@ sealed interface GuardEvent {
         val until: Long,
         val promptOnPauseEnd: Boolean = false,
         val reason: String = "",
+        val minutes: Int = 0,
     ) : GuardEvent
 
     /** Resumes the guard after a manual pause. Replaces the old `Paused(until = 0)` sentinel. */

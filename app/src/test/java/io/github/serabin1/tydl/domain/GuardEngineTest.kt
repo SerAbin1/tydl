@@ -356,6 +356,25 @@ class GuardEngineTest {
     }
 
     @Test
+    fun `a full pause reports its planned minutes despite start-to-deadline clock skew`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    running,
+                    GuardEvent.Paused(
+                        now = t0 + 5 * minute + 100,
+                        until = t0 + 7 * minute,
+                        reason = "coffee",
+                    ),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.DeadlineReached(t0 + 10 * minute))
+
+        assertEquals(2, step.pauseEnded!!.pausedMinutes)
+    }
+
+    @Test
     fun `a pause that runs its full length reports the planned duration even when the wake is late`() {
         val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
         val paused =

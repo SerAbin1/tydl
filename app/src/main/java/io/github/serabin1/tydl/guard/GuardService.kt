@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import io.github.serabin1.tydl.data.DailyStatsStore
 import io.github.serabin1.tydl.data.GuardStore
+import io.github.serabin1.tydl.data.ObsidianNoteStore
 import io.github.serabin1.tydl.data.ObsidianVault
 import io.github.serabin1.tydl.data.QuoteStore
 import io.github.serabin1.tydl.data.TydlSettings
@@ -82,6 +83,7 @@ class GuardService : Service() {
     private lateinit var dailyStatsStore: DailyStatsStore
     private lateinit var reminders: Reminders
     private lateinit var noteWriter: NoteWriter
+    private lateinit var sessionNotes: SessionNotes
     private lateinit var keyguard: KeyguardManager
     private lateinit var power: PowerManager
     private var state = GuardState()
@@ -172,7 +174,8 @@ class GuardService : Service() {
         todayTasks = TodayTasks(vault)
         reminderAlarms = TaskReminderAlarms(this)
         reminders = Reminders(this, dailyStatsStore, { settingsStore.load() }, { now() })
-        noteWriter = NoteWriter(vault, scope, dailyStatsStore, { settingsStore.load() }, { now() })
+        noteWriter = NoteWriter(ObsidianNoteStore(vault), scope, dailyStatsStore, { settingsStore.load() }, { now() })
+        sessionNotes = SessionNotes(noteWriter)
         state = store.load()
         sleepState = store.loadSleepState()
         TydlLog.i(LogTag.SERVICE, "service created; state=${stateLabel()}")
@@ -292,7 +295,7 @@ class GuardService : Service() {
                     )
                     // The session header is written up front: matching it later to the nth checked
                     // task breaks when sessions overlap or tasks are checked off in another order.
-                    state.session?.let { appendSessionStarted(it.startedAt, it.reason) }
+                    state.session?.let { sessionNotes.sessionStarted(it) }
                 }
             }
 
@@ -317,9 +320,9 @@ class GuardService : Service() {
                         until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
                         promptOnPauseEnd = promptOnPauseEnd,
                         reason = reason,
+                        minutes = minutes,
                     ),
                 )
-                if (!promptOnPauseEnd) noteWriter.appendPauseTopLevel(minutes, reason)
             }
 
             GuardActions.ACTION_RESUME -> {
@@ -496,10 +499,7 @@ class GuardService : Service() {
         if (event is GuardEvent.End || event is GuardEvent.EndEarly) {
             cancelSessionEndAlarm()
         }
-        val pauseEnded = step.pauseEnded
-        if (pauseEnded != null && pauseEnded.recordReflection) {
-            noteWriter.appendPauseNested(pauseEnded.session, pauseEnded.pausedMinutes, pauseEnded.reason)
-        }
+        sessionNotes.onGuardEvent(event, step)
         val nonTaskSession = state.session?.isBreakSession == true
         if (event is GuardEvent.Start && nonTaskSession && settings.quotesEnabled) {
             if (kotlin.random.Random.nextFloat() < 0.5f) {
@@ -769,19 +769,14 @@ class GuardService : Service() {
     /** Appends the how-it-went reflection to today's note, if the vault is configured. */
     fun appendReflection(reflection: String) = noteWriter.appendReflection(reflection)
 
-    /** Appends the session start header `- HH:MM → reason` to today's note. */
-    private fun appendSessionStarted(
-        startedAt: Long,
-        reason: String,
-    ) = noteWriter.appendSessionStarted(startedAt, reason)
-
     /**
      * Appends the end-of-session reflection. Snapshots the live (or completed) session
      * synchronously so the start→end total and done text survive the `end`/`endAndLock`
      * that follows.
      */
-    private fun appendSessionDone(reflection: String) =
-        noteWriter.appendSessionDone(reflection, state.session ?: state.completedSession, now())
+    private fun appendSessionDone(reflection: String) {
+        sessionNotes.sessionDone(reflection, state.session ?: state.completedSession, now())
+    }
 
     /**
      * Extends a live session and, when the engine accepted it, appends the extension's reason to
