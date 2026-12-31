@@ -102,6 +102,75 @@ object ObsidianReconstruction {
         isComplete = isComplete,
     )
 
+    private fun parseHeader(line: String): SessionEntry? {
+        val trimmed = line.trim()
+        val complete = sessionRegex.matchEntire(trimmed)
+        if (complete != null) {
+            val (sh, sm, eh, em, reason) = complete.destructured
+            return sessionEntry(
+                startMinutes = sh.toInt() * 60 + sm.toInt(),
+                endMinutes = eh.toInt() * 60 + em.toInt(),
+                reasonText = reason.trim(),
+                isComplete = true,
+            )
+        }
+        val start = sessionStartRegex.matchEntire(trimmed) ?: return null
+        val (sh, sm, reason) = start.destructured
+        val startMinutes = sh.toInt() * 60 + sm.toInt()
+        return sessionEntry(
+            startMinutes = startMinutes,
+            endMinutes = startMinutes,
+            reasonText = reason.trim(),
+            isComplete = false,
+        )
+    }
+
+    private fun detailBullet(line: String): String? {
+        if (line.isEmpty() || !line[0].isWhitespace()) return null
+        if (!line.trimStart().startsWith("- ")) return null
+        return line.trim().removePrefix("- ").trim()
+    }
+
+    private fun leisureRate(bullet: String): Int? =
+        leisureRateRegex
+            .matchEntire(bullet)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull()
+
+    private fun pauseMinutes(bullet: String): Int? =
+        pauseRegex
+            .matchEntire(bullet)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull()
+
+    private fun extensionMinutes(bullet: String): Int? =
+        extensionMinutesRegex
+            .find(bullet)
+            ?.groupValues
+            ?.get(1)
+            ?.toIntOrNull()
+
+    private fun applyDetail(
+        session: SessionEntry,
+        line: String,
+    ): SessionEntry {
+        val bullet = detailBullet(line) ?: return session
+        val rate = leisureRate(bullet)
+        if (rate != null) return session.copy(leisureRatePercent = rate)
+        val paused = pauseMinutes(bullet)
+        if (paused != null) return session.copy(pausedMinutes = session.pausedMinutes + paused)
+        val minutes = extensionMinutes(bullet)
+        if (minutes != null) {
+            return session.copy(
+                extensionCount = session.extensionCount + 1,
+                extensionMinutes = session.extensionMinutes + minutes,
+            )
+        }
+        return session
+    }
+
     private fun parseSessions(content: String): List<SessionEntry> {
         val lines = content.lines()
         val start = separatorIndex(lines, 2)
@@ -122,75 +191,16 @@ object ObsidianReconstruction {
 
         for (i in (start + 1) until end) {
             val line = lines[i]
-            val sessionMatch = sessionRegex.matchEntire(line.trim())
-            if (sessionMatch != null) {
+            val header = parseHeader(line)
+            if (header != null) {
                 flush()
-                val (sh, sm, eh, em, reason) = sessionMatch.destructured
-                current =
-                    sessionEntry(
-                        startMinutes = sh.toInt() * 60 + sm.toInt(),
-                        endMinutes = eh.toInt() * 60 + em.toInt(),
-                        reasonText = reason.trim(),
-                        isComplete = true,
-                    )
+                current = header
                 continue
             }
 
-            val startMatch = sessionStartRegex.matchEntire(line.trim())
-            if (startMatch != null) {
-                flush()
-                val (sh, sm, reason) = startMatch.destructured
-                val startMinutes = sh.toInt() * 60 + sm.toInt()
-                current =
-                    sessionEntry(
-                        startMinutes = startMinutes,
-                        endMinutes = startMinutes,
-                        reasonText = reason.trim(),
-                        isComplete = false,
-                    )
-                continue
-            }
-
-            // Nested extension/detail bullet belongs to current session.
-            val session = current
-            if (session != null && line.isNotEmpty() && line[0].isWhitespace() && line.trimStart().startsWith("- ")) {
-                val bullet = line.trim().removePrefix("- ").trim()
-                val rate =
-                    leisureRateRegex
-                        .matchEntire(bullet)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.toIntOrNull()
-                if (rate != null) {
-                    current = session.copy(leisureRatePercent = rate)
-                    continue
-                }
-                val paused =
-                    pauseRegex
-                        .matchEntire(bullet)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.toIntOrNull()
-                if (paused != null) {
-                    current = session.copy(pausedMinutes = session.pausedMinutes + paused)
-                    continue
-                }
-                val minutes =
-                    extensionMinutesRegex
-                        .find(bullet)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.toIntOrNull()
-                if (minutes != null) {
-                    current =
-                        session.copy(
-                            extensionCount = session.extensionCount + 1,
-                            extensionMinutes = session.extensionMinutes + minutes,
-                        )
-                }
-                // Non-minute bullets are session notes/reflection details, not extensions.
-            }
-            // Other lines (quotes, blanks, plain text) are ignored.
+            // Nested extension/detail bullets belong to the current session; other lines are ignored.
+            val session = current ?: continue
+            current = applyDetail(session, line)
         }
         flush()
         return sessions

@@ -8,7 +8,6 @@
     <ID>CognitiveComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>CognitiveComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CognitiveComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>CognitiveComplexMethod:ObsidianReconstruction.kt:ObsidianReconstruction$private fun parseSessions: List&lt;SessionEntry&gt;</ID>
     <ID>CognitiveComplexMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
     <ID>CognitiveComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>CognitiveComplexMethod:ReminderEntry.kt:@Composable private fun InlineDatePicker</ID>
@@ -18,13 +17,11 @@
     <ID>ComplexCondition:GuardActions.kt:!leisure || !settings.leisureTimeEnabled || !settings.dailyStatsEnabled || leisureExempt</ID>
     <ID>ComplexCondition:GuardService.kt:GuardService$live != null &amp;&amp; live.isBreakSession &amp;&amp; settings.leisureTimeEnabled &amp;&amp; settings.dailyStatsEnabled</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
-    <ID>ComplexCondition:ObsidianReconstruction.kt:ObsidianReconstruction$session != null &amp;&amp; line.isNotEmpty() &amp;&amp; line[0].isWhitespace() &amp;&amp; line.trimStart().startsWith("- ")</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$override fun onStartCommand: Int</ID>
     <ID>CyclomaticComplexMethod:GuardService.kt:GuardService$private fun handle</ID>
     <ID>CyclomaticComplexMethod:LogsScreen.kt:private fun tagColor: Color</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>CyclomaticComplexMethod:ObsidianReconstruction.kt:ObsidianReconstruction$private fun parseSessions: List&lt;SessionEntry&gt;</ID>
     <ID>CyclomaticComplexMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>CyclomaticComplexMethod:TaskDisplay.kt:TaskDisplay$fun display: String</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
@@ -39,7 +36,6 @@
     <ID>LongMethod:LogsScreen.kt:@Composable fun LogsScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
-    <ID>LongMethod:ObsidianReconstruction.kt:ObsidianReconstruction$private fun parseSessions: List&lt;SessionEntry&gt;</ID>
     <ID>LongMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>
     <ID>LongMethod:ReminderEntry.kt:@Composable fun ReminderEntry</ID>
     <ID>LongMethod:ReminderEntry.kt:@Composable private fun InlineDatePicker</ID>

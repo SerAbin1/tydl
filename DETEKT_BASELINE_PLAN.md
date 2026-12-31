@@ -64,7 +64,11 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - `GuardCodec.encode` now assembles the same v14 fields from `encodeSessionCore`,
      `encodeSelectedTask`, `encodePause`, `encodeText`, and `encodeOptional`.
    - Removed the `CyclomaticComplexMethod` entry for `encode` (51 → 50).
-5. `ObsidianReconstruction.parseSessions`: split per-line parsing from session construction.
+5. ~~`ObsidianReconstruction.parseSessions`: split per-line parsing from session construction.~~ Done.
+   - Extracted `parseHeader`, `detailBullet`, `leisureRate`, `pauseMinutes`,
+     `extensionMinutes`, and `applyDetail`.
+   - Removed the `LongMethod`, `CyclomaticComplexMethod`, `CognitiveComplexMethod`, and
+     `ComplexCondition` entries (50 → 46).
 6. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: last, only where changes already touch them or wrappers can be extracted cheaply.
 
 ## Done When
