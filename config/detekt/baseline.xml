@@ -10,7 +10,6 @@
     <ID>CognitiveComplexMethod:StatsDashboard.kt:@Composable private fun ChartCard</ID>
     <ID>CognitiveComplexMethod:TasksScreen.kt:@Composable fun TasksScreen</ID>
     <ID>ComplexCondition:MainScreen.kt:!overlayGranted || !notificationsGranted || !deviceAdminGranted || !exactAlarmGranted</ID>
-    <ID>CyclomaticComplexMethod:LogsScreen.kt:private fun tagColor: Color</ID>
     <ID>CyclomaticComplexMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>CyclomaticComplexMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LargeClass:GuardService.kt:GuardService : Service</ID>
@@ -18,7 +17,6 @@
     <ID>LongMethod:DoneScreen.kt:@Composable fun DoneScreen</ID>
     <ID>LongMethod:EarlyEndScreen.kt:@Composable fun EarlyEndScreen</ID>
     <ID>LongMethod:ExpiryScreen.kt:@Composable fun ExpiryScreen</ID>
-    <ID>LongMethod:LogsScreen.kt:@Composable fun LogsScreen</ID>
     <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
     <ID>LongMethod:MainScreen.kt:@Composable fun MainScreen</ID>
     <ID>LongMethod:ReasonTimeEntry.kt:@Composable internal fun ReasonTimePopup</ID>

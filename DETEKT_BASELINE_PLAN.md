@@ -99,6 +99,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`ReminderEntry`): introduced `ReminderDraft` plus `ReminderModal`,
      `ReminderTimeField`, `ReminderDateSection`, and `ReminderActions`; removed
      `LongMethod`, `CyclomaticComplexMethod`, and `CognitiveComplexMethod` (32 → 29).
+   - Done (`LogsScreen`): replaced `tagColor`'s 14-branch `when` with tag sets and extracted
+     `LogsSummaryCard`, `LogsList`, and `ClearLogsDialog`; removed `CyclomaticComplexMethod`
+     and `LongMethod` (29 → 27).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -80,20 +81,13 @@ fun LogsScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, Edge),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                SummaryRow("Vault", if (vaultConfigured) "Configured" else "Not configured")
-                SummaryRow("Today's note", todayNote)
-                SummaryRow("Rollover hour", "%02d:00".format(rolloverHour))
-                SummaryRow("Guard service", if (serviceRunning) "Running" else "Stopped")
-                SummaryRow("Entries", entries.size.toString())
-            }
-        }
+        LogsSummaryCard(
+            vaultConfigured = vaultConfigured,
+            todayNote = todayNote,
+            rolloverHour = rolloverHour,
+            serviceRunning = serviceRunning,
+            entryCount = entries.size,
+        )
         Spacer(Modifier.height(8.dp))
 
         Row(
@@ -104,47 +98,87 @@ fun LogsScreen(
             TextButton(onClick = { confirmClear = true }) { Text("Clear", color = Alarm) }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (entries.isEmpty()) {
-                item {
-                    Text(
-                        text =
-                            "No logs yet. Unlock the phone or start a session; every decision " +
-                                "will appear here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Mist,
-                    )
-                }
-            } else {
-                items(entries.asReversed()) { entry -> LogRow(entry) }
-            }
-            item { Spacer(Modifier.height(24.dp)) }
-        }
+        LogsList(entries)
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear logs?") },
-            text = {
-                Text("This deletes the log file on this device. It cannot be undone.")
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmClear = false
-                        onClear()
-                    },
-                ) { Text("Clear", color = Alarm) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
-            },
+        ClearLogsDialog(
+            onDismiss = { confirmClear = false },
+            onClear = onClear,
         )
     }
+}
+
+@Composable
+private fun LogsSummaryCard(
+    vaultConfigured: Boolean,
+    todayNote: String,
+    rolloverHour: Int,
+    serviceRunning: Boolean,
+    entryCount: Int,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Edge),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            SummaryRow("Vault", if (vaultConfigured) "Configured" else "Not configured")
+            SummaryRow("Today's note", todayNote)
+            SummaryRow("Rollover hour", "%02d:00".format(rolloverHour))
+            SummaryRow("Guard service", if (serviceRunning) "Running" else "Stopped")
+            SummaryRow("Entries", entryCount.toString())
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.LogsList(entries: List<LogEntry>) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (entries.isEmpty()) {
+            item {
+                Text(
+                    text =
+                        "No logs yet. Unlock the phone or start a session; every decision " +
+                            "will appear here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Mist,
+                )
+            }
+        } else {
+            items(entries.asReversed()) { entry -> LogRow(entry) }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun ClearLogsDialog(
+    onDismiss: () -> Unit,
+    onClear: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Clear logs?") },
+        text = {
+            Text("This deletes the log file on this device. It cannot be undone.")
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onClear()
+                },
+            ) { Text("Clear", color = Alarm) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable
@@ -190,20 +224,12 @@ private fun LogRow(entry: LogEntry) {
     }
 }
 
+private val ERROR_TAGS = setOf(LogTag.ERROR)
+private val ACCENT_TAGS = setOf(LogTag.ROLLOVER, LogTag.SESSION, LogTag.REASON_TIME, LogTag.TASKS, LogTag.GOOD_CALL)
+
 private fun tagColor(tag: LogTag): Color =
-    when (tag) {
-        LogTag.ERROR -> Alarm
-        LogTag.ROLLOVER -> Tide
-        LogTag.SESSION -> Tide
-        LogTag.REASON_TIME -> Tide
-        LogTag.TASKS -> Tide
-        LogTag.SLEEP -> Mist
-        LogTag.REFLECTION -> Mist
-        LogTag.VAULT -> Mist
-        LogTag.SETTINGS -> Mist
-        LogTag.UNLOCK -> Mist
-        LogTag.SERVICE -> Mist
-        LogTag.APP -> Mist
-        LogTag.GOOD_CALL -> Tide
-        LogTag.SUMMARY -> Mist
+    when {
+        tag in ERROR_TAGS -> Alarm
+        tag in ACCENT_TAGS -> Tide
+        else -> Mist
     }
