@@ -1,0 +1,62 @@
+# Detekt Baseline Reduction Plan
+
+## Aim
+
+Shrink `config/detekt/baseline.xml` over time until it contains only findings we consciously accept. The baseline should not hide complexity in the core guard logic, and new findings must fail the build instead of being added to the baseline.
+
+## Working Rules
+
+- Never add a new baseline entry without an explicit decision.
+- Baseline diffs must only remove entries, unless a deliberate rule/config change is being made.
+- Keep each change small and behavior-preserving.
+- Run `make verify` for every step.
+- Do not mix behavior fixes with baseline cleanup; if a bug appears, handle it as its own TDD change.
+
+## Direction
+
+1. **Clean up noise in the rules first.**
+   - Exclude test sources from `LongMethod` / `ComplexMethod` style rules while keeping useful test rules active.
+   - Review thresholds that are mismatched to Android/Compose types (`TooManyFunctions`, `LargeClass`) and tune them to intent rather than using the baseline as a blanket suppression.
+   - Remove baseline entries that disappear from config changes, and confirm they were noise rather than hidden god classes.
+
+2. **Start with the core logic, not the UI.**
+   - Prioritize `GuardEngine`, `GuardService`, `ObsidianReconstruction`, and `GuardCodec`.
+   - These are where complexity actually risks behavior regressions.
+   - Leave large Compose screens for last; extract them only when a real change needs it.
+
+3. **Extract one finding at a time.**
+   - Pick one baselined function/class and one rule, for example `GuardEngine.reduce` / `LongMethod`.
+   - Pull out a cohesive pure piece into a named function or domain object.
+   - Remove only that baseline entry.
+   - Repeat; avoid broad rewrites.
+
+4. **Keep the baseline monotonically shrinking.**
+   - Track the entry count; it should go down after each cleanup commit.
+   - Run detekt with an empty or reduced baseline locally to see what resurfaces.
+   - Do not regenerate the whole baseline blindly.
+
+## Preserving Behavior
+
+- Before refactoring an untested shell path, add a small characterization test around the observable effect (often exact note content or reducer output).
+- Prefer pure-function extraction with existing unit tests as the safety net.
+- Refactor commits should not change tests; if a new test is needed for safety, add it first and confirm it passes against current behavior.
+- After each step verify:
+  - full `make verify` passes;
+  - no new baseline entries appeared;
+  - the intended baseline entries are gone;
+  - existing tests are unchanged unless a regression test was added first.
+
+## Order of Attack
+
+1. Test-scope and threshold cleanup; drop stale entries.
+2. `GuardEngine.reduce` and `GuardService.handle`: extract small pure decisions and note effects.
+3. `GuardService.onStartCommand` / `OverlayContent`: delegate to smaller pieces.
+4. `GuardCodec` encode/decode: serialize fields with a small helper/table.
+5. `ObsidianReconstruction.parseSessions`: split per-line parsing from session construction.
+6. UI/Compose `LongMethod` and `CognitiveComplexMethod` findings: last, only where changes already touch them or wrappers can be extracted cheaply.
+
+## Done When
+
+- `baseline.xml` is empty or contains only a short, reviewed list of intentional suppressions.
+- Core domain and guard logic have no baseline entries.
+- New complexity findings fail the build and get fixed rather than baselined.
