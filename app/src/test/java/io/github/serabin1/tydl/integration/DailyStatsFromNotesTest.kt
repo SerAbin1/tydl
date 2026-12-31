@@ -14,13 +14,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+
+private val initialNote =
+    """
+    - [ ] Write parser
+
+    ---
+
+    - [ ] carry over
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
+
+private val expectedDayNote =
+    """
+    - [x] Write parser
+
+    ---
+
+    - [ ] carry over
+
+    ---
+    - 10:00 to 10:20 → Write parser
+    	- 5m → Need more time now
+    	- Pause (3 min): Tea break in between
+    	- Finished the parser
+    	- tydl-leisure-rate: 27%
+    - 11:00 to 11:15 → Break: Lunch and walk
+    	- Walked outside
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
 
 class DailyStatsFromNotesTest {
     private val zone = ZoneId.systemDefault()
     private val rolloverHour = 4
     private val today: LocalDate = TydlDay.of(System.currentTimeMillis(), rolloverHour, zone)
-    private val dateText: String = DateTimeFormatter.ofPattern("dd-MM-yyyy").format(today)
     private val noteName: String = DailyNoteNames.dailyNoteName("DD-MM-YYYY", today)
 
     private fun at(
@@ -32,21 +63,6 @@ class DailyStatsFromNotesTest {
             .atZone(zone)
             .toInstant()
             .toEpochMilli()
-
-    private fun initialNote(): String =
-        listOf(
-            "Today, $dateText",
-            "",
-            "- [ ] Write parser",
-            "",
-            "---",
-            "",
-            "- [ ] carry over",
-            "",
-            "---",
-            "-",
-            "> [!quote] Consistency Before Greatness",
-        ).joinToString("\n")
 
     private data class ObsidianOwned(
         val checkedTasks: Int,
@@ -71,28 +87,7 @@ class DailyStatsFromNotesTest {
             leisureEarnedPoints = leisureEarnedPoints,
         )
 
-    private fun expectedProductiveDayNote(): String =
-        listOf(
-            "Today, $dateText",
-            "",
-            "- [x] Write parser",
-            "",
-            "---",
-            "",
-            "- [ ] carry over",
-            "",
-            "---",
-            "- 10:00 to 10:20 → Write parser",
-            "\t- 5m → Need more time now",
-            "\t- Pause (3 min): Tea break in between",
-            "\t- Finished the parser",
-            "\t- tydl-leisure-rate: 27%",
-            "- 11:00 to 11:15 → Break: Lunch and walk",
-            "\t- Walked outside",
-            "> [!quote] Consistency Before Greatness",
-        ).joinToString("\n")
-
-    private fun expectedProductiveDayOwned(): ObsidianOwned =
+    private fun expectedOwned(): ObsidianOwned =
         ObsidianOwned(
             checkedTasks = 1,
             allSessions = 2,
@@ -104,7 +99,7 @@ class DailyStatsFromNotesTest {
             leisureEarnedPoints = 459,
         )
 
-    private fun driveProductiveDay(harness: NoteLifecycleHarness) {
+    private fun driveDay(harness: NoteLifecycleHarness) {
         harness.startSession(
             enteredReason = "Write parser",
             minutes = 10,
@@ -131,15 +126,15 @@ class DailyStatsFromNotesTest {
     fun `a days written note and live stats reconcile to the same focus, extension, leisure and task numbers`() {
         val harness =
             NoteLifecycleHarness(
-                initialNote(),
+                initialNote,
                 settings = TydlSettings.defaults().copy(dailyStatsEnabled = true),
                 rolloverHour = rolloverHour,
             )
-        driveProductiveDay(harness)
-        assertEquals(expectedProductiveDayNote(), harness.store.content)
+        driveDay(harness)
+        assertEquals(expectedDayNote, harness.store.content)
 
         val day = DayKey.of(today)
-        assertEquals(expectedProductiveDayOwned(), harness.stats.load(day).obsidianOwned())
+        assertEquals(expectedOwned(), harness.stats.load(day).obsidianOwned())
 
         val sleepStart =
             today
@@ -162,7 +157,7 @@ class DailyStatsFromNotesTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf(day), result.getOrThrow().reconciledDates)
         val reconciled = reconciledStore.load(day)
-        assertEquals(expectedProductiveDayOwned(), reconciled.obsidianOwned())
+        assertEquals(expectedOwned(), reconciled.obsidianOwned())
         assertEquals(4, reconciled.unlocks)
         assertEquals(sleepStart, reconciled.sleepStart)
         assertEquals(wakeTime, reconciled.wakeTime)
@@ -172,7 +167,7 @@ class DailyStatsFromNotesTest {
     fun `with daily stats disabled the full note is still written but stats stay empty`() {
         val harness =
             NoteLifecycleHarness(
-                initialNote(),
+                initialNote,
                 settings = TydlSettings.defaults().copy(dailyStatsEnabled = false),
                 rolloverHour = rolloverHour,
             )
@@ -186,24 +181,22 @@ class DailyStatsFromNotesTest {
         harness.extendSession("First extension reason here", 3, at = at(10, 15))
         harness.sessionDone("Finished without stats", at = at(10, 20))
 
-        val expectedNote =
-            listOf(
-                "Today, $dateText",
-                "",
-                "- [ ] Write parser",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 10:13 to 10:20 → post test session",
-                "\t- 3m → First extension reason here",
-                "\t- Finished without stats",
-                "\t- tydl-leisure-rate: 37%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
-        assertEquals(expectedNote, harness.store.content)
+        val expected =
+            """
+            - [ ] Write parser
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 10:13 to 10:20 → post test session
+            	- 3m → First extension reason here
+            	- Finished without stats
+            	- tydl-leisure-rate: 37%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
+        assertEquals(expected, harness.store.content)
         assertEquals(DailyStats.forDate(DayKey.of(today)), harness.stats.load(DayKey.of(today)))
     }
 }

@@ -8,28 +8,36 @@ import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-private fun noteWith(
-    day: String,
-    routine: String = "- [ ] post test session",
-    carryOver: String = "- [ ] carry over",
-): String =
-    listOf(
-        "Today, $day",
-        "",
-        routine,
-        "",
-        "---",
-        "",
-        carryOver,
-        "",
-        "---",
-        "-",
-        "> [!quote] Consistency Before Greatness",
-    ).joinToString("\n")
+private val initialNote =
+    """
+    - [ ] post test session
+
+    ---
+
+    - [ ] carry over
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
+
+private val todayNote =
+    """
+    - [ ] task today
+
+    ---
+
+    - [ ] backlog today
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
 
 class SessionLifecycleTest {
     private val zone = ZoneId.systemDefault()
-    private val day = "31-12-2026"
 
     private fun at(
         hour: Int,
@@ -56,7 +64,7 @@ class SessionLifecycleTest {
 
     @Test
     fun `a productive session writes start, extensions, done paragraphs and the captured rate as one note`() {
-        val harness = NoteLifecycleHarness(noteWith(day))
+        val harness = NoteLifecycleHarness(initialNote)
         harness.startSession(
             enteredReason = "post test session",
             minutes = 4,
@@ -71,30 +79,28 @@ class SessionLifecycleTest {
         harness.sessionDone("Finished the whole task\n\nWrote integration tests", at = at(10, 25))
 
         val expected =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 10:13 to 10:25 → post test session",
-                "\t- 3m → First extension reason here",
-                "\t- 5m → Second extension reason here",
-                "\t- Finished the whole task",
-                "\t- Wrote integration tests",
-                "\t- tydl-leisure-rate: 37%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 10:13 to 10:25 → post test session
+            	- 3m → First extension reason here
+            	- 5m → Second extension reason here
+            	- Finished the whole task
+            	- Wrote integration tests
+            	- tydl-leisure-rate: 37%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(expected, harness.store.content)
     }
 
     @Test
     fun `a taskless session is recorded as Break and done without a leisure rate marker`() {
-        val harness = NoteLifecycleHarness(noteWith(day))
+        val harness = NoteLifecycleHarness(initialNote)
         harness.startSession(
             enteredReason = "Tea and reading",
             minutes = 5,
@@ -102,62 +108,56 @@ class SessionLifecycleTest {
             pickedTask = null,
         )
         val afterStart =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 11:00 → Break: Tea and reading",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 11:00 → Break: Tea and reading
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(afterStart, harness.store.content)
 
         harness.sessionDone("Read a chapter", at = at(11, 4))
 
         val expected =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 11:00 to 11:04 → Break: Tea and reading",
-                "\t- Read a chapter",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 11:00 to 11:04 → Break: Tea and reading
+            	- Read a chapter
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(expected, harness.store.content)
     }
 
     @Test
     fun `a second session nests its extension and done under its own header`() {
-        val harness = NoteLifecycleHarness(noteWith(day))
+        val harness = NoteLifecycleHarness(initialNote)
         harness.startSession("Write tests", 5, at = at(9, 0), pickedTask = "post test session")
         harness.sessionDone("First done", at = at(9, 10))
         assertEquals(
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 09:00 to 09:10 → Write tests",
-                "\t- First done",
-                "\t- tydl-leisure-rate: 27%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n"),
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 09:00 to 09:10 → Write tests
+            	- First done
+            	- tydl-leisure-rate: 27%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent(),
             harness.store.content,
         )
 
@@ -166,25 +166,23 @@ class SessionLifecycleTest {
         harness.sessionDone("Second done", at = at(10, 30))
 
         val expected =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 09:00 to 09:10 → Write tests",
-                "\t- First done",
-                "\t- tydl-leisure-rate: 27%",
-                "- 10:20 to 10:30 → Review code",
-                "\t- 2m → More review needed now",
-                "\t- Second done",
-                "\t- tydl-leisure-rate: 27%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 09:00 to 09:10 → Write tests
+            	- First done
+            	- tydl-leisure-rate: 27%
+            - 10:20 to 10:30 → Review code
+            	- 2m → More review needed now
+            	- Second done
+            	- tydl-leisure-rate: 27%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(expected, harness.store.content)
     }
 
@@ -192,7 +190,7 @@ class SessionLifecycleTest {
     fun `a refused extension writes neither an extension bullet nor extension stats`() {
         val harness =
             NoteLifecycleHarness(
-                noteWith(day),
+                initialNote,
                 settings = TydlSettings.defaults().copy(dailyStatsEnabled = true, maxExtensions = 1),
             )
         harness.startSession("Write tests", 4, at = at(10, 13), pickedTask = "post test session")
@@ -206,20 +204,18 @@ class SessionLifecycleTest {
 
         harness.extendSession("Need extra time now", 2, at = at(10, 15))
         val afterAccepted =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 10:13 → Write tests",
-                "\t- 2m → Need extra time now",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 10:13 → Write tests
+            	- 2m → Need extra time now
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(afterAccepted, harness.store.content)
         val writesAfterAccepted = harness.store.writes.toList()
 
@@ -235,7 +231,7 @@ class SessionLifecycleTest {
 
     @Test
     fun `a quick pause leaves the note unchanged with and without an active session`() {
-        val active = NoteLifecycleHarness(noteWith(day))
+        val active = NoteLifecycleHarness(initialNote)
         active.startSession("Write tests", 4, at = at(10, 13), pickedTask = "post test session")
         val withSession = active.store.content
         active.pause("", minutes = 1, at = at(10, 14), promptOnPauseEnd = true)
@@ -243,7 +239,7 @@ class SessionLifecycleTest {
         active.deadline(at(10, 15))
         assertEquals(withSession, active.store.content)
 
-        val sessionless = NoteLifecycleHarness(noteWith(day))
+        val sessionless = NoteLifecycleHarness(initialNote)
         val idle = sessionless.store.content
         sessionless.pause("", minutes = 1, at = at(10, 14), promptOnPauseEnd = true)
         assertEquals(idle, sessionless.store.content)
@@ -253,7 +249,7 @@ class SessionLifecycleTest {
 
     @Test
     fun `an early-ended manual pause writes the actual minutes after an extension`() {
-        val harness = NoteLifecycleHarness(noteWith(day))
+        val harness = NoteLifecycleHarness(initialNote)
         harness.startSession("Write tests", 4, at = at(10, 13), pickedTask = "post test session")
         harness.extendSession("Need extra time now", 2, at = at(10, 14))
         val afterExtension = harness.store.content
@@ -261,49 +257,44 @@ class SessionLifecycleTest {
         assertEquals(afterExtension, harness.store.content)
         harness.resume(at(10, 17))
         val afterPause =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 10:13 → Write tests",
-                "\t- 2m → Need extra time now",
-                "\t- Pause (2 min): Tea break in between",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 10:13 → Write tests
+            	- 2m → Need extra time now
+            	- Pause (2 min): Tea break in between
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(afterPause, harness.store.content)
         harness.sessionDone("Finished after pause", at = at(10, 20))
 
         val expected =
-            listOf(
-                "Today, $day",
-                "",
-                "- [ ] post test session",
-                "",
-                "---",
-                "",
-                "- [ ] carry over",
-                "",
-                "---",
-                "- 10:13 to 10:20 → Write tests",
-                "\t- 2m → Need extra time now",
-                "\t- Pause (2 min): Tea break in between",
-                "\t- Finished after pause",
-                "\t- tydl-leisure-rate: 27%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] post test session
+
+            ---
+
+            - [ ] carry over
+
+            ---
+            - 10:13 to 10:20 → Write tests
+            	- 2m → Need extra time now
+            	- Pause (2 min): Tea break in between
+            	- Finished after pause
+            	- tydl-leisure-rate: 27%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(expected, harness.store.content)
     }
 
     @Test
     fun `a session crossing midnight without its header in today's note appends a standalone block`() {
-        val today = noteWith("01-01-2027", routine = "- [ ] task today", carryOver = "- [ ] backlog today")
-        val harness = NoteLifecycleHarness(today)
+        val harness = NoteLifecycleHarness(todayNote)
         val session =
             Session.start(
                 reason = "Write tests",
@@ -313,21 +304,19 @@ class SessionLifecycleTest {
         harness.notes.sessionDone("Crossed midnight", session, atDate(2027, 1, 1, 0, 10))
 
         val expected =
-            listOf(
-                "Today, 01-01-2027",
-                "",
-                "- [ ] task today",
-                "",
-                "---",
-                "",
-                "- [ ] backlog today",
-                "",
-                "---",
-                "- 23:50 to 00:10 → Write tests",
-                "\t- Crossed midnight",
-                "\t- tydl-leisure-rate: 27%",
-                "> [!quote] Consistency Before Greatness",
-            ).joinToString("\n")
+            """
+            - [ ] task today
+
+            ---
+
+            - [ ] backlog today
+
+            ---
+            - 23:50 to 00:10 → Write tests
+            	- Crossed midnight
+            	- tydl-leisure-rate: 27%
+            > [!quote] Consistency Before Greatness
+            """.trimIndent()
         assertEquals(expected, harness.store.content)
     }
 }

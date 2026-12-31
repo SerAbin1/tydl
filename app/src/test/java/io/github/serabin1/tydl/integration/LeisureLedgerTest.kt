@@ -12,6 +12,34 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 
+private val productiveDayInitialNote =
+    """
+    - [ ] Long task
+
+    ---
+
+    - [ ] carry over
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
+
+private val leisureDayInitialNote =
+    """
+    - [ ] Routine task
+
+    ---
+
+    - [ ] carry over
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
+
 class LeisureLedgerTest {
     private val zone = ZoneId.systemDefault()
     private val day1 = LocalDate.of(2026, 12, 1)
@@ -30,29 +58,11 @@ class LeisureLedgerTest {
             .toInstant()
             .toEpochMilli()
 
-    private fun noteFor(
-        date: LocalDate,
-        routine: String,
-    ): String =
-        listOf(
-            "Today, ${date.dayOfMonth.toString().padStart(2, '0')}-${date.monthValue.toString().padStart(2, '0')}-${date.year}",
-            "",
-            routine,
-            "",
-            "---",
-            "",
-            "- [ ] carry over",
-            "",
-            "---",
-            "-",
-            "> [!quote] Consistency Before Greatness",
-        ).joinToString("\n")
-
     @Test
     fun `written notes reconcile into a multi-day leisure ledger that pruning folds without changing the balance`() {
         val day1Harness =
             NoteLifecycleHarness(
-                noteFor(day1, "- [ ] Long task"),
+                productiveDayInitialNote,
                 settings = TydlSettings.defaults().copy(dailyStatsEnabled = true),
             )
         day1Harness.startSession(
@@ -67,7 +77,7 @@ class LeisureLedgerTest {
 
         val day2Harness =
             NoteLifecycleHarness(
-                noteFor(day2, "- [ ] Routine task"),
+                leisureDayInitialNote,
                 settings = TydlSettings.defaults().copy(dailyStatsEnabled = true),
             )
         day2Harness.startSession(

@@ -10,27 +10,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDateTime
 
-class TaskWorkflowTest {
-    private val initialNote =
-        listOf(
-            "Today, 31-12-2026",
-            "",
-            "- [ ] Write parser",
-            "",
-            "---",
-            "",
-            "- [x] Old done",
-            "- [ ] carry over",
-            "",
-            "---",
-            "-",
-            "> [!quote] Consistency Before Greatness",
-        ).joinToString("\n")
+private val taskInitialNote =
+    """
+    - [ ] Write parser
 
+    ---
+
+    - [x] Old done
+    - [ ] carry over
+
+    ---
+
+    -
+    > [!quote] Consistency Before Greatness
+    """.trimIndent()
+
+class TaskWorkflowTest {
     @Test
     fun `tasks added, reminded and completed through the note store round-trip and drive reminder delivery`() =
         runBlocking {
-            val harness = NoteLifecycleHarness(initialNote)
+            val harness = NoteLifecycleHarness(taskInitialNote)
 
             harness.addTask("Buy milk")
             harness.addTask("Buy milk")
@@ -40,21 +39,20 @@ class TaskWorkflowTest {
             harness.completeTask("Write parser", at = 0L)
 
             val expected =
-                listOf(
-                    "Today, 31-12-2026",
-                    "",
-                    "- [x] Write parser",
-                    "",
-                    "---",
-                    "",
-                    "- [x] Old done",
-                    "- [ ] Buy milk (@31-12-2026 14:30)",
-                    "- [ ] carry over",
-                    "",
-                    "---",
-                    "-",
-                    "> [!quote] Consistency Before Greatness",
-                ).joinToString("\n")
+                """
+                - [x] Write parser
+
+                ---
+
+                - [x] Old done
+                - [ ] Buy milk (@31-12-2026 14:30)
+                - [ ] carry over
+
+                ---
+
+                -
+                > [!quote] Consistency Before Greatness
+                """.trimIndent()
             assertEquals(expected, harness.store.content)
 
             val parsed = ObsidianNotes.parse(harness.store.content, "31-12-2026.md")
@@ -64,7 +62,7 @@ class TaskWorkflowTest {
 
             val vault =
                 FakeDailyNoteVault(
-                    template = "Today\n\n---\n\n-\n",
+                    template = "- [ ] Routine\n",
                     todayName = "31-12-2026.md",
                     files = linkedMapOf("31-12-2026.md" to harness.store.content),
                 )
