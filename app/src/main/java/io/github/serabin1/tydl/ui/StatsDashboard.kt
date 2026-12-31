@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import io.github.serabin1.tydl.domain.DurationFormat
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.MetricSummary
 import io.github.serabin1.tydl.domain.NullableMetricSummary
+import io.github.serabin1.tydl.domain.SleepDisplaySummary
 import io.github.serabin1.tydl.domain.StatsHistory
 import io.github.serabin1.tydl.ui.theme.Edge
 import io.github.serabin1.tydl.ui.theme.Foam
@@ -68,58 +70,107 @@ internal fun StatsDashboard(
             0
         }
 
+    TodaySection(
+        today = today,
+        tasks = tasks,
+        sleepDisplay = sleepDisplay,
+        minutes = minutes,
+        allSessions = allSessions,
+        unlocks = unlocks,
+        extensions = extensions,
+        leisureTimeEnabled = leisureTimeEnabled,
+        leisureTime = leisureTime,
+    )
+
+    Spacer(Modifier.height(20.dp))
+    TrendsSection(
+        history = history,
+        daysWindow = daysWindow,
+        onDaysWindowChange = onDaysWindowChange,
+        leisureTimeEnabled = leisureTimeEnabled,
+        tasks = tasks,
+        sleep = sleep,
+        minutes = minutes,
+        unlocks = unlocks,
+    )
+
+    Spacer(Modifier.height(20.dp))
+    Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
+    history.asReversed().forEach { day ->
+        DayRow(day, leisureTimeEnabled = leisureTimeEnabled)
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private data class StatCardSpec(
+    val label: String,
+    val value: String,
+    val trend: String? = null,
+    val trendTint: Color = Mist,
+)
+
+@Composable
+private fun StatRow(
+    left: StatCardSpec,
+    right: StatCardSpec,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatCard(
+            label = left.label,
+            value = left.value,
+            modifier = Modifier.weight(1f),
+            trend = left.trend,
+            trendTint = left.trendTint,
+        )
+        StatCard(
+            label = right.label,
+            value = right.value,
+            modifier = Modifier.weight(1f),
+            trend = right.trend,
+            trendTint = right.trendTint,
+        )
+    }
+}
+
+@Composable
+private fun TodaySection(
+    today: DailyStats,
+    tasks: MetricSummary,
+    sleepDisplay: SleepDisplaySummary,
+    minutes: MetricSummary,
+    allSessions: MetricSummary,
+    unlocks: MetricSummary,
+    extensions: MetricSummary,
+    leisureTimeEnabled: Boolean,
+    leisureTime: Int,
+) {
     Text("TODAY", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard(
-            label = "Tasks done",
-            value = today.checkedTasks.toString(),
-            modifier = Modifier.weight(1f),
-            trend = trendLabel(tasks),
-            trendTint = trendColor(tasks.trend),
-        )
-        StatCard(
-            label = "Sleep",
-            value = sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
-            modifier = Modifier.weight(1f),
-            trend = sleepTrendLabel(sleepDisplay),
-            trendTint = trendColor(sleepDisplay.trend),
-        )
-    }
+    StatRow(
+        StatCardSpec("Tasks done", today.checkedTasks.toString(), trendLabel(tasks), trendColor(tasks.trend)),
+        StatCardSpec(
+            "Sleep",
+            sleepDisplay.sleepHours?.let { DurationFormat.hours(it) } ?: "—",
+            sleepTrendLabel(sleepDisplay),
+            trendColor(sleepDisplay.trend),
+        ),
+    )
     Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard(
-            label = "Focus time",
-            value = DurationFormat.minutes(today.focusMinutes.toLong()),
-            modifier = Modifier.weight(1f),
-            trend = minutesTrendLabel(minutes),
-            trendTint = trendColor(minutes.trend),
-        )
-        StatCard(
-            label = "Sessions",
-            value = today.allSessions.toString(),
-            modifier = Modifier.weight(1f),
-            trend = trendLabel(allSessions),
-            trendTint = trendColor(allSessions.trend),
-        )
-    }
+    StatRow(
+        StatCardSpec(
+            "Focus time",
+            DurationFormat.minutes(today.focusMinutes.toLong()),
+            minutesTrendLabel(minutes),
+            trendColor(minutes.trend),
+        ),
+        StatCardSpec("Sessions", today.allSessions.toString(), trendLabel(allSessions), trendColor(allSessions.trend)),
+    )
     Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatCard(
-            label = "Unlocks",
-            value = today.unlocks.toString(),
-            modifier = Modifier.weight(1f),
-            trend = trendLabel(unlocks),
-            trendTint = trendColor(unlocks.trend),
-        )
-        StatCard(
-            label = "Extensions",
-            value = today.extensionsCount.toString(),
-            modifier = Modifier.weight(1f),
-            trend = trendLabel(extensions),
-            trendTint = trendColor(extensions.trend),
-        )
-    }
+    StatRow(
+        StatCardSpec("Unlocks", today.unlocks.toString(), trendLabel(unlocks), trendColor(unlocks.trend)),
+        StatCardSpec("Extensions", today.extensionsCount.toString(), trendLabel(extensions), trendColor(extensions.trend)),
+    )
     if (leisureTimeEnabled) {
         Spacer(Modifier.height(10.dp))
         StatCard(
@@ -130,8 +181,19 @@ internal fun StatsDashboard(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
 
-    Spacer(Modifier.height(20.dp))
+@Composable
+private fun TrendsSection(
+    history: List<DailyStats>,
+    daysWindow: Int,
+    onDaysWindowChange: (Int) -> Unit,
+    leisureTimeEnabled: Boolean,
+    tasks: MetricSummary,
+    sleep: NullableMetricSummary,
+    minutes: MetricSummary,
+    unlocks: MetricSummary,
+) {
     Text("$daysWindow-DAY TRENDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
     Spacer(Modifier.height(8.dp))
     DaysWindowToggle(selected = daysWindow, onSelect = onDaysWindowChange)
@@ -160,14 +222,6 @@ internal fun StatsDashboard(
     }
     Spacer(Modifier.height(10.dp))
     ChartCard("Unlocks", history.map { it.date.value }, unlocks.values, Color(0xFFB8C4FF)) { formatCount(it) }
-
-    Spacer(Modifier.height(20.dp))
-    Text("RECENT DAYS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
-    Spacer(Modifier.height(8.dp))
-    history.asReversed().forEach { day ->
-        DayRow(day, leisureTimeEnabled = leisureTimeEnabled)
-        Spacer(Modifier.height(8.dp))
-    }
 }
 
 @Composable
@@ -246,40 +300,89 @@ private fun ChartCard(
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Foam)
             Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(120.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                values.forEachIndexed { i, v ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val h = ((v / max).toFloat().coerceIn(0f, 1f) * 92).dp
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(h.coerceAtLeast(if (v > 0.0) 4.dp else 2.dp))
-                                .background(if (v > 0.0) barColor else Edge, RoundedCornerShape(6.dp))
-                                .clickable { touchedIndex = i },
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(labels.getOrNull(i)?.takeLast(2) ?: "", style = MaterialTheme.typography.labelSmall, color = Mist)
-                    }
-                }
-            }
+            ChartBars(
+                labels = labels,
+                values = values,
+                max = max,
+                barColor = barColor,
+                onBarClick = { touchedIndex = it },
+            )
             Spacer(Modifier.height(10.dp))
-            touchedIndex?.let { i ->
-                val v = values.getOrNull(i) ?: 0.0
-                if (v > 0) {
-                    Text(
-                        "${labels.getOrNull(i)?.takeLast(2) ?: i}: ${display(v)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Foam,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
+            ChartTouchLabel(
+                labels = labels,
+                values = values,
+                touchedIndex = touchedIndex,
+                display = display,
+            )
             Spacer(Modifier.height(4.dp))
             Text("Last ${values.size} days", style = MaterialTheme.typography.labelSmall, color = Mist)
+        }
+    }
+}
+
+@Composable
+private fun ChartBars(
+    labels: List<String>,
+    values: List<Double>,
+    max: Double,
+    barColor: Color,
+    onBarClick: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(120.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        values.forEachIndexed { i, v ->
+            ChartBar(
+                label = labels.getOrNull(i)?.takeLast(2) ?: "",
+                value = v,
+                max = max,
+                barColor = barColor,
+                onClick = { onBarClick(i) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ChartBar(
+    label: String,
+    value: Double,
+    max: Double,
+    barColor: Color,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        val height = ((value / max).toFloat().coerceIn(0f, 1f) * 92).dp
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(height.coerceAtLeast(if (value > 0.0) 4.dp else 2.dp))
+                .background(if (value > 0.0) barColor else Edge, RoundedCornerShape(6.dp))
+                .clickable(onClick = onClick),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Mist)
+    }
+}
+
+@Composable
+private fun ChartTouchLabel(
+    labels: List<String>,
+    values: List<Double>,
+    touchedIndex: Int?,
+    display: (Double) -> String,
+) {
+    touchedIndex?.let { i ->
+        val v = values.getOrNull(i) ?: 0.0
+        if (v > 0) {
+            Text(
+                "${labels.getOrNull(i)?.takeLast(2) ?: i}: ${display(v)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Foam,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }

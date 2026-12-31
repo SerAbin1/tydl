@@ -113,6 +113,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`TasksScreen`): added `TasksPopups` and extracted `TasksActionList`,
      `TaskActionItem`, `LeisureActionButton`, `TasksPromptPopups`, and `TasksTaskPopups`;
      removed `LongMethod` and `CognitiveComplexMethod` (21 → 19).
+   - Done (`StatsDashboard`): added `StatCardSpec`, `StatRow`, `TodaySection`,
+     `TrendsSection`, `ChartBars`, `ChartBar`, and `ChartTouchLabel`; removed `LongMethod`
+     and `CognitiveComplexMethod` (19 → 17).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to
