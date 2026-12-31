@@ -244,60 +244,7 @@ class GuardService : Service() {
         val command = intent ?: return START_STICKY
         when (command.action) {
             GuardActions.ACTION_START -> {
-                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5)
-                val enteredReason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
-                val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
-                val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
-                val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
-                val leisureExempt = command.getBooleanExtra(GuardActions.EXTRA_LEISURE_EXEMPT, false)
-                // Leisure means no resolved task text; productive (task) sessions are never gated.
-                val settings = settingsStore.load()
-                val requestedMinutes =
-                    minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
-                val at = now()
-                val todayKey = TydlDay.key(at, settings.rolloverHour)
-                val carried = dailyStatsStore.leisureCarryInto(todayKey)
-                val today = dailyStatsStore.loadToday()
-                val check =
-                    checkLeisureStart(
-                        taskText = taskText,
-                        requestedMinutes = requestedMinutes,
-                        settings = settings,
-                        carriedOverMinutes = carried,
-                        earnedMinutes = today.leisureEarnedMinutes,
-                        leisureSessionMinutes = today.leisureSessionMinutes,
-                        leisureExempt = leisureExempt,
-                    )
-                val remainingMinutes = check.remainingMinutes
-                if (!check.allowed) {
-                    TydlLog.i(
-                        LogTag.SESSION,
-                        "leisure start refused remaining=$remainingMinutes requested=$requestedMinutes",
-                    )
-                    if (Settings.canDrawOverlays(this)) {
-                        showReasonTime()
-                    } else {
-                        TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused leisure prompt")
-                    }
-                } else {
-                    val sessionReason =
-                        NoteMutations
-                            .sessionReason(taskText, enteredReason)
-                            .ifBlank { "Break: Unspecified" }
-                    handle(
-                        GuardEvent.Start(
-                            reason = sessionReason,
-                            minutes = minutes,
-                            now = now(),
-                            task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
-                            lockIn = lockIn,
-                            leisureRatePercent = settings.leisureTimeRatioPercent,
-                        ),
-                    )
-                    // The session header is written up front: matching it later to the nth checked
-                    // task breaks when sessions overlap or tasks are checked off in another order.
-                    state.session?.let { sessionNotes.sessionStarted(it) }
-                }
+                startSession(command)
             }
 
             GuardActions.ACTION_END -> {
@@ -312,20 +259,7 @@ class GuardService : Service() {
             }
 
             GuardActions.ACTION_PAUSE -> {
-                val promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false)
-                val reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
-                val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 0)
-                val until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L)
-                val pausedAt = if (minutes > 0 && until > 0L) until - minutes * Session.MINUTE_MS else now()
-                handle(
-                    GuardEvent.Paused(
-                        now = pausedAt,
-                        until = until,
-                        promptOnPauseEnd = promptOnPauseEnd,
-                        reason = reason,
-                        minutes = minutes,
-                    ),
-                )
+                pauseSession(command)
             }
 
             GuardActions.ACTION_RESUME -> {
@@ -350,6 +284,80 @@ class GuardService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    private fun startSession(command: Intent) {
+        val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 5)
+        val enteredReason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
+        val taskText = command.getStringExtra(GuardActions.EXTRA_TASK)
+        val taskDisplay = command.getStringExtra(GuardActions.EXTRA_TASK_DISPLAY)
+        val lockIn = command.getBooleanExtra(GuardActions.EXTRA_LOCK_IN, false)
+        val leisureExempt = command.getBooleanExtra(GuardActions.EXTRA_LEISURE_EXEMPT, false)
+        // Leisure means no resolved task text; productive (task) sessions are never gated.
+        val settings = settingsStore.load()
+        val requestedMinutes =
+            minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
+        val at = now()
+        val todayKey = TydlDay.key(at, settings.rolloverHour)
+        val carried = dailyStatsStore.leisureCarryInto(todayKey)
+        val today = dailyStatsStore.loadToday()
+        val check =
+            checkLeisureStart(
+                taskText = taskText,
+                requestedMinutes = requestedMinutes,
+                settings = settings,
+                carriedOverMinutes = carried,
+                earnedMinutes = today.leisureEarnedMinutes,
+                leisureSessionMinutes = today.leisureSessionMinutes,
+                leisureExempt = leisureExempt,
+            )
+        val remainingMinutes = check.remainingMinutes
+        if (!check.allowed) {
+            TydlLog.i(
+                LogTag.SESSION,
+                "leisure start refused remaining=$remainingMinutes requested=$requestedMinutes",
+            )
+            if (Settings.canDrawOverlays(this)) {
+                showReasonTime()
+            } else {
+                TydlLog.i(LogTag.REASON_TIME, "no overlay permission, skipping refused leisure prompt")
+            }
+        } else {
+            val sessionReason =
+                NoteMutations
+                    .sessionReason(taskText, enteredReason)
+                    .ifBlank { "Break: Unspecified" }
+            handle(
+                GuardEvent.Start(
+                    reason = sessionReason,
+                    minutes = minutes,
+                    now = now(),
+                    task = taskText?.let { PickedTask(raw = it, display = taskDisplay ?: it) },
+                    lockIn = lockIn,
+                    leisureRatePercent = settings.leisureTimeRatioPercent,
+                ),
+            )
+            // The session header is written up front: matching it later to the nth checked
+            // task breaks when sessions overlap or tasks are checked off in another order.
+            state.session?.let { sessionNotes.sessionStarted(it) }
+        }
+    }
+
+    private fun pauseSession(command: Intent) {
+        val promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false)
+        val reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
+        val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 0)
+        val until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L)
+        val pausedAt = if (minutes > 0 && until > 0L) until - minutes * Session.MINUTE_MS else now()
+        handle(
+            GuardEvent.Paused(
+                now = pausedAt,
+                until = until,
+                promptOnPauseEnd = promptOnPauseEnd,
+                reason = reason,
+                minutes = minutes,
+            ),
+        )
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
