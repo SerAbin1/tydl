@@ -27,12 +27,14 @@ class SessionNotes(
         event: GuardEvent,
         step: GuardStep,
     ) {
-        if (event is GuardEvent.Paused && !event.promptOnPauseEnd) {
-            writer.appendPauseTopLevel(event.minutes, event.reason)
-        }
-        val pauseEnded = step.pauseEnded
-        if (pauseEnded != null && pauseEnded.recordReflection) {
-            writer.appendPauseNested(pauseEnded.session, pauseEnded.pausedMinutes, pauseEnded.reason)
+        if (event is GuardEvent.Paused) return
+        val pauseEnded = step.pauseEnded ?: return
+        if (!pauseEnded.recordReflection) return
+        val session = pauseEnded.session
+        if (session != null) {
+            writer.appendPauseNested(session, pauseEnded.pausedMinutes, pauseEnded.reason)
+        } else {
+            writer.appendPauseTopLevel(pauseEnded.pausedMinutes, pauseEnded.reason)
         }
     }
 }

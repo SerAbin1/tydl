@@ -314,10 +314,12 @@ class GuardService : Service() {
                 val promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false)
                 val reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
                 val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 0)
+                val until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L)
+                val pausedAt = if (minutes > 0 && until > 0L) until - minutes * Session.MINUTE_MS else now()
                 handle(
                     GuardEvent.Paused(
-                        now = now(),
-                        until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L),
+                        now = pausedAt,
+                        until = until,
                         promptOnPauseEnd = promptOnPauseEnd,
                         reason = reason,
                         minutes = minutes,

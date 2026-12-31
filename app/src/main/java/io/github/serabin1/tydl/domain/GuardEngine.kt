@@ -12,8 +12,10 @@ data class GuardState(
     val promptOnPauseEnd: Boolean = false,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
-    /** User's reason for the current manual pause, kept until the pause ends for its nested bullet. */
+    /** User's reason for the current manual pause, kept until the pause ends for its reflection. */
     val pauseReason: String = "",
+    /** When the current pause began, kept even without a session so its reflection has a duration. */
+    val pauseStartedAt: Long = 0L,
 ) {
     fun isPaused(now: Long): Boolean = now < pausedUntil
 }
@@ -95,18 +97,20 @@ sealed interface GuardEffect {
 }
 
 /**
- * A pause that ended on a live session, reported so the shell can write its nested reflection
- * bullet using the actual frozen duration.
+ * A manual pause that ended, reported so the shell can write its reflection once using the actual
+ * duration. [session] is the session that was active during the pause, or null for a guard-only pause.
  */
 data class PauseEnded(
-    val session: Session,
+    val session: Session?,
     val pauseStartedAt: Long,
     val pauseEndedAt: Long,
     val reason: String,
     val recordReflection: Boolean,
 ) {
     val pausedMs: Long get() = (pauseEndedAt - pauseStartedAt).coerceAtLeast(0L)
-    val pausedMinutes: Int get() = (pausedMs / Session.MINUTE_MS).toInt()
+
+    /** Rounded to the nearest whole minute so milliseconds of intent-delivery skew never drop a minute. */
+    val pausedMinutes: Int get() = ((pausedMs + Session.MINUTE_MS / 2) / Session.MINUTE_MS).toInt()
 }
 
 data class GuardStep(
@@ -179,6 +183,7 @@ object GuardEngine {
                             promptOnPauseEnd = false,
                             pausedUntil = 0L,
                             pauseReason = "",
+                            pauseStartedAt = 0L,
                             completedSession = null,
                         ),
                         if (event.lockIn) GuardEffect.ShowLockInTimer else GuardEffect.None,
@@ -197,6 +202,7 @@ object GuardEngine {
                                 completedSession = session,
                                 promptOnPauseEnd = false,
                                 pauseReason = "",
+                                pauseStartedAt = 0L,
                             ),
                             GuardEffect.ShowDone,
                         )
@@ -212,6 +218,7 @@ object GuardEngine {
                             promptOnPauseEnd = false,
                             pausedUntil = 0L,
                             pauseReason = "",
+                            pauseStartedAt = 0L,
                         ),
                         GuardEffect.None,
                     )
@@ -234,6 +241,7 @@ object GuardEngine {
                             pausedUntil = event.until,
                             promptOnPauseEnd = event.promptOnPauseEnd,
                             pauseReason = event.reason,
+                            pauseStartedAt = event.now,
                         ),
                         GuardEffect.None,
                     )
@@ -299,11 +307,11 @@ object GuardEngine {
         clearPrompt: Boolean,
     ): Pair<GuardState, PauseEnded?> {
         val session = state.session
-        val pausedAt = session?.pausedAt
+        val pausedAt = session?.pausedAt ?: state.pauseStartedAt.takeIf { it > 0L }
         val resumeAt = if (state.pausedUntil > 0L) minOf(at, state.pausedUntil) else at
         val settled = if (session != null && pausedAt != null) session.resumed(resumeAt) else session
         val ended =
-            if (session != null && pausedAt != null) {
+            if (pausedAt != null) {
                 PauseEnded(
                     session = session,
                     pauseStartedAt = pausedAt,
@@ -320,6 +328,7 @@ object GuardEngine {
                 pausedUntil = 0L,
                 promptOnPauseEnd = if (clearPrompt) false else state.promptOnPauseEnd,
                 pauseReason = "",
+                pauseStartedAt = 0L,
             )
         return next to ended
     }

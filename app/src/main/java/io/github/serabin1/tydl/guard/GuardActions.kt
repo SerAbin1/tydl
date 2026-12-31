@@ -216,6 +216,7 @@ object GuardActions {
         base(context)
             .setAction(ACTION_PAUSE)
             .putExtra(EXTRA_UNTIL, QuickPause.until(System.currentTimeMillis(), minutes))
+            .putExtra(EXTRA_MINUTES, minutes)
             .putExtra(EXTRA_PROMPT_ON_END, true),
     )
 
