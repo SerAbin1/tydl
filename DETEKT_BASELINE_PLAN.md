@@ -102,6 +102,9 @@ Shrink `config/detekt/baseline.xml` over time until it contains only findings we
    - Done (`LogsScreen`): replaced `tagColor`'s 14-branch `when` with tag sets and extracted
      `LogsSummaryCard`, `LogsList`, and `ClearLogsDialog`; removed `CyclomaticComplexMethod`
      and `LongMethod` (29 → 27).
+   - Done (`DoneScreen`): extracted `DoneHeader`, `DoneFinishButtons`, `DoneReflectionField`,
+     `DoneCloseButton`, and `DoneStartAnotherButton`; removed `LongMethod` and
+     `CognitiveComplexMethod` (27 → 25).
 9. Structural `TooManyFunctions` / `LargeClass` decisions for `GuardService`,
    `DailyStatsStore`, `ObsidianVault`, and `GuardActions`: split cohesive collaborators where
    it improves design, or consciously accept the entry. Do not raise global thresholds to

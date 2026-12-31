@@ -54,7 +54,6 @@ fun DoneScreen(
     var askFinish by remember { mutableStateOf(task != null) }
     var reflectionText by remember { mutableStateOf("") }
     val reflection = DoneOutcome.reflection(reflectionText, reflectionMinWords)
-    val hasReflection = reflection != null
 
     Column(
         modifier =
@@ -67,104 +66,142 @@ fun DoneScreen(
                 .padding(horizontal = 28.dp),
     ) {
         Spacer(Modifier.height(48.dp))
-        Text(
-            text = if (askFinish) "Did you finish it?" else "How did it go?",
-            style = MaterialTheme.typography.labelLarge,
-            color = Tide,
-        )
-        Spacer(Modifier.height(20.dp))
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 160.dp)
-                    .verticalScroll(rememberScrollState()),
-        ) {
-            Text(
-                text = session?.let { "\u201C${it.reason}\u201D" } ?: "Session ended.",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = Foam,
-            )
-        }
-        if (askFinish) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Did you finish the task?",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Mist,
-            )
-        }
+        DoneHeader(session, askFinish)
         Spacer(Modifier.height(36.dp))
         if (askFinish) {
-            Button(
-                onClick = {
+            DoneFinishButtons(
+                onYes = {
                     askFinish = false
                     onTaskFinished()
                 },
-                shape = RoundedCornerShape(18.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = Tide,
-                        contentColor = Ink,
-                    ),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(58.dp),
-            ) {
-                Text("Yes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { askFinish = false },
-                shape = RoundedCornerShape(18.dp),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-            ) {
-                Text("No", style = MaterialTheme.typography.titleMedium, color = Tide)
-            }
-            Spacer(Modifier.height(40.dp))
+                onNo = { askFinish = false },
+            )
         } else {
-            OutlinedTextField(
-                value = reflectionText,
+            DoneReflectionField(
+                reflectionText = reflectionText,
+                reflectionMinWords = reflectionMinWords,
                 onValueChange = { reflectionText = it },
-                label = { Text("How it went") },
-                supportingText = {
-                    Text(
-                        if (reflectionMinWords <= 0) "Optional." else "At least $reflectionMinWords words.",
-                    )
-                },
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(32.dp))
-            if (showClose) {
-                Button(
-                    onClick = { reflection?.let(onDone) },
-                    enabled = hasReflection,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
-                    modifier = Modifier.fillMaxWidth().height(58.dp),
-                ) {
-                    Text("Close", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            if (showStartAnother) {
-                OutlinedButton(
-                    onClick = { reflection?.let(onStartAnother) },
-                    enabled = hasReflection,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                ) {
-                    Text("Start another session", style = MaterialTheme.typography.titleSmall, color = Tide)
-                }
-                Spacer(Modifier.height(32.dp))
-            }
+            DoneCloseButton(reflection, showClose, onDone)
+            DoneStartAnotherButton(reflection, showStartAnother, onStartAnother)
         }
     }
+}
+
+@Composable
+private fun DoneHeader(
+    session: Session?,
+    askFinish: Boolean,
+) {
+    Text(
+        text = if (askFinish) "Did you finish it?" else "How did it go?",
+        style = MaterialTheme.typography.labelLarge,
+        color = Tide,
+    )
+    Spacer(Modifier.height(20.dp))
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 160.dp)
+                .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = session?.let { "\u201C${it.reason}\u201D" } ?: "Session ended.",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = Foam,
+        )
+    }
+    if (askFinish) {
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Did you finish the task?",
+            style = MaterialTheme.typography.bodyLarge,
+            color = Mist,
+        )
+    }
+}
+
+@Composable
+private fun DoneFinishButtons(
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+) {
+    Button(
+        onClick = onYes,
+        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
+        modifier = Modifier.fillMaxWidth().height(58.dp),
+    ) {
+        Text("Yes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+    Spacer(Modifier.height(12.dp))
+    OutlinedButton(
+        onClick = onNo,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+    ) {
+        Text("No", style = MaterialTheme.typography.titleMedium, color = Tide)
+    }
+    Spacer(Modifier.height(40.dp))
+}
+
+@Composable
+private fun DoneReflectionField(
+    reflectionText: String,
+    reflectionMinWords: Int,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = reflectionText,
+        onValueChange = onValueChange,
+        label = { Text("How it went") },
+        supportingText = {
+            Text(
+                if (reflectionMinWords <= 0) "Optional." else "At least $reflectionMinWords words.",
+            )
+        },
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun DoneCloseButton(
+    reflection: String?,
+    showClose: Boolean,
+    onDone: (String) -> Unit,
+) {
+    if (!showClose) return
+    Button(
+        onClick = { reflection?.let(onDone) },
+        enabled = reflection != null,
+        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Tide, contentColor = Ink),
+        modifier = Modifier.fillMaxWidth().height(58.dp),
+    ) {
+        Text("Close", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun DoneStartAnotherButton(
+    reflection: String?,
+    showStartAnother: Boolean,
+    onStartAnother: (String) -> Unit,
+) {
+    if (!showStartAnother) return
+    OutlinedButton(
+        onClick = { reflection?.let(onStartAnother) },
+        enabled = reflection != null,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().height(54.dp),
+    ) {
+        Text("Start another session", style = MaterialTheme.typography.titleSmall, color = Tide)
+    }
+    Spacer(Modifier.height(32.dp))
 }
