@@ -13,7 +13,6 @@
 ### Fixed
 
 - Pauses now prompt on pause end like quick pause: a session-less manual pause shows the reason prompt when its deadline arrives even while unlocked, while a paused live session resumes silently
-- Extension minutes are recorded in daily stats on the day the session started
 
 ## v9.3.1 
 

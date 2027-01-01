@@ -54,6 +54,7 @@ internal class NoteLifecycleHarness(
         pickedTask: String? = null,
         leisureRatePercent: Int = 27,
     ): GuardStep {
+        clock = at
         val task = pickedTask?.let { PickedTask(raw = it, display = it) }
         val sessionReason =
             NoteMutations.sessionReason(pickedTask, enteredReason).ifBlank { "Break: Unspecified" }
@@ -76,6 +77,7 @@ internal class NoteLifecycleHarness(
         minutes: Int,
         at: Long,
     ) {
+        clock = at
         writer.extendSession(
             reason = reason,
             minutes = minutes,
@@ -90,8 +92,9 @@ internal class NoteLifecycleHarness(
         minutes: Int,
         at: Long,
         recordReflection: Boolean = true,
-    ): GuardStep =
-        drive(
+    ): GuardStep {
+        clock = at
+        return drive(
             GuardEvent.Paused(
                 now = at,
                 until = at + minutes * Session.MINUTE_MS,
@@ -100,15 +103,23 @@ internal class NoteLifecycleHarness(
                 minutes = minutes,
             ),
         )
+    }
 
-    fun resume(at: Long): GuardStep = drive(GuardEvent.Resume(at))
+    fun resume(at: Long): GuardStep {
+        clock = at
+        return drive(GuardEvent.Resume(at))
+    }
 
-    fun deadline(at: Long): GuardStep = drive(GuardEvent.DeadlineReached(at))
+    fun deadline(at: Long): GuardStep {
+        clock = at
+        return drive(GuardEvent.DeadlineReached(at))
+    }
 
     fun sessionDone(
         reflection: String,
         at: Long,
     ) {
+        clock = at
         notes.sessionDone(reflection, state.session ?: state.completedSession, at)
     }
 

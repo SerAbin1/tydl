@@ -181,7 +181,7 @@ class NoteWriter(
         ) {
             appendExtension(sessionBefore.startedAt, sessionBefore.reason, safeMinutes, reason)
             if (settingsLoader().dailyStatsEnabled) {
-                dailyStatsStore.recordExtension(safeMinutes)
+                dailyStatsStore.recordExtension(safeMinutes, now = now())
                 dailyStatsStore.flush()
             }
         }
