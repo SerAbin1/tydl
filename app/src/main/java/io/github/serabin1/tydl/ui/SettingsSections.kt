@@ -230,6 +230,12 @@ internal fun ProductivitySection(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+        Spacer(Modifier.height(8.dp))
+        SettingsToggleRow(
+            title = "Carry over leisure time",
+            checked = settings.leisureCarryOverEnabled,
+            onCheckedChange = { onSettingsChange(settings.copy(leisureCarryOverEnabled = it)) },
+        )
         Spacer(Modifier.height(16.dp))
     }
 

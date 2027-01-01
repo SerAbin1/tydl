@@ -74,6 +74,7 @@ internal fun checkLeisureStart(
             carriedOverMinutes = carriedOverMinutes,
             earnedMinutes = earnedMinutes,
             leisureSessionMinutes = leisureSessionMinutes,
+            carryOverEnabled = settings.leisureCarryOverEnabled,
         )
     val remainingMinutes = leisureTime.coerceAtLeast(0)
     return LeisureStartCheck(

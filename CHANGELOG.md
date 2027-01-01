@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## v9.4.0
+
 ### Added
 
+- Configurable leisure carry-over: turning "Carry over leisure time" off considers only the daily leisureTime, and turning it back on restores the accumulated balance from Obsidian
 - Per-moment session-end sounds: focus session end, leisure break end, lock-in session end, pause end with no session, and pause end with a live session, each with its own toggle and sound choice
 
 ### Changed

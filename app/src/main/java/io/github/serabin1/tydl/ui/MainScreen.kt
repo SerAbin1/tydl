@@ -75,6 +75,7 @@ fun MainScreen(
     streakBaseline: Streak.Baseline? = null,
     habitGraphEnabled: Boolean,
     leisureTimeEnabled: Boolean,
+    leisureCarryOverEnabled: Boolean = true,
     leisureCarriedOverMinutes: Int = 0,
     pauseReasonMinWords: Int = Reasons.DEFAULT_MIN_WORDS,
     maxExtensions: Int = io.github.serabin1.tydl.domain.Session.MAX_EXTENSIONS,
@@ -117,6 +118,7 @@ fun MainScreen(
             daysWindow = daysWindow,
             onDaysWindowChange = onDaysWindowChange,
             leisureTimeEnabled = leisureTimeEnabled,
+            leisureCarryOverEnabled = leisureCarryOverEnabled,
             leisureCarriedOverMinutes = leisureCarriedOverMinutes,
         )
         CurrentSessionSection(state, status, now, lastUnlockAt, onEndEarly)
@@ -299,6 +301,7 @@ private fun StatsSection(
     daysWindow: Int,
     onDaysWindowChange: (Int) -> Unit,
     leisureTimeEnabled: Boolean,
+    leisureCarryOverEnabled: Boolean,
     leisureCarriedOverMinutes: Int,
 ) {
     val habitRanking = if (habitGraphEnabled) HabitInsights.habitRanking(statsHistory) else null
@@ -308,6 +311,7 @@ private fun StatsSection(
             daysWindow = daysWindow,
             onDaysWindowChange = onDaysWindowChange,
             leisureTimeEnabled = leisureTimeEnabled,
+            leisureCarryOverEnabled = leisureCarryOverEnabled,
             leisureCarriedOverMinutes = leisureCarriedOverMinutes,
         )
     } else {

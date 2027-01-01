@@ -42,6 +42,8 @@ data class TydlSettings(
     // productive time (27 == 0.27) and is clamped/validated by LeisureTime later.
     val leisureTimeEnabled: Boolean = DEFAULT_LEISURE_TIME,
     val leisureTimeRatioPercent: Int = DEFAULT_LEISURE_TIME_RATIO_PERCENT,
+    /** Whether each day's signed leisure balance carries into the next Tydl day. */
+    val leisureCarryOverEnabled: Boolean = DEFAULT_LEISURE_CARRY_OVER_ENABLED,
     /** Maximum minutes per session grant (1-180, default 60). */
     val maxSessionMinutes: Int = DEFAULT_MAX_SESSION_MINUTES,
     /** Minimum words for a leisure-break reason (0 = optional, default 4). */
@@ -121,6 +123,7 @@ data class TydlSettings(
 
         const val DEFAULT_LEISURE_TIME = true
         const val DEFAULT_LEISURE_TIME_RATIO_PERCENT = 27
+        const val DEFAULT_LEISURE_CARRY_OVER_ENABLED = true
         const val DEFAULT_MAX_SESSION_MINUTES = 60
         const val DEFAULT_MIN_REASON_WORDS = 4
         const val DEFAULT_MAX_EXTENSIONS = 2
@@ -152,16 +155,7 @@ class TydlSettingsStore(
             radiusMeters = prefs.getInt(KEY_RADIUS, TydlSettings.DEFAULT_RADIUS_METERS),
             dailyStatsEnabled = prefs.getBoolean(KEY_DAILY_STATS, TydlSettings.DEFAULT_DAILY_STATS),
             sleepTrackingEnabled = prefs.getBoolean(KEY_SLEEP, TydlSettings.DEFAULT_SLEEP),
-            // A legacy weekend-wipe opt-in becomes a 7-day rolling window. Off stays the default, so
-            // upgrading never silently deletes existing history.
-            dailyStatsRetentionDays =
-                if (prefs.contains(KEY_RETENTION_DAYS)) {
-                    prefs.getInt(KEY_RETENTION_DAYS, 0).takeIf { it > 0 }
-                } else if (prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null) != null) {
-                    7
-                } else {
-                    null
-                },
+            dailyStatsRetentionDays = loadRetentionDays(),
             endOfDaySummaryEnabled = prefs.getBoolean(KEY_END_OF_DAY_SUMMARY, TydlSettings.DEFAULT_END_OF_DAY_SUMMARY),
             streakEnabled = prefs.getBoolean(KEY_STREAK, TydlSettings.DEFAULT_STREAK),
             streakThreshold =
@@ -182,6 +176,8 @@ class TydlSettingsStore(
             quotesEnabled = prefs.getBoolean(KEY_QUOTES, TydlSettings.DEFAULT_QUOTES),
             leisureTimeEnabled = prefs.getBoolean(KEY_LEISURE_TIME_ENABLED, TydlSettings.DEFAULT_LEISURE_TIME),
             leisureTimeRatioPercent = prefs.getInt(KEY_LEISURE_TIME_RATIO_PERCENT, TydlSettings.DEFAULT_LEISURE_TIME_RATIO_PERCENT),
+            leisureCarryOverEnabled =
+                prefs.getBoolean(KEY_LEISURE_CARRY_OVER_ENABLED, TydlSettings.DEFAULT_LEISURE_CARRY_OVER_ENABLED),
             maxSessionMinutes = prefs.getInt(KEY_MAX_SESSION_MINUTES, TydlSettings.DEFAULT_MAX_SESSION_MINUTES),
             leisureReasonMinWords =
                 prefs.getInt(KEY_LEISURE_REASON_MIN_WORDS, TydlSettings.DEFAULT_MIN_REASON_WORDS),
@@ -201,6 +197,19 @@ class TydlSettingsStore(
             pauseEndNoSessionSound = loadSound(SessionSoundMoment.PAUSE_END_NO_SESSION),
             pauseEndWithSessionSound = loadSound(SessionSoundMoment.PAUSE_END_WITH_SESSION),
         )
+
+    /**
+     * A legacy weekend-wipe opt-in becomes a 7-day rolling window. Off stays the default, so
+     * upgrading never silently deletes existing history.
+     */
+    private fun loadRetentionDays(): Int? =
+        if (prefs.contains(KEY_RETENTION_DAYS)) {
+            prefs.getInt(KEY_RETENTION_DAYS, 0).takeIf { it > 0 }
+        } else if (prefs.getString(KEY_AUTO_DELETE_WEEKEND_DAY, null) != null) {
+            7
+        } else {
+            null
+        }
 
     private fun loadSound(moment: SessionSoundMoment): SessionSoundSetting =
         SessionSoundSetting(
@@ -239,6 +248,7 @@ class TydlSettingsStore(
             putBoolean(KEY_QUOTES, settings.quotesEnabled)
             putBoolean(KEY_LEISURE_TIME_ENABLED, settings.leisureTimeEnabled)
             putInt(KEY_LEISURE_TIME_RATIO_PERCENT, settings.leisureTimeRatioPercent)
+            putBoolean(KEY_LEISURE_CARRY_OVER_ENABLED, settings.leisureCarryOverEnabled)
             putInt(KEY_MAX_SESSION_MINUTES, settings.maxSessionMinutes)
             putInt(KEY_LEISURE_REASON_MIN_WORDS, settings.leisureReasonMinWords)
             putInt(KEY_PAUSE_REASON_MIN_WORDS, settings.pauseReasonMinWords)
@@ -307,6 +317,7 @@ class TydlSettingsStore(
         const val KEY_QUOTES = "quotes"
         const val KEY_LEISURE_TIME_ENABLED = "leisure_time_enabled"
         const val KEY_LEISURE_TIME_RATIO_PERCENT = "leisure_time_ratio_percent"
+        const val KEY_LEISURE_CARRY_OVER_ENABLED = "leisure_carry_over_enabled"
         const val KEY_MAX_SESSION_MINUTES = "max_session_minutes"
         const val KEY_LEISURE_REASON_MIN_WORDS = "leisure_reason_min_words"
         const val KEY_PAUSE_REASON_MIN_WORDS = "pause_reason_min_words"

@@ -49,6 +49,7 @@ internal fun StatsDashboard(
     daysWindow: Int,
     onDaysWindowChange: (Int) -> Unit,
     leisureTimeEnabled: Boolean,
+    leisureCarryOverEnabled: Boolean = true,
     leisureCarriedOverMinutes: Int = 0,
 ) {
     val today = history.last()
@@ -65,6 +66,7 @@ internal fun StatsDashboard(
                 carriedOverMinutes = leisureCarriedOverMinutes,
                 earnedMinutes = today.leisureEarnedMinutes,
                 leisureSessionMinutes = today.leisureSessionMinutes,
+                carryOverEnabled = leisureCarryOverEnabled,
             )
         } else {
             0

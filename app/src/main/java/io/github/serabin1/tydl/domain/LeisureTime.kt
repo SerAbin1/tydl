@@ -41,16 +41,19 @@ object LeisureTime {
      * be earned back). Zero = exactly at the limit.
      *
      * [earnedMinutes] is the stored daily credit from session rates, never recomputed
-     * from today's setting.
+     * from today's setting. When [carryOverEnabled] is false the carried balance is
+     * ignored for this day only; stored history is left untouched.
      */
     fun leisureTime(
         carriedOverMinutes: Int,
         earnedMinutes: Int,
         leisureSessionMinutes: Int,
+        carryOverEnabled: Boolean = true,
     ): Int {
+        val carried = if (carryOverEnabled) carriedOverMinutes else 0
         val spent = leisureSessionMinutes.coerceAtLeast(0)
         val earned = earnedMinutes.coerceAtLeast(0)
-        return carriedOverMinutes + earned - spent
+        return carried + earned - spent
     }
 
     /**

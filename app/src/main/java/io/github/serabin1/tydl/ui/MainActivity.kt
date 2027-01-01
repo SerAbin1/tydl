@@ -302,6 +302,7 @@ class MainActivity : ComponentActivity() {
                                                 carriedOverMinutes = carried,
                                                 earnedMinutes = today.leisureEarnedMinutes,
                                                 leisureSessionMinutes = today.leisureSessionMinutes,
+                                                carryOverEnabled = obsidianSettings.leisureCarryOverEnabled,
                                             )
                                         val elapsedMinutes = session.elapsedMinutes(nowMs)
                                         (leisureTime - elapsedMinutes).coerceAtLeast(0)
@@ -399,7 +400,13 @@ class MainActivity : ComponentActivity() {
         var daysWindow by remember { mutableIntStateOf(7) }
         val todayKey = TydlDay.key(System.currentTimeMillis(), obsidianSettings.rolloverHour)
         val (history, leisureCarriedOverMinutes) =
-            remember(statsRefresh, daysWindow, guardState, obsidianSettings.rolloverHour) {
+            remember(
+                statsRefresh,
+                daysWindow,
+                guardState,
+                obsidianSettings.rolloverHour,
+                obsidianSettings.leisureCarryOverEnabled,
+            ) {
                 val h = dailyStatsStore.loadRecent(daysWindow)
                 val carried = dailyStatsStore.leisureCarryInto(todayKey)
                 h to carried
@@ -419,6 +426,7 @@ class MainActivity : ComponentActivity() {
             streakBaseline = obsidianSettings.streakBaseline,
             habitGraphEnabled = obsidianSettings.habitGraphEnabled,
             leisureTimeEnabled = obsidianSettings.leisureTimeEnabled,
+            leisureCarryOverEnabled = obsidianSettings.leisureCarryOverEnabled,
             leisureCarriedOverMinutes = leisureCarriedOverMinutes,
             pauseReasonMinWords = obsidianSettings.pauseReasonMinWords,
             maxExtensions = obsidianSettings.maxExtensions,

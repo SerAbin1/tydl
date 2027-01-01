@@ -746,7 +746,7 @@ class GuardService : Service() {
                 leisureEnabled = settings.leisureTimeEnabled,
                 seed = kotlin.random.Random.nextLong(),
             )
-        val leisureTime = if (settings.leisureTimeEnabled) currentLeisureTime() else 0
+        val leisureTime = if (settings.leisureTimeEnabled) currentLeisureTime(settings) else 0
         overlays.show(
             OverlayScreen.Tasks(
                 actions = actions,
@@ -906,7 +906,7 @@ class GuardService : Service() {
         if (live != null && live.isBreakSession && settings.leisureGatingEnabled) {
             val safeMinutes = minutes.coerceIn(Session.MIN_MINUTES, settings.maxSessionMinutes)
             val elapsedMinutes = live.elapsedMinutes(now())
-            val leisureTime = currentLeisureTime()
+            val leisureTime = currentLeisureTime(settings)
             val extensionAvailable = (leisureTime - elapsedMinutes).coerceAtLeast(0)
             if (!LeisureTime.canAfford(extensionAvailable, safeMinutes)) {
                 TydlLog.i(
@@ -1095,7 +1095,7 @@ class GuardService : Service() {
         val leisureAvailable =
             if (session.isBreakSession && settings.leisureGatingEnabled) {
                 val elapsedMinutes = session.elapsedMinutes(now())
-                val leisureTime = currentLeisureTime()
+                val leisureTime = currentLeisureTime(settings)
                 (leisureTime - elapsedMinutes).coerceAtLeast(0)
             } else {
                 null
@@ -1194,13 +1194,14 @@ class GuardService : Service() {
     private fun now(): Long = System.currentTimeMillis()
 
     /** Today's signed leisure-time balance, folding earlier Tydl days in. */
-    private fun currentLeisureTime(): Int {
+    private fun currentLeisureTime(settings: TydlSettings): Int {
         val today = dailyStatsStore.loadToday()
         val carried = dailyStatsStore.leisureCarryInto(today.date)
         return LeisureTime.leisureTime(
             carriedOverMinutes = carried,
             earnedMinutes = today.leisureEarnedMinutes,
             leisureSessionMinutes = today.leisureSessionMinutes,
+            carryOverEnabled = settings.leisureCarryOverEnabled,
         )
     }
 
