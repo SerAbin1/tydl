@@ -217,7 +217,7 @@ class GuardEngineTest {
             GuardEngine
                 .reduce(
                     GuardState(),
-                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, recordReflection = false),
                 ).state
 
         assertEquals(GuardEffect.None, unlocked(quickPaused, t0 + 30_000).effect)
@@ -230,7 +230,7 @@ class GuardEngineTest {
             GuardEngine
                 .reduce(
                     GuardState(),
-                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, recordReflection = false),
                 ).state
         val started = GuardEngine.reduce(quickPaused, GuardEvent.Start("check the time", 5, t0)).state
 
@@ -318,22 +318,93 @@ class GuardEngineTest {
     }
 
     @Test
-    fun `quick pause has promptOnPauseEnd true`() {
+    fun `a quick pause records no reflection`() {
         val quickPaused =
             GuardEngine
                 .reduce(
                     GuardState(),
-                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, promptOnPauseEnd = true),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, recordReflection = false),
                 ).state
 
-        assertTrue(quickPaused.promptOnPauseEnd)
+        assertFalse(quickPaused.pauseRecordsReflection)
     }
 
     @Test
-    fun `normal pause has promptOnPauseEnd false`() {
+    fun `a manual pause records a reflection`() {
         val paused = GuardEngine.reduce(GuardState(), GuardEvent.Paused(now = t0, until = t0 + 15 * minute)).state
 
-        assertFalse(paused.promptOnPauseEnd)
+        assertTrue(paused.pauseRecordsReflection)
+    }
+
+    @Test
+    fun `a session-less manual pause prompts when its deadline arrives while unlocked`() {
+        val paused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 15 * minute, reason = "tea", minutes = 15),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.DeadlineReached(t0 + 15 * minute))
+
+        assertEquals(GuardEffect.ShowReasonTime, step.effect)
+        assertEquals(true, step.pauseEnded!!.timedOut)
+        assertEquals(true, step.pauseEnded!!.recordReflection)
+    }
+
+    @Test
+    fun `a session-backed manual pause resumes silently at its deadline`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    running,
+                    GuardEvent.Paused(
+                        now = t0 + 5 * minute,
+                        until = t0 + 20 * minute,
+                        reason = "coffee",
+                        minutes = 15,
+                    ),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.DeadlineReached(t0 + 20 * minute))
+
+        assertEquals(GuardEffect.None, step.effect)
+        assertEquals(t0 + 45 * minute, step.state.session!!.endsAt)
+        assertEquals(true, step.pauseEnded!!.timedOut)
+        assertEquals(true, step.pauseEnded!!.recordReflection)
+    }
+
+    @Test
+    fun `a session-less quick pause still prompts when its deadline arrives while unlocked`() {
+        val quick =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = t0 + 1 * minute, recordReflection = false),
+                ).state
+
+        val step = GuardEngine.reduce(quick, GuardEvent.DeadlineReached(t0 + 1 * minute))
+
+        assertEquals(GuardEffect.ShowReasonTime, step.effect)
+        assertEquals(false, step.pauseEnded!!.recordReflection)
+    }
+
+    @Test
+    fun `an early manual resume is not a timeout and does not prompt`() {
+        val running = GuardEngine.reduce(GuardState(), GuardEvent.Start("Email", 30, t0)).state
+        val paused =
+            GuardEngine
+                .reduce(
+                    running,
+                    GuardEvent.Paused(now = t0 + 5 * minute, until = t0 + 20 * minute, reason = "coffee"),
+                ).state
+
+        val step = GuardEngine.reduce(paused, GuardEvent.Resume(now = t0 + 10 * minute))
+
+        assertEquals(GuardEffect.None, step.effect)
+        assertEquals(false, step.pauseEnded!!.timedOut)
+        assertEquals(true, step.pauseEnded!!.recordReflection)
     }
 
     @Test

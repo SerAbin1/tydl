@@ -234,14 +234,14 @@ class SessionLifecycleTest {
         val active = NoteLifecycleHarness(initialNote)
         active.startSession("Write tests", 4, at = at(10, 13), pickedTask = "post test session")
         val withSession = active.store.content
-        active.pause("", minutes = 1, at = at(10, 14), promptOnPauseEnd = true)
+        active.pause("", minutes = 1, at = at(10, 14), recordReflection = false)
         assertEquals(withSession, active.store.content)
         active.deadline(at(10, 15))
         assertEquals(withSession, active.store.content)
 
         val sessionless = NoteLifecycleHarness(initialNote)
         val idle = sessionless.store.content
-        sessionless.pause("", minutes = 1, at = at(10, 14), promptOnPauseEnd = true)
+        sessionless.pause("", minutes = 1, at = at(10, 14), recordReflection = false)
         assertEquals(idle, sessionless.store.content)
         sessionless.deadline(at(10, 15))
         assertEquals(idle, sessionless.store.content)

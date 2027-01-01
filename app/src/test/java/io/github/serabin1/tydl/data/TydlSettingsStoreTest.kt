@@ -1,6 +1,8 @@
 package io.github.serabin1.tydl.data
 
 import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.SessionEndSound
+import io.github.serabin1.tydl.domain.SessionSoundSetting
 import io.github.serabin1.tydl.domain.Streak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -44,13 +46,39 @@ class TydlSettingsStoreTest {
                 quotesEnabled = false,
                 leisureTimeEnabled = false,
                 leisureTimeRatioPercent = 50,
-                sessionEndSoundEnabled = false,
-                sessionEndSound = io.github.serabin1.tydl.domain.SessionEndSound.CLANG,
+                focusEndSound = SessionSoundSetting(true, SessionEndSound.CLANG),
+                leisureBreakEndSound = SessionSoundSetting(false, SessionEndSound.CHIME),
+                lockInEndSound = SessionSoundSetting(true, SessionEndSound.ARPEGGIO),
+                pauseEndNoSessionSound = SessionSoundSetting(false, SessionEndSound.CLANG),
+                pauseEndWithSessionSound = SessionSoundSetting(true, SessionEndSound.CHIME),
             )
 
         store.save(settings)
 
         assertEquals(settings, store.load())
+    }
+
+    @Test
+    fun `each sound moment round-trips independently`() {
+        val ctx = FakeContext()
+        val store = TydlSettingsStore(ctx)
+        val settings =
+            TydlSettings(
+                focusEndSound = SessionSoundSetting(true, SessionEndSound.ARPEGGIO),
+                leisureBreakEndSound = SessionSoundSetting(false, SessionEndSound.CHIME),
+                lockInEndSound = SessionSoundSetting(true, SessionEndSound.CLANG),
+                pauseEndNoSessionSound = SessionSoundSetting(true, SessionEndSound.CHIME),
+                pauseEndWithSessionSound = SessionSoundSetting(false, SessionEndSound.CLANG),
+            )
+
+        store.save(settings)
+        val loaded = store.load()
+
+        assertEquals(SessionSoundSetting(true, SessionEndSound.ARPEGGIO), loaded.focusEndSound)
+        assertEquals(SessionSoundSetting(false, SessionEndSound.CHIME), loaded.leisureBreakEndSound)
+        assertEquals(SessionSoundSetting(true, SessionEndSound.CLANG), loaded.lockInEndSound)
+        assertEquals(SessionSoundSetting(true, SessionEndSound.CHIME), loaded.pauseEndNoSessionSound)
+        assertEquals(SessionSoundSetting(false, SessionEndSound.CLANG), loaded.pauseEndWithSessionSound)
     }
 
     @Test

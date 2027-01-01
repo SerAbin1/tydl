@@ -89,13 +89,13 @@ internal class NoteLifecycleHarness(
         reason: String,
         minutes: Int,
         at: Long,
-        promptOnPauseEnd: Boolean = false,
+        recordReflection: Boolean = true,
     ): GuardStep =
         drive(
             GuardEvent.Paused(
                 now = at,
                 until = at + minutes * Session.MINUTE_MS,
-                promptOnPauseEnd = promptOnPauseEnd,
+                recordReflection = recordReflection,
                 reason = reason,
                 minutes = minutes,
             ),

@@ -8,6 +8,7 @@ import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.Session
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,7 @@ class GuardStatePersistenceTest {
         assertEquals("Tea break in between", loaded.pauseReason)
         assertEquals(t0 + 4 * minute, loaded.pausedUntil)
         assertEquals(4, loaded.session?.remainingMinutes(t0 + 2 * minute))
+        assertTrue(loaded.pauseRecordsReflection)
         return loaded
     }
 
@@ -126,11 +128,11 @@ class GuardStatePersistenceTest {
                     GuardEvent.Paused(
                         now = t0,
                         until = t0 + minute,
-                        promptOnPauseEnd = true,
+                        recordReflection = false,
                     ),
                 ).state
         val loaded = persisted(ctx, quick)
-        assertTrue(loaded.promptOnPauseEnd)
+        assertFalse(loaded.pauseRecordsReflection)
         assertEquals(t0, loaded.pauseStartedAt)
         assertEquals(t0 + minute, loaded.pausedUntil)
         assertEquals(GuardStore(ctx).load(), loaded)

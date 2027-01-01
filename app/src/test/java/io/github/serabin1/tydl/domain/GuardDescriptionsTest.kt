@@ -20,7 +20,7 @@ class GuardDescriptionsTest {
         assertEquals("End", GuardEvent.End.describe())
         assertEquals("Extend(minutes=5)", GuardEvent.Extend(0, minutes = 5, reason = "still writing the notes").describe())
         assertEquals("Paused", GuardEvent.Paused(0, 1).describe())
-        assertEquals("Paused(quick)", GuardEvent.Paused(0, 1, promptOnPauseEnd = true).describe())
+        assertEquals("Paused(quick)", GuardEvent.Paused(0, 1, recordReflection = false).describe())
         assertEquals("Resume", GuardEvent.Resume(0).describe())
         assertEquals("ScreenOff", GuardEvent.ScreenOff(0).describe())
     }

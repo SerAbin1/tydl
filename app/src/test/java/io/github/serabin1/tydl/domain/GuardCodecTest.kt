@@ -84,11 +84,11 @@ class GuardCodecTest {
     }
 
     @Test
-    fun `a quick pause flag round-trips`() {
+    fun `the pause reflection flag round-trips`() {
         val state =
             GuardState(
                 pausedUntil = t0 + 2 * minute,
-                promptOnPauseEnd = true,
+                pauseRecordsReflection = false,
             )
 
         assertEquals(state, GuardCodec.decode(GuardCodec.encode(state)))
@@ -112,8 +112,8 @@ class GuardCodecTest {
 
     @Test
     fun `an older state string decodes to the default state`() {
-        // No migration: a state written before the quick-pause flag is intentionally dropped.
-        assertEquals(GuardState(), GuardCodec.decode("v6" + "|".repeat(16)))
+        // No migration: a state written before the pause reflection flag is intentionally dropped.
+        assertEquals(GuardState(), GuardCodec.decode("v14" + "|".repeat(24)))
     }
 
     @Test

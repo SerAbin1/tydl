@@ -1,6 +1,7 @@
 package io.github.serabin1.tydl.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class QuickPauseTest {
@@ -17,9 +18,21 @@ class QuickPauseTest {
             GuardEngine
                 .reduce(
                     GuardState(),
-                    GuardEvent.Paused(now = t0, until = QuickPause.until(t0), promptOnPauseEnd = true),
+                    GuardEvent.Paused(now = t0, until = QuickPause.until(t0), recordReflection = false),
                 ).state
 
         assertEquals(QuickPause.until(t0), GuardEngine.nextWakeAt(paused, t0))
+    }
+
+    @Test
+    fun `a quick pause records no reflection`() {
+        val paused =
+            GuardEngine
+                .reduce(
+                    GuardState(),
+                    GuardEvent.Paused(now = t0, until = QuickPause.until(t0), recordReflection = false),
+                ).state
+
+        assertFalse(paused.pauseRecordsReflection)
     }
 }
