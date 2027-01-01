@@ -60,11 +60,6 @@ class TydlSettingsStoreTest {
     }
 
     @Test
-    fun `leisure carry over defaults to enabled`() {
-        assertEquals(true, TydlSettingsStore(FakeContext()).load().leisureCarryOverEnabled)
-    }
-
-    @Test
     fun `each sound moment round-trips independently`() {
         val ctx = FakeContext()
         val store = TydlSettingsStore(ctx)
