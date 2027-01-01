@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## v9.4.2
+
+### Changed
+
+- Reworked the settings screen into focused sections with a jump bar, switches, steppers, validated number fields, an hour picker, and compact session sound pickers
+- Exposed the 14-day stats retention option and added a confirmation before deleting older notes
+
+### Removed
+
+- Removed dead away-mode settings
+
 ## v9.4.1 
 
 ### Added

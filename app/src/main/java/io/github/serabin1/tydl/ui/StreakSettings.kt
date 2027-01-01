@@ -1,13 +1,6 @@
 package io.github.serabin1.tydl.ui
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -15,9 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import io.github.serabin1.tydl.data.TydlSettings
 
 @Composable
@@ -26,24 +16,21 @@ internal fun StreakSettingsSection(
     onSettingsChange: (TydlSettings) -> Unit,
     onStreakThresholdChange: (Int) -> Unit,
 ) {
-    var thresholdText by remember(settings.streakThreshold) {
-        mutableStateOf(settings.streakThreshold.toString())
-    }
     var pendingThreshold by remember { mutableStateOf<Int?>(null) }
 
-    StreakThresholdEditor(
-        value = thresholdText,
-        onValueChange = { thresholdText = it.filter(Char::isDigit).take(3) },
-        onSet = {
-            val parsed = thresholdText.toIntOrNull()
-            when {
-                parsed == null || parsed !in 1..99 -> thresholdText = settings.streakThreshold.toString()
-                parsed < settings.streakThreshold -> pendingThreshold = parsed
-                else -> onStreakThresholdChange(parsed)
+    SettingsStepperRow(
+        title = "Streak threshold",
+        value = settings.streakThreshold,
+        range = 1..99,
+        unit = "tasks",
+        onValueChange = { next ->
+            if (next < settings.streakThreshold) {
+                pendingThreshold = next
+            } else {
+                onStreakThresholdChange(next)
             }
         },
     )
-    Spacer(Modifier.height(8.dp))
     StreakReminderEditor(settings, onSettingsChange)
 
     pendingThreshold?.let { pending ->
@@ -52,39 +39,29 @@ internal fun StreakSettingsSection(
             newThreshold = pending,
             onConfirm = {
                 pendingThreshold = null
-                thresholdText = pending.toString()
                 onStreakThresholdChange(pending)
             },
-            onDismiss = {
-                pendingThreshold = null
-                thresholdText = settings.streakThreshold.toString()
-            },
+            onDismiss = { pendingThreshold = null },
         )
     }
 }
 
 @Composable
-private fun StreakThresholdEditor(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onSet: () -> Unit,
+internal fun StreakReminderEditor(
+    settings: TydlSettings,
+    onSettingsChange: (TydlSettings) -> Unit,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text("Streak task threshold") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
+    SettingsToggleRow(
+        title = "Streak reminder",
+        checked = settings.streakReminderEnabled,
+        onCheckedChange = { onSettingsChange(settings.copy(streakReminderEnabled = it)) },
     )
-    Spacer(Modifier.height(4.dp))
-    OutlinedButton(
-        onClick = onSet,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text("Set threshold")
+    if (settings.streakReminderEnabled) {
+        SettingsHourRow(
+            title = "Reminder time",
+            hour = settings.streakReminderHour,
+            onHourChange = { hour -> onSettingsChange(settings.copy(streakReminderHour = hour)) },
+        )
     }
 }
 
