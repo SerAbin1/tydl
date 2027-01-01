@@ -1,6 +1,6 @@
 - No emulators; I'll connect and run on real android phone
 - Changes: Explain the proposed approach (prose and a callgraph of functions) and wait for approval before implementing non-trivial changes.
-- TDD; functional core, imperative shell. Commit the failing test first, inform and wait for user review, then the fix, with the test unchanged between commits. For business rules.
+- TDD; functional core, imperative shell. For business rule changes: Commit the failing test first, inform and wait for user review, then the fix, with the test unchanged. Do not add low-value tests just to add. Inform user if nothing of value to test and wait.
 - Never disable, ignore or weaken a rule, add to an ignore file, add inline suppressions, lower a threshold, skip a test, or use --no-verify without asking me first. State the rule, the location, why it can't be fixed properly, and the narrowest possible override.
 - Approved overrides must have a comment explaining why.
 - After a bug is found / fixed, retrospect what could have caught it before I did and add that. Show me that it fails without your fix. If nothing reasonable would catch it, say so instead of adding a contrived check.
