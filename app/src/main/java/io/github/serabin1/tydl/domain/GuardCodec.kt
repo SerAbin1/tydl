@@ -8,7 +8,7 @@ import java.net.URLEncoder
  * URL-encoded so any text survives.
  */
 object GuardCodec {
-    private const val VERSION = "v14"
+    private const val VERSION = "v15"
     private const val NONE = "-"
     private const val SEPARATOR = "|"
     private const val PARTS = 25
@@ -49,7 +49,7 @@ object GuardCodec {
             add(state.pausedUntil.toString())
             addAll(encodeSessionCore(state.completedSession))
             addAll(encodeSelectedTask(state.selectedTask))
-            add(state.promptOnPauseEnd.toString())
+            add(state.pauseRecordsReflection.toString())
             add(encodeOptional(state.session?.leisureRatePercent))
             add(encodeOptional(state.completedSession?.leisureRatePercent))
             add(encodeOptional(state.session?.pausedAt))
@@ -74,7 +74,7 @@ object GuardCodec {
                         val display = parts[15].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) }
                         if (raw == null) null else PickedTask(raw = raw, display = display ?: raw)
                     },
-                promptOnPauseEnd = parts[16].toBoolean(),
+                pauseRecordsReflection = parts[16].toBoolean(),
                 pauseReason = parts[23].ifBlank { null }?.let { URLDecoder.decode(it, Charsets.UTF_8.name()) } ?: "",
                 pauseStartedAt = parts[24].takeIf { it != NONE }?.toLongOrNull() ?: 0L,
             )

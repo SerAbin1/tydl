@@ -104,11 +104,12 @@ object GuardActions {
     internal const val ACTION_COMPLETE_TASK = "io.github.serabin1.tydl.action.COMPLETE_TASK"
     internal const val ACTION_APPEND_REFLECTION = "io.github.serabin1.tydl.action.APPEND_REFLECTION"
     internal const val ACTION_APPEND_SESSION_DONE = "io.github.serabin1.tydl.action.APPEND_SESSION_DONE"
+    internal const val ACTION_SYNC_SOUND_ALARMS = "io.github.serabin1.tydl.action.SYNC_SOUND_ALARMS"
     internal const val EXTRA_REFLECTION = "reflection"
     internal const val EXTRA_REASON = "reason"
     internal const val EXTRA_MINUTES = "minutes"
     internal const val EXTRA_UNTIL = "until"
-    internal const val EXTRA_PROMPT_ON_END = "prompt_on_end"
+    internal const val EXTRA_RECORD_REFLECTION = "record_reflection"
     internal const val EXTRA_TASK = "task"
     internal const val EXTRA_TASK_DISPLAY = "task_display"
 
@@ -217,8 +218,11 @@ object GuardActions {
             .setAction(ACTION_PAUSE)
             .putExtra(EXTRA_UNTIL, QuickPause.until(System.currentTimeMillis(), minutes))
             .putExtra(EXTRA_MINUTES, minutes)
-            .putExtra(EXTRA_PROMPT_ON_END, true),
+            .putExtra(EXTRA_RECORD_REFLECTION, false),
     )
+
+    /** Re-arms or cancels the exact sound alarms from the current state and settings. */
+    fun syncSoundAlarms(context: Context) = send(context, base(context).setAction(ACTION_SYNC_SOUND_ALARMS))
 
     /** Diagnostics: run the unlock path without locking the phone. */
     fun simulateUnlock(context: Context) =

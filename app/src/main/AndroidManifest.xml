@@ -84,10 +84,11 @@
         </receiver>
 
         <receiver
-            android:name=".guard.SessionEndAlarmReceiver"
+            android:name=".guard.SessionSoundAlarmReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="io.github.serabin1.tydl.action.SESSION_END_ALARM" />
+                <action android:name="io.github.serabin1.tydl.action.PAUSE_END_ALARM" />
             </intent-filter>
         </receiver>
 

@@ -44,6 +44,7 @@ import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.data.TydlSettingsStore
 import io.github.serabin1.tydl.domain.GuardState
 import io.github.serabin1.tydl.domain.LeisureTime
+import io.github.serabin1.tydl.domain.SessionSoundMoment
 import io.github.serabin1.tydl.domain.Streak
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.log.LogEntry
@@ -197,13 +198,18 @@ class MainActivity : ComponentActivity() {
                             onSettingsChange = { s ->
                                 val old = obsidianSettings
                                 logSettingsChange(old, s)
-                                val wasSoundOn = old.sessionEndSoundEnabled
+                                val wasAnySoundOn = old.anySessionSoundEnabled
+                                val soundChanged =
+                                    SessionSoundMoment.entries.any { old.soundFor(it) != s.soundFor(it) }
                                 obsidianSettings = s
                                 settingsStore.save(s)
                                 // The exact-alarm permission must be granted by the user before the
                                 // session-end clang can fire while the phone is off.
-                                if (!wasSoundOn && s.sessionEndSoundEnabled) {
+                                if (!wasAnySoundOn && s.anySessionSoundEnabled) {
                                     requestExactAlarmPermission()
+                                }
+                                if (soundChanged) {
+                                    GuardActions.syncSoundAlarms(this)
                                 }
                                 if (old.streakEnabled != s.streakEnabled ||
                                     old.streakReminderEnabled != s.streakReminderEnabled ||
@@ -443,6 +449,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        // Returning from the exact-alarm permission screen must re-arm pending sound alarms.
+        if (GuardActions.isRunning()) GuardActions.syncSoundAlarms(this)
     }
 
     private fun refresh() {

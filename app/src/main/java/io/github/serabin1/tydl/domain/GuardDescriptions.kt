@@ -17,7 +17,7 @@ fun GuardEvent.describe(): String =
         GuardEvent.EndEarly -> "EndEarly"
         GuardEvent.End -> "End"
         is GuardEvent.Extend -> "Extend(minutes=$minutes)"
-        is GuardEvent.Paused -> if (promptOnPauseEnd) "Paused(quick)" else "Paused"
+        is GuardEvent.Paused -> if (!recordReflection) "Paused(quick)" else "Paused"
         is GuardEvent.Resume -> "Resume"
         is GuardEvent.ScreenOff -> "ScreenOff"
     }

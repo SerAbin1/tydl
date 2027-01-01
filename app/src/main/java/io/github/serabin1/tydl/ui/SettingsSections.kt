@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import io.github.serabin1.tydl.data.TydlSettings
 import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.SessionEndSound
+import io.github.serabin1.tydl.domain.SessionSoundMoment
 import io.github.serabin1.tydl.guard.SessionSoundPlayer
 import io.github.serabin1.tydl.ui.theme.Mist
 import io.github.serabin1.tydl.ui.theme.Tide
@@ -77,7 +78,7 @@ internal fun BehaviourSection(
     Spacer(Modifier.height(8.dp))
 
     SessionLimitsFields(settings, onSettingsChange)
-    SessionEndSoundSelector(settings, onSettingsChange)
+    SessionSoundSettingsSection(settings, onSettingsChange)
 }
 
 @Composable
@@ -165,32 +166,38 @@ private fun SessionLimitsFields(
 }
 
 @Composable
-private fun SessionEndSoundSelector(
+private fun SessionSoundSettingsSection(
     settings: TydlSettings,
     onSettingsChange: (TydlSettings) -> Unit,
 ) {
-    SettingsToggleRow(
-        title = "Session end sound",
-        checked = settings.sessionEndSoundEnabled,
-        onCheckedChange = { onSettingsChange(settings.copy(sessionEndSoundEnabled = it)) },
-    )
-    if (settings.sessionEndSoundEnabled) {
-        Spacer(Modifier.height(8.dp))
-        val context = LocalContext.current
-        Row(modifier = Modifier.fillMaxWidth()) {
-            SessionEndSound.entries.forEach { sound ->
-                ToggleSegment(
-                    label = sound.label,
-                    selected = settings.sessionEndSound == sound,
-                    onClick = {
-                        onSettingsChange(settings.copy(sessionEndSound = sound))
-                        // Audition the pick right away.
-                        SessionSoundPlayer.play(context, sound)
-                    },
-                )
-                Spacer(Modifier.width(4.dp))
+    val context = LocalContext.current
+    SessionSoundMoment.entries.forEach { moment ->
+        val setting = settings.soundFor(moment)
+        SettingsToggleRow(
+            title = moment.label,
+            checked = setting.enabled,
+            onCheckedChange = { enabled ->
+                onSettingsChange(settings.withSound(moment, setting.copy(enabled = enabled)))
+            },
+        )
+        if (setting.enabled) {
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SessionEndSound.entries.forEach { sound ->
+                    ToggleSegment(
+                        label = sound.label,
+                        selected = setting.sound == sound,
+                        onClick = {
+                            onSettingsChange(settings.withSound(moment, setting.copy(sound = sound)))
+                            // Audition the pick right away.
+                            SessionSoundPlayer.play(context, sound)
+                        },
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
             }
         }
+        Spacer(Modifier.height(8.dp))
     }
     Spacer(Modifier.height(16.dp))
 }

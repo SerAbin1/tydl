@@ -8,8 +8,8 @@ data class GuardState(
     val session: Session? = null,
     val completedSession: Session? = null,
     val pausedUntil: Long = 0L,
-    /** A "Just 1 min" pause prompts when it ends; an ordinary pause stays silent until unlock. */
-    val promptOnPauseEnd: Boolean = false,
+    /** Whether the current pause's reason should be written as a reflection (quick pauses skip it). */
+    val pauseRecordsReflection: Boolean = true,
     /** The task this session was started for, if any; set by task picks, cleared when done. */
     val selectedTask: PickedTask? = null,
     /** User's reason for the current manual pause, kept until the pause ends for its reflection. */
@@ -64,11 +64,11 @@ sealed interface GuardEvent {
         val reason: String = "",
     ) : GuardEvent
 
-    /** Manual pause/resume leaves [promptOnPauseEnd] false; the quick 1-minute pause sets it. */
+    /** Manual pauses record a reflection; the quick 1-minute pause passes false. */
     data class Paused(
         val now: Long,
         val until: Long,
-        val promptOnPauseEnd: Boolean = false,
+        val recordReflection: Boolean = true,
         val reason: String = "",
         val minutes: Int = 0,
     ) : GuardEvent
@@ -106,6 +106,8 @@ data class PauseEnded(
     val pauseEndedAt: Long,
     val reason: String,
     val recordReflection: Boolean,
+    /** True when the pause ran to its deadline; false when it ended via an early manual resume. */
+    val timedOut: Boolean,
 ) {
     val pausedMs: Long get() = (pauseEndedAt - pauseStartedAt).coerceAtLeast(0L)
 
@@ -128,8 +130,9 @@ data class GuardStep(
  * - Overrun session => show the expiry overlay. The unlock is the nag: every unlock while the
  *   session is overrun shows it again. There is no timer for it, because the overlay cannot be
  *   dismissed and the ongoing notification already counts the overrun live.
- * - Paused => silent, and a live session's clock freezes. A quick pause is the one exception to
- *   silence: it asks for the reason again as soon as its deadline arrives, not on the next unlock.
+ * - Paused => silent, and a live session's clock freezes. When a pause reaches its deadline
+ *   it wakes the shell: a session-less pause asks for the reason again, a live session simply
+ *   resumes and prompts at its own expiry.
  *
  * The guard never polls. [nextWakeAt] answers "when does the clock next matter?"; the shell arms
  * a single timer for that instant and sends [GuardEvent.DeadlineReached].
@@ -165,7 +168,7 @@ object GuardEngine {
                 }
 
                 is GuardEvent.DeadlineReached -> {
-                    onDeadlineReached(base, event.now)
+                    onDeadlineReached(base, event.now, expiredPause != null)
                 }
 
                 is GuardEvent.Start -> {
@@ -195,7 +198,7 @@ object GuardEngine {
                 }
 
                 is GuardEvent.Resume -> {
-                    val (resumed, ended) = endPause(base, event.now, clearPrompt = true)
+                    val (resumed, ended) = endPause(base, event.now, timedOut = false)
                     GuardStep(resumed, GuardEffect.None, ended)
                 }
             }
@@ -221,7 +224,7 @@ object GuardEngine {
                         leisureRatePercent = event.leisureRatePercent,
                     ),
                 selectedTask = event.task,
-                promptOnPauseEnd = false,
+                pauseRecordsReflection = true,
                 pausedUntil = 0L,
                 pauseReason = "",
                 pauseStartedAt = 0L,
@@ -237,7 +240,7 @@ object GuardEngine {
             state.copy(
                 session = null,
                 completedSession = session,
-                promptOnPauseEnd = false,
+                pauseRecordsReflection = true,
                 pauseReason = "",
                 pauseStartedAt = 0L,
             ),
@@ -251,7 +254,7 @@ object GuardEngine {
                 session = null,
                 completedSession = null,
                 selectedTask = null,
-                promptOnPauseEnd = false,
+                pauseRecordsReflection = true,
                 pausedUntil = 0L,
                 pauseReason = "",
                 pauseStartedAt = 0L,
@@ -267,7 +270,7 @@ object GuardEngine {
             state.copy(
                 session = state.session?.paused(event.now),
                 pausedUntil = event.until,
-                promptOnPauseEnd = event.promptOnPauseEnd,
+                pauseRecordsReflection = event.recordReflection,
                 pauseReason = event.reason,
                 pauseStartedAt = event.now,
             ),
@@ -308,18 +311,17 @@ object GuardEngine {
                 is GuardEvent.Paused, is GuardEvent.Resume, GuardEvent.EndEarly, GuardEvent.End -> return state to null
             }
         if (state.pausedUntil == 0L || now < state.pausedUntil) return state to null
-        return endPause(state, state.pausedUntil, clearPrompt = false)
+        return endPause(state, state.pausedUntil, timedOut = true)
     }
 
     /**
      * Unfreezes any live session at [at] (capped to the pause's own deadline if the event arrived
-     * late). A session-less quick pause keeps [GuardState.promptOnPauseEnd] for its prompt; an
-     * explicit resume clears it.
+     * late). The reflection flag travels onto [PauseEnded], then resets for the next pause.
      */
     private fun endPause(
         state: GuardState,
         at: Long,
-        clearPrompt: Boolean,
+        timedOut: Boolean,
     ): Pair<GuardState, PauseEnded?> {
         val session = state.session
         val pausedAt = session?.pausedAt ?: state.pauseStartedAt.takeIf { it > 0L }
@@ -332,7 +334,8 @@ object GuardEngine {
                     pauseStartedAt = pausedAt,
                     pauseEndedAt = resumeAt,
                     reason = state.pauseReason,
-                    recordReflection = !state.promptOnPauseEnd,
+                    recordReflection = state.pauseRecordsReflection,
+                    timedOut = timedOut,
                 )
             } else {
                 null
@@ -341,7 +344,7 @@ object GuardEngine {
             state.copy(
                 session = settled,
                 pausedUntil = 0L,
-                promptOnPauseEnd = if (clearPrompt) false else state.promptOnPauseEnd,
+                pauseRecordsReflection = true,
                 pauseReason = "",
                 pauseStartedAt = 0L,
             )
@@ -353,9 +356,6 @@ object GuardEngine {
         now: Long,
     ): GuardStep {
         if (state.isPaused(now)) return GuardStep(state, GuardEffect.None)
-        if (state.promptOnPauseEnd && state.session == null) {
-            return GuardStep(state.copy(promptOnPauseEnd = false), GuardEffect.ShowReasonTime)
-        }
         if (state.completedSession != null) {
             return GuardStep(state, GuardEffect.ShowDone)
         }
@@ -370,16 +370,10 @@ object GuardEngine {
     private fun onDeadlineReached(
         state: GuardState,
         now: Long,
+        pauseTimedOut: Boolean,
     ): GuardStep {
         if (state.isPaused(now)) return GuardStep(state, GuardEffect.None)
-        if (state.promptOnPauseEnd) {
-            val cleared = state.copy(promptOnPauseEnd = false)
-            return GuardStep(
-                cleared,
-                if (cleared.session == null) GuardEffect.ShowReasonTime else GuardEffect.None,
-            )
-        }
-        val session = state.session ?: return GuardStep(state, GuardEffect.None)
+        val session = state.session ?: return GuardStep(state, if (pauseTimedOut) GuardEffect.ShowReasonTime else GuardEffect.None)
         return if (session.isOverrun(now)) {
             GuardStep(state, GuardEffect.ShowExpiry)
         } else {

@@ -33,6 +33,7 @@ import io.github.serabin1.tydl.domain.LeisureTime
 import io.github.serabin1.tydl.domain.PickedTask
 import io.github.serabin1.tydl.domain.PromptActions
 import io.github.serabin1.tydl.domain.Session
+import io.github.serabin1.tydl.domain.SessionSoundMoment
 import io.github.serabin1.tydl.domain.SleepTracker
 import io.github.serabin1.tydl.domain.TydlDay
 import io.github.serabin1.tydl.domain.describe
@@ -70,6 +71,7 @@ private const val MAX_UNLOCK_ATTEMPTS = 3
 private const val KEYGUARD_POLL_INTERVAL_MS = 500L
 private const val KEYGUARD_POLL_TIMEOUT_MS = 30_000L
 private const val SESSION_END_ALARM_REQUEST_CODE = 42
+private const val PAUSE_END_ALARM_REQUEST_CODE = 43
 
 /**
  * Owns the only state that matters and turns [GuardEvent]s into screens.
@@ -282,6 +284,10 @@ class GuardService : Service() {
             GuardActions.ACTION_APPEND_SESSION_DONE -> {
                 appendSessionDone(command.getStringExtra(GuardActions.EXTRA_REFLECTION).orEmpty())
             }
+
+            GuardActions.ACTION_SYNC_SOUND_ALARMS -> {
+                syncSoundAlarms()
+            }
         }
         return START_STICKY
     }
@@ -344,7 +350,7 @@ class GuardService : Service() {
     }
 
     private fun pauseSession(command: Intent) {
-        val promptOnPauseEnd = command.getBooleanExtra(GuardActions.EXTRA_PROMPT_ON_END, false)
+        val recordReflection = command.getBooleanExtra(GuardActions.EXTRA_RECORD_REFLECTION, true)
         val reason = command.getStringExtra(GuardActions.EXTRA_REASON).orEmpty()
         val minutes = command.getIntExtra(GuardActions.EXTRA_MINUTES, 0)
         val until = command.getLongExtra(GuardActions.EXTRA_UNTIL, 0L)
@@ -353,7 +359,7 @@ class GuardService : Service() {
             GuardEvent.Paused(
                 now = pausedAt,
                 until = until,
-                promptOnPauseEnd = promptOnPauseEnd,
+                recordReflection = recordReflection,
                 reason = reason,
                 minutes = minutes,
             ),
@@ -474,13 +480,14 @@ class GuardService : Service() {
         val settings = settingsStore.load()
         // A start or extend opens a fresh expiry episode: allow the end sound to clang again.
         if (SessionSoundPlayer.startsNewExpiryEpisode(event)) settingsStore.resetSessionEndSounded()
+        if (SessionSoundPlayer.startsNewPauseEpisode(event)) settingsStore.resetPauseEndSounded()
         val step = GuardEngine.reduce(state, event, settings.extensionReasonMinWords, settings.maxExtensions)
         val changed = step.state != state
         if (changed) {
             state = step.state
             store.save(state)
         }
-        updateSessionEndAlarm(event, step, settings)
+        updateSoundAlarms(event, step, settings)
         sessionNotes.onGuardEvent(event, step)
         maybeShowStartQuote(event, settings)
         // Cheap and silent, and it keeps a paused guard from claiming to be paused after it ends.
@@ -490,45 +497,98 @@ class GuardService : Service() {
             "event=${event.describe()} effect=${step.effect.describe()} state=${stateLabel()}",
         )
         applyEffect(step.effect, settings)
+        maybePlayPauseEndedSound(step, settings)
         dismissStaleOverlays(event)
         if (changed) wakeSignal.trySend(Unit)
     }
 
-    private fun updateSessionEndAlarm(
+    /** Keeps the exact session-end and pause-end alarms in step with the live state. */
+    private fun updateSoundAlarms(
         event: GuardEvent,
         step: GuardStep,
         settings: TydlSettings,
     ) {
-        // Schedule / reschedule the exact alarm when a session starts, is extended, or a pause ends.
-        // Pausing cancels it so it cannot clang mid-pause; the resume path re-arms the shifted end.
-        if (settings.sessionEndSoundEnabled) {
-            when (event) {
-                is GuardEvent.Start -> {
-                    state.session?.let { scheduleSessionEndAlarm(it) }
-                }
-
-                is GuardEvent.Extend -> {
-                    cancelSessionEndAlarm()
-                    state.session?.let { scheduleSessionEndAlarm(it) }
-                }
-
-                is GuardEvent.Paused -> {
-                    cancelSessionEndAlarm()
-                }
-
-                else -> {
-                    Unit
-                }
-            }
-        }
-        if (step.pauseEnded != null && state.session != null && settings.sessionEndSoundEnabled) {
+        if (event is GuardEvent.Start) {
+            cancelPauseEndAlarm()
             cancelSessionEndAlarm()
-            state.session?.let { scheduleSessionEndAlarm(it) }
+            state.session?.let { armSessionEndAlarm(it, settings) }
         }
-        // Cancel the alarm when the session is closed (manually or to done).
+        if (event is GuardEvent.Extend) {
+            cancelSessionEndAlarm()
+            state.session?.let { armSessionEndAlarm(it, settings) }
+        }
+        if (event is GuardEvent.Paused) {
+            cancelSessionEndAlarm()
+            armPauseEndAlarm(event, settings)
+        }
+        if (step.pauseEnded != null) {
+            cancelPauseEndAlarm()
+            cancelSessionEndAlarm()
+            state.session?.let { armSessionEndAlarm(it, settings) }
+        }
         if (event is GuardEvent.End || event is GuardEvent.EndEarly) {
             cancelSessionEndAlarm()
+            cancelPauseEndAlarm()
         }
+    }
+
+    private fun armSessionEndAlarm(
+        session: Session,
+        settings: TydlSettings,
+    ) {
+        val moment = SessionSoundMoment.forSession(session)
+        if (settings.soundFor(moment).enabled && !session.isPaused && !session.isOverrun(now())) {
+            scheduleSessionEndAlarm(session)
+        } else {
+            cancelSessionEndAlarm()
+        }
+    }
+
+    private fun armPauseEndAlarm(
+        event: GuardEvent.Paused,
+        settings: TydlSettings,
+    ) {
+        val moment = SessionSoundMoment.forPauseEnd(withSession = state.session != null)
+        if (event.recordReflection && state.isPaused(now()) && settings.soundFor(moment).enabled) {
+            schedulePauseEndAlarm(state.pausedUntil)
+        } else {
+            cancelPauseEndAlarm()
+        }
+    }
+
+    /** Recomputes both exact sound alarms from the current state and settings. */
+    private fun syncSoundAlarms() {
+        val settings = settingsStore.load()
+        val at = now()
+        val session = state.session
+        val paused = state.isPaused(at)
+        syncSessionEndAlarm(session, paused, at, settings)
+        syncPauseEndAlarm(withSession = session != null, paused = paused, settings = settings)
+        TydlLog.i(LogTag.SESSION, "sound alarms synced (session=${session != null}, paused=$paused)")
+    }
+
+    private fun syncSessionEndAlarm(
+        session: Session?,
+        paused: Boolean,
+        at: Long,
+        settings: TydlSettings,
+    ) {
+        if (session == null) return cancelSessionEndAlarm()
+        if (paused || session.isOverrun(at)) return cancelSessionEndAlarm()
+        if (!settings.soundFor(SessionSoundMoment.forSession(session)).enabled) return cancelSessionEndAlarm()
+        scheduleSessionEndAlarm(session)
+    }
+
+    private fun syncPauseEndAlarm(
+        withSession: Boolean,
+        paused: Boolean,
+        settings: TydlSettings,
+    ) {
+        val moment = SessionSoundMoment.forPauseEnd(withSession)
+        if (!paused || !state.pauseRecordsReflection || !settings.soundFor(moment).enabled) {
+            return cancelPauseEndAlarm()
+        }
+        schedulePauseEndAlarm(state.pausedUntil)
     }
 
     private fun maybeShowStartQuote(
@@ -884,9 +944,9 @@ class GuardService : Service() {
     private fun scheduleSessionEndAlarm(session: Session) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent =
-            Intent(this, SessionEndAlarmReceiver::class.java).apply {
-                action = SessionEndAlarmReceiver.ACTION_SESSION_END_ALARM
-                putExtra(SessionEndAlarmReceiver.EXTRA_ENDS_AT, session.endsAt)
+            Intent(this, SessionSoundAlarmReceiver::class.java).apply {
+                action = SessionSoundAlarmReceiver.ACTION_SESSION_END_ALARM
+                putExtra(SessionSoundAlarmReceiver.EXTRA_SCHEDULED_AT, session.endsAt)
             }
         val pendingIntent =
             PendingIntent.getBroadcast(
@@ -909,29 +969,95 @@ class GuardService : Service() {
 
     /** Cancels any pending session-end alarm (session closed or extended). */
     private fun cancelSessionEndAlarm() {
+        cancelAlarm(
+            SessionSoundAlarmReceiver.ACTION_SESSION_END_ALARM,
+            SESSION_END_ALARM_REQUEST_CODE,
+            "session-end",
+        )
+    }
+
+    /** Schedules an exact alarm to clang at the pause deadline, even if the phone is off. */
+    private fun schedulePauseEndAlarm(until: Long) {
         val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent =
-            Intent(this, SessionEndAlarmReceiver::class.java).apply {
-                action = "io.github.serabin1.tydl.action.SESSION_END_ALARM"
+            Intent(this, SessionSoundAlarmReceiver::class.java).apply {
+                action = SessionSoundAlarmReceiver.ACTION_PAUSE_END_ALARM
+                putExtra(SessionSoundAlarmReceiver.EXTRA_SCHEDULED_AT, until)
             }
         val pendingIntent =
             PendingIntent.getBroadcast(
                 this,
-                SESSION_END_ALARM_REQUEST_CODE,
+                PAUSE_END_ALARM_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            TydlLog.w(LogTag.SESSION, "exact-alarm permission revoked; pause-end alarm NOT scheduled")
+            return
+        }
+        alarmManager.setExactAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            until,
+            pendingIntent,
+        )
+        TydlLog.i(LogTag.SESSION, "pause-end alarm scheduled at $until (in ${until - now()}ms)")
+    }
+
+    /** Cancels any pending pause-end alarm (resumed, expired or closed). */
+    private fun cancelPauseEndAlarm() {
+        cancelAlarm(
+            SessionSoundAlarmReceiver.ACTION_PAUSE_END_ALARM,
+            PAUSE_END_ALARM_REQUEST_CODE,
+            "pause-end",
+        )
+    }
+
+    private fun cancelAlarm(
+        action: String,
+        requestCode: Int,
+        label: String,
+    ) {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent =
+            Intent(this, SessionSoundAlarmReceiver::class.java).apply {
+                this.action = action
+            }
+        val pendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                requestCode,
                 intent,
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
             )
         pendingIntent?.let {
             alarmManager.cancel(it)
-            TydlLog.i(LogTag.SESSION, "session-end alarm cancelled")
+            TydlLog.i(LogTag.SESSION, "$label alarm cancelled")
         }
     }
 
     /** Plays the session-end tick/cling at most once per expiry episode, if enabled. */
     private fun maybePlaySessionEndSound(settings: TydlSettings) {
-        if (!SessionSoundPlayer.shouldPlay(settings, settingsStore.isSessionEndSounded())) return
-        if (SessionSoundPlayer.play(this@GuardService, settings.sessionEndSound)) {
+        val session = state.session ?: return
+        val moment = SessionSoundMoment.forSession(session)
+        val sound =
+            SessionSoundPlayer.soundToPlay(settings, moment, settingsStore.isSessionEndSounded())
+                ?: return
+        if (SessionSoundPlayer.play(this@GuardService, sound)) {
             settingsStore.markSessionEndSounded()
+        }
+    }
+
+    /** Plays the pause-end tick/cling at most once per pause, for manual pauses only. */
+    private fun maybePlayPauseEndedSound(
+        step: GuardStep,
+        settings: TydlSettings,
+    ) {
+        val pauseEnded = step.pauseEnded ?: return
+        val sound =
+            SessionSoundPlayer.pauseEndedSound(settings, pauseEnded, settingsStore.isPauseEndSounded())
+                ?: return
+        if (SessionSoundPlayer.play(this@GuardService, sound)) {
+            settingsStore.markPauseEndSounded()
         }
     }
 

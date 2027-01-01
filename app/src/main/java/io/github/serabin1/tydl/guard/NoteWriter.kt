@@ -181,7 +181,8 @@ class NoteWriter(
         ) {
             appendExtension(sessionBefore.startedAt, sessionBefore.reason, safeMinutes, reason)
             if (settingsLoader().dailyStatsEnabled) {
-                dailyStatsStore.recordExtension(safeMinutes)
+                // Attribute the extension to the day the session started, like recordSessionEnd.
+                dailyStatsStore.recordExtension(safeMinutes, now = sessionBefore.startedAt)
                 dailyStatsStore.flush()
             }
         }

@@ -1,9 +1,9 @@
 package io.github.serabin1.tydl.domain
 
 /**
- * The "just 1 min" escape hatch from R&T: a short pause that shows the prompt again when its
- * deadline arrives, without waiting for the next unlock. Unlike an ordinary pause, it asks for
- * nothing — no reason, no session, no reflection.
+ * The "just 1 min" escape hatch from R&T: a short pause that asks for nothing — no reason, no
+ * session, no reflection — and shows the prompt again when its deadline arrives, without
+ * waiting for the next unlock.
  */
 object QuickPause {
     const val DEFAULT_MINUTES = 1

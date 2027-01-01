@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- Per-moment session-end sounds: focus session end, leisure break end, lock-in session end, pause end with no session, and pause end with a live session, each with its own toggle and sound choice
+
+### Changed
+
+- Session end sounds are configured independently per session and pause kind instead of one shared toggle/sound
+
+### Fixed
+
+- Pauses now prompt on pause end like quick pause: a session-less manual pause shows the reason prompt when its deadline arrives even while unlocked, while a paused live session resumes silently
+- Extension minutes are recorded in daily stats on the day the session started
+
 ## v9.3.1 
 
 ### Fixed

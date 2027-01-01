@@ -5,6 +5,8 @@ import androidx.core.content.edit
 import io.github.serabin1.tydl.domain.DayKey
 import io.github.serabin1.tydl.domain.DoneOutcome
 import io.github.serabin1.tydl.domain.SessionEndSound
+import io.github.serabin1.tydl.domain.SessionSoundMoment
+import io.github.serabin1.tydl.domain.SessionSoundSetting
 import io.github.serabin1.tydl.domain.Streak
 
 /**
@@ -58,14 +60,45 @@ data class TydlSettings(
     val minSleepGapHours: Int = DEFAULT_MIN_SLEEP_GAP_HOURS,
     /** Maximum minutes for a manual pause (1-480, default 180). */
     val pauseMaxMinutes: Int = DEFAULT_PAUSE_MAX_MINUTES,
-    /** Play a short tick/cling when the session timer ends. */
-    val sessionEndSoundEnabled: Boolean = DEFAULT_SESSION_END_SOUND,
-    /** Which clang plays at session end. */
-    val sessionEndSound: SessionEndSound = SessionEndSound.DEFAULT,
+    /** Play a short tick/cling at focus session end. */
+    val focusEndSound: SessionSoundSetting = SessionSoundSetting(),
+    /** Play a short tick/cling at leisure break end. */
+    val leisureBreakEndSound: SessionSoundSetting = SessionSoundSetting(),
+    /** Play a short tick/cling at lock-in session end. */
+    val lockInEndSound: SessionSoundSetting = SessionSoundSetting(),
+    /** Play a short tick/cling when a manual pause ends with no live session. */
+    val pauseEndNoSessionSound: SessionSoundSetting = SessionSoundSetting(),
+    /** Play a short tick/cling when a manual pause ends with a live session. */
+    val pauseEndWithSessionSound: SessionSoundSetting = SessionSoundSetting(),
 ) {
     /** Leisure time is only enforced while daily stats provide the ledger. */
     val leisureGatingEnabled: Boolean
         get() = leisureTimeEnabled && dailyStatsEnabled
+
+    /** Every per-moment sound choice; used by the settings UI and alarm resync. */
+    val anySessionSoundEnabled: Boolean
+        get() = SessionSoundMoment.entries.any { soundFor(it).enabled }
+
+    fun soundFor(moment: SessionSoundMoment): SessionSoundSetting =
+        when (moment) {
+            SessionSoundMoment.FOCUS_SESSION_END -> focusEndSound
+            SessionSoundMoment.LEISURE_BREAK_END -> leisureBreakEndSound
+            SessionSoundMoment.LOCK_IN_END -> lockInEndSound
+            SessionSoundMoment.PAUSE_END_NO_SESSION -> pauseEndNoSessionSound
+            SessionSoundMoment.PAUSE_END_WITH_SESSION -> pauseEndWithSessionSound
+        }
+
+    fun withSound(
+        moment: SessionSoundMoment,
+        setting: SessionSoundSetting,
+    ): TydlSettings =
+        when (moment) {
+            SessionSoundMoment.FOCUS_SESSION_END -> copy(focusEndSound = setting)
+            SessionSoundMoment.LEISURE_BREAK_END -> copy(leisureBreakEndSound = setting)
+            SessionSoundMoment.LOCK_IN_END -> copy(lockInEndSound = setting)
+            SessionSoundMoment.PAUSE_END_NO_SESSION -> copy(pauseEndNoSessionSound = setting)
+            SessionSoundMoment.PAUSE_END_WITH_SESSION -> copy(pauseEndWithSessionSound = setting)
+        }
 
     companion object {
         const val DEFAULT_FILENAME_FORMAT = "DD-MM-YYYY"
@@ -94,7 +127,6 @@ data class TydlSettings(
         const val DEFAULT_QUICK_PAUSE_MINUTES = 1
         const val DEFAULT_MIN_SLEEP_GAP_HOURS = 3
         const val DEFAULT_PAUSE_MAX_MINUTES = 180
-        const val DEFAULT_SESSION_END_SOUND = false
 
         fun defaults() = TydlSettings()
     }
@@ -163,8 +195,17 @@ class TydlSettingsStore(
             quickPauseMinutes = prefs.getInt(KEY_QUICK_PAUSE_MINUTES, TydlSettings.DEFAULT_QUICK_PAUSE_MINUTES),
             minSleepGapHours = prefs.getInt(KEY_MIN_SLEEP_GAP_HOURS, TydlSettings.DEFAULT_MIN_SLEEP_GAP_HOURS),
             pauseMaxMinutes = prefs.getInt(KEY_PAUSE_MAX_MINUTES, TydlSettings.DEFAULT_PAUSE_MAX_MINUTES),
-            sessionEndSoundEnabled = prefs.getBoolean(KEY_SESSION_END_SOUND, TydlSettings.DEFAULT_SESSION_END_SOUND),
-            sessionEndSound = SessionEndSound.fromKey(prefs.getString(KEY_SESSION_END_SOUND_CHOICE, null)),
+            focusEndSound = loadSound(SessionSoundMoment.FOCUS_SESSION_END),
+            leisureBreakEndSound = loadSound(SessionSoundMoment.LEISURE_BREAK_END),
+            lockInEndSound = loadSound(SessionSoundMoment.LOCK_IN_END),
+            pauseEndNoSessionSound = loadSound(SessionSoundMoment.PAUSE_END_NO_SESSION),
+            pauseEndWithSessionSound = loadSound(SessionSoundMoment.PAUSE_END_WITH_SESSION),
+        )
+
+    private fun loadSound(moment: SessionSoundMoment): SessionSoundSetting =
+        SessionSoundSetting(
+            enabled = prefs.getBoolean("${moment.key}_enabled", false),
+            sound = SessionEndSound.fromKey(prefs.getString("${moment.key}_choice", null)),
         )
 
     fun save(settings: TydlSettings) {
@@ -207,8 +248,11 @@ class TydlSettingsStore(
             putInt(KEY_QUICK_PAUSE_MINUTES, settings.quickPauseMinutes)
             putInt(KEY_MIN_SLEEP_GAP_HOURS, settings.minSleepGapHours)
             putInt(KEY_PAUSE_MAX_MINUTES, settings.pauseMaxMinutes)
-            putBoolean(KEY_SESSION_END_SOUND, settings.sessionEndSoundEnabled)
-            putString(KEY_SESSION_END_SOUND_CHOICE, settings.sessionEndSound.key)
+            for (moment in SessionSoundMoment.entries) {
+                val setting = settings.soundFor(moment)
+                putBoolean("${moment.key}_enabled", setting.enabled)
+                putString("${moment.key}_choice", setting.sound.key)
+            }
         }
     }
 
@@ -218,6 +262,13 @@ class TydlSettingsStore(
     fun markSessionEndSounded() = prefs.edit { putBoolean(KEY_SESSION_END_SOUNDED, true) }
 
     fun resetSessionEndSounded() = prefs.edit { putBoolean(KEY_SESSION_END_SOUNDED, false) }
+
+    /** Runtime coordination flag: the exact alarm already clanged for this pause. */
+    fun isPauseEndSounded(): Boolean = prefs.getBoolean(KEY_PAUSE_END_SOUNDED, false)
+
+    fun markPauseEndSounded() = prefs.edit { putBoolean(KEY_PAUSE_END_SOUNDED, true) }
+
+    fun resetPauseEndSounded() = prefs.edit { putBoolean(KEY_PAUSE_END_SOUNDED, false) }
 
     private fun loadStreakBaseline(): Streak.Baseline? {
         val through =
@@ -265,8 +316,7 @@ class TydlSettingsStore(
         const val KEY_QUICK_PAUSE_MINUTES = "quick_pause_minutes"
         const val KEY_MIN_SLEEP_GAP_HOURS = "min_sleep_gap_hours"
         const val KEY_PAUSE_MAX_MINUTES = "pause_max_minutes"
-        const val KEY_SESSION_END_SOUND = "session_end_sound"
-        const val KEY_SESSION_END_SOUND_CHOICE = "session_end_sound_choice"
         const val KEY_SESSION_END_SOUNDED = "session_end_sounded"
+        const val KEY_PAUSE_END_SOUNDED = "pause_end_sounded"
     }
 }
