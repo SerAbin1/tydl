@@ -45,6 +45,14 @@ class LeisureTimeTest {
     }
 
     @Test
+    fun `disabled carry over ignores carried credit and debt`() {
+        assertEquals(17, LeisureTime.leisureTime(50, 27, 10, carryOverEnabled = false))
+        assertEquals(-13, LeisureTime.leisureTime(-50, 27, 40, carryOverEnabled = false))
+        assertEquals(0, LeisureTime.leisureTime(50, 0, 0, carryOverEnabled = false))
+        assertEquals(34, LeisureTime.leisureTime(17, 27, 10, carryOverEnabled = true))
+    }
+
+    @Test
     fun `remainingMinutes is earned minus spent and never negative`() {
         assertEquals(17, LeisureTime.remainingMinutes(27, 10))
         assertEquals(0, LeisureTime.remainingMinutes(27, 40))

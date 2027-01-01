@@ -2,6 +2,7 @@ package io.github.serabin1.tydl.data
 
 import io.github.serabin1.tydl.domain.DailyStats
 import io.github.serabin1.tydl.domain.DayKey
+import io.github.serabin1.tydl.domain.LeisureTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
@@ -477,6 +478,18 @@ class DailyStatsStoreTest {
         store.save(leisureDay("2026-11-25", earnedPoints = 2700, spent = 20))
 
         assertEquals(24, store.leisureCarryInto(day("2026-11-26"))) // 17 + 7
+    }
+
+    @Test
+    fun `ignoring carried leisure during a disabled day leaves the folded ledger intact`() {
+        val ctx = FakeContext()
+        val store = DailyStatsStore(ctx) { 4 }
+        store.save(leisureDay("2026-11-24", earnedPoints = 2700, spent = 10))
+
+        val carried = store.leisureCarryInto(day("2026-11-25"))
+        assertEquals(0, LeisureTime.leisureTime(carried, 0, 0, carryOverEnabled = false))
+        assertEquals(17, store.leisureCarryInto(day("2026-11-26")))
+        assertEquals(carried, store.leisureCarryInto(day("2026-11-25")))
     }
 
     @Test

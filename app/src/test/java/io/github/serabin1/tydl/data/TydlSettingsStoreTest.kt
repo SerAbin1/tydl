@@ -46,6 +46,7 @@ class TydlSettingsStoreTest {
                 quotesEnabled = false,
                 leisureTimeEnabled = false,
                 leisureTimeRatioPercent = 50,
+                leisureCarryOverEnabled = false,
                 focusEndSound = SessionSoundSetting(true, SessionEndSound.CLANG),
                 leisureBreakEndSound = SessionSoundSetting(false, SessionEndSound.CHIME),
                 lockInEndSound = SessionSoundSetting(true, SessionEndSound.ARPEGGIO),
@@ -56,6 +57,11 @@ class TydlSettingsStoreTest {
         store.save(settings)
 
         assertEquals(settings, store.load())
+    }
+
+    @Test
+    fun `leisure carry over defaults to enabled`() {
+        assertEquals(true, TydlSettingsStore(FakeContext()).load().leisureCarryOverEnabled)
     }
 
     @Test

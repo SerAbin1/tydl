@@ -191,6 +191,70 @@ class GuardActionsTest {
     }
 
     @Test
+    fun `carry over disabled ignores carried credit when gating a leisure session`() {
+        val check =
+            checkLeisureStart(
+                taskText = null,
+                requestedMinutes = 5,
+                settings = defaultSettings.copy(leisureCarryOverEnabled = false),
+                carriedOverMinutes = 30,
+                earnedMinutes = 0,
+                leisureSessionMinutes = 0,
+                leisureExempt = false,
+            )
+        assertFalse(check.allowed)
+        assertEquals(0, check.remainingMinutes)
+    }
+
+    @Test
+    fun `carry over disabled ignores carried debt when gating a leisure session`() {
+        val check =
+            checkLeisureStart(
+                taskText = null,
+                requestedMinutes = 27,
+                settings = defaultSettings.copy(leisureCarryOverEnabled = false),
+                carriedOverMinutes = -30,
+                earnedMinutes = 27,
+                leisureSessionMinutes = 0,
+                leisureExempt = false,
+            )
+        assertTrue(check.allowed)
+        assertEquals(27, check.remainingMinutes)
+    }
+
+    @Test
+    fun `carry over enabled allows a leisure session using carried credit`() {
+        val check =
+            checkLeisureStart(
+                taskText = null,
+                requestedMinutes = 17,
+                settings = defaultSettings,
+                carriedOverMinutes = 17,
+                earnedMinutes = 0,
+                leisureSessionMinutes = 0,
+                leisureExempt = false,
+            )
+        assertTrue(check.allowed)
+        assertEquals(17, check.remainingMinutes)
+    }
+
+    @Test
+    fun `carry over enabled limits a leisure session by carried debt`() {
+        val check =
+            checkLeisureStart(
+                taskText = null,
+                requestedMinutes = 10,
+                settings = defaultSettings,
+                carriedOverMinutes = -20,
+                earnedMinutes = 27,
+                leisureSessionMinutes = 0,
+                leisureExempt = false,
+            )
+        assertFalse(check.allowed)
+        assertEquals(7, check.remainingMinutes)
+    }
+
+    @Test
     fun `daily stats disabled means no gating`() {
         val settings = defaultSettings.copy(dailyStatsEnabled = false)
         val check =
