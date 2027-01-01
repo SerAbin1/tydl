@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## v9.4.1 
+
+### Added
+
+- Add a header to session end sounds settings for clarity
+
 ## v9.4.0
 
 ### Added

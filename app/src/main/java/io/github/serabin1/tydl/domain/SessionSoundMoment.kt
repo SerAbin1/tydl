@@ -8,11 +8,11 @@ enum class SessionSoundMoment(
     val key: String,
     val label: String,
 ) {
-    FOCUS_SESSION_END("focus_session_end", "Focus session end"),
-    LEISURE_BREAK_END("leisure_break_end", "Leisure break end"),
-    LOCK_IN_END("lock_in_end", "Lock-in session end"),
-    PAUSE_END_NO_SESSION("pause_end_no_session", "Pause end (no session)"),
-    PAUSE_END_WITH_SESSION("pause_end_with_session", "Pause end (with session)"),
+    FOCUS_SESSION_END("focus_session_end", "Focus session ends"),
+    LEISURE_BREAK_END("leisure_break_end", "Leisure break ends"),
+    LOCK_IN_END("lock_in_end", "Lock-in session ends"),
+    PAUSE_END_NO_SESSION("pause_end_no_session", "Pause ends (no session)"),
+    PAUSE_END_WITH_SESSION("pause_end_with_session", "Pause ends (session active)"),
     ;
 
     companion object {

@@ -171,6 +171,8 @@ private fun SessionSoundSettingsSection(
     onSettingsChange: (TydlSettings) -> Unit,
 ) {
     val context = LocalContext.current
+    Text("SESSION END SOUNDS", style = MaterialTheme.typography.labelSmall, letterSpacing = 3.sp, color = Mist)
+    Spacer(Modifier.height(8.dp))
     SessionSoundMoment.entries.forEach { moment ->
         val setting = settings.soundFor(moment)
         SettingsToggleRow(
