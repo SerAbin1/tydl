@@ -109,7 +109,7 @@ fun TasksScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 28.dp),
         ) {
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(16.dp))
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,

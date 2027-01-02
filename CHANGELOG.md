@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## v9.4.3 
+
+### Changed
+
+- Reduced padding above Power button in R&T
+
 ## v9.4.2
 
 ### Changed
